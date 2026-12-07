@@ -15,6 +15,8 @@ The Compose project uses its own `globex5gs` MongoDB database and volume. MongoD
 
 The runtime container sets IPv4 and IPv6 forwarding in its own network namespace. It uses `glbxtun` with `10.30.100.1/22` and `2001:db8:cafe::1/48`. UE DNS defaults to `10.20.100.6` and `10.20.100.7` through the SMF configuration. The operator manages routing between the container and other networks. The image build uses a staged install and leaves host kernel settings untouched.
 
+The Compose lab provisions a single-queue TUN for the default socket backend. Use the separate Linux lab setup to test `backend: native` with multiqueue TUN and fixed steering. [Native UPF requirements](../docs/globex5gs/UPF-V2-DEPLOYMENT.md#requirements)
+
 ## Build a Debian package image
 
 Build the Globex5GS binary packages on the same Ubuntu release and architecture used by the image. Copy the `.deb` artifacts into a dedicated build context outside the source checkout, then run this command from the repository root.
@@ -22,4 +24,4 @@ Build the Globex5GS binary packages on the same Ubuntu release and architecture 
     docker build -f docker/package/Dockerfile --build-arg tag=22.04 \
       -t globex5gs/globex5gs-package:jammy /path/to/globex5gs-debs
 
-The image installs local `.deb` files and their distribution dependencies. See the project [installation guide](../docs/globex5gs/DEVELOPMENT.md) for source builds and lab isolation.
+The image installs local `.deb` files and their distribution dependencies. See the [installation guide](../docs/globex5gs/INSTALLATION.md) for package and source builds and [development guide](../docs/globex5gs/DEVELOPMENT.md) for lab isolation.

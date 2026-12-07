@@ -1,5 +1,9 @@
 # Development environment
 
+## Build and test the current checkout
+
+Use a clean checkout of the target revision on the Linux filesystem. The build prerequisites and private prefix procedure are in the installation guide. Record `git rev-parse HEAD` alongside the Meson build type and test logs. Use the default socket profile for isolated EPC attach and 5G registration, then run the native worker fixture separately on Linux. The native integration was validated in the Ubuntu 22.04 lab. [Private build](INSTALLATION.md#stage-or-install-privately) · [Regression coverage](TESTING.md#current-upf-regression-coverage) · [Native lab configuration](UPF-V2-DEPLOYMENT.md)
+
 ## Phase 0 workstation
 
 | Item | Observed environment |
@@ -15,7 +19,7 @@ The run reused the existing Jammy distribution while keeping the source and test
 
 ## Phase 0.5 private build
 
-Phase 0.5 uses the Windows branch `feature/rebranding-and-network-defaults` and a separate ext4 source snapshot at `~/globex5gs-phase05/source`. The pinned upstream baseline below remains available for comparison. Use a current Globex5GS source snapshot on ext4 and set `-Dinstall_host_configuration=false` for local installs.
+Phase 0.5 used the Windows branch `feature/rebranding-and-network-defaults` and a separate ext4 source snapshot at `~/globex5gs-phase05/source`. The pinned upstream baseline below is available for historical comparison. Use a current Globex5GS source snapshot on ext4 and set `-Dinstall_host_configuration=false` for local installs.
 
 ```sh
 cd ~/globex5gs-phase05
@@ -31,15 +35,15 @@ The test runner detects the installed product identity from the build and derive
 
 ## Git and GitHub
 
-The Windows worktree uses `origin` to fetch from and push to `https://github.com/GLOBEXIndustries/Globex5GS.git`. `upstream` fetches `https://github.com/open5gs/open5gs.git` and has `https://invalid.invalid/upstream-push-disabled` as its push URL. `remote.pushDefault` is `origin`. Both remotes were fetched with tags. The resulting local repo has 76 tags, with `upstream/main`, `upstream/mongo`, `upstream/n9` and `origin/main` available for comparison.
+The Windows worktree uses `origin` to fetch from and push to `https://github.com/GLOBEXIndustries/Globex5GS.git`. `upstream` fetches `https://github.com/open5gs/open5gs.git` and has `https://invalid.invalid/upstream-push-disabled` as its push URL. `remote.pushDefault` is `origin`. Fetch upstream for comparison without merging it automatically.
 
-`main` tracks `origin/main`. Local `develop`, `feature/ethernet-pdu` and `feature/phase0` start at the same baseline. Phase 0 used `feature/phase0` before the worktree moved to `feature/rebranding-and-network-defaults`. These local branches have no remote tracking. The Linux baseline clone is detached at the exact commit and has an invalid origin push URL to protect it from accidental publication.
+`main` tracks `origin/main` and contains the integrated native UPF. The local `feature/native-multithreaded-upf-v2` branch tracked `origin/multithreaded-upf` during Phase 0.8 development. The historical Linux baseline clone is detached at the exact baseline commit with an invalid origin push URL to protect it from accidental publication.
 
 Windows Git `2.55.0.windows.2` resolved an effective name and organization-domain email via `git var GIT_AUTHOR_IDENT` and `git var GIT_COMMITTER_IDENT`. The inspected Git configuration did not define `user.name` or `user.email`. Confirm the intended public commit identity before creating the first commit. The system already had Git Credential Manager `2.8.0`, with no GitHub accounts listed during discovery.
 
 GitHub CLI `2.96.0` was already installed. The user authorized the official browser/device login over HTTPS. `gh auth status` shows the account `GLOBEXIndustries` and secure keyring storage. Repository-local Git credential configuration resets the inherited GitHub helper list and selects `!gh auth git-credential`. The global Git helper setup was retained.
 
-Read access was verified with Git fetch, a clean Linux clone and authenticated repository, branches, issue, pull request and Actions queries. GitHub identifies this as a public fork of `open5gs/open5gs` and reports `ADMIN` with `push: true`. The issue tracker is disabled. Pull request and Actions run lists were empty, and the API reported zero registered workflows. `git push --dry-run --porcelain origin HEAD:refs/heads/feature/phase0` succeeded. A subsequent remote refs query showed only `main`. A dry run cannot verify the outcome of every branch protection rule or server-side check for a future real push. [GitHub CLI authentication](https://docs.github.com/en/github-cli/github-cli/authenticating-with-github-cli)
+Phase 0 verified GitHub read access and a dry-run push. Use `gh auth status --hostname github.com`, `gh repo view --json viewerPermission,defaultBranchRef` and `git ls-remote --heads origin` to check current access and refs. Check workflow definitions and run results separately. [GitHub CLI authentication](https://docs.github.com/en/github-cli/github-cli/authenticating-with-github-cli) · [CI workflow coverage](CI.md)
 
 For a fresh writable clone on Windows, use PowerShell 7 and authorize through GitHub's device page if prompted. Phase 0 used PowerShell 7.6.9.
 
@@ -147,7 +151,7 @@ export PHASE0_MONGOD="$PWD/mongodb-8.0.38/usr/bin/mongod"
 Use the runner from the Phase 0 worktree as the Linux build user. Run one build flavor at a time without concurrent builds. The runner lists the native Meson tests and uses `sudo unshare` to give each entry a fresh database, TUN interface, and private network, mount and PID namespaces. This also removes network-function child processes if a test aborts. The 2 GiB tmpfs cap gives MongoDB room to allocate its journal and retain the minimum 500 MiB free for EIR index builds. The test harness provisions shipped synthetic subscriber fixtures when needed. Mongod binds to namespace loopback only. Tests and MongoDB run as the unprivileged build user. Logs remain under the private `logs` directory and each build's `meson-logs`. The tmpfs database and network devices are removed with the namespace.
 
 ```bash
-runner=/mnt/c/Users/imchale/Documents/ChatGPT/Globex5GS/docs/globex5gs/run-baseline-tests.sh
+runner=/absolute/path/to/current/Globex5GS/docs/globex5gs/run-baseline-tests.sh
 for flavor in debug release sanitize; do
   bash "$runner" "$PHASE0_ROOT/build-$flavor" "$PHASE0_MONGOD" "$PHASE0_ROOT/logs"
 done

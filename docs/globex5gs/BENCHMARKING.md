@@ -12,7 +12,7 @@ The test drives one or multiple independent inner UDP flows using one outer N3 a
 
 ## Prepare and run
 
-Use native Linux build directories with identical release flags. The Phase 0.6 baseline is published commit `7f36a522e9443b76f299ac90c1a0e34c5b640c2c` plus the 47-file previously reviewed local snapshot. Preserve the pending change set or export it before building and archive its digest. The Phase 0.7 working tree retains that baseline. For the reported comparison, WSL paths are `~/globex5gs-phase07-baseline` and `~/globex5gs-phase07`. The build commands used `--buildtype=release --wrap-mode=nodownload -Dinstall_host_configuration=false` with distinct install prefixes.
+Use separate native Linux source and build trees for the reference and candidate, with identical release flags and distinct install prefixes. Record the exact commits, any source overlay digests and both executable hashes. The historical Phase 0.7 comparison used commit `7f36a522e9443b76f299ac90c1a0e34c5b640c2c` plus a reviewed 47-file Phase 0.6 snapshot as its reference. The Phase 0.8 comparison records the frozen socket executable separately. [Phase 0.7 reference](PERFORMANCE.md) · [Phase 0.8 reference](UPF-V2-PERFORMANCE.md#starting-point)
 
 ~~~bash
 meson setup "$BUILD" "$SOURCE" --buildtype=release --wrap-mode=nodownload \
@@ -39,6 +39,10 @@ GLOBEX5GS_TEST_UPF_BATCH=16 bash tests/trusted-lan/run-5g-multicast.sh \
   "$BUILD" "$MONGOD" "$LOGS" --benchmark
 ~~~
 
+## Native worker validation
+
+Use the worker scaling fixtures for pinned native runs. To check the 32-worker limit, the coverage fixture drives 512 flows through one IPv4 session with source ports spaced 32 apart. It verifies all workers in both directions, packet and byte counts, and ordering at a controlled rate. It can share CPUs on a smaller host. Keep this functional check separate from throughput sizing. For three-session multicast with native enabled, set `GLOBEX5GS_TEST_UPF_WORKERS=32` in the multicast fixture above. That fixture uses kernel TUN steering and verifies the owner-path replication. [Worker scaling and coverage commands](../../tests/performance/README.md#measure-native-worker-scaling) · [32-worker results](UPF-V2-PERFORMANCE.md#32-worker-follow-up)
+
 ## Profile and diagnose
 
 ~~~bash
@@ -56,4 +60,4 @@ The generator timestamps samples with `CLOCK_MONOTONIC` inside one kernel, so th
 
 ## Physical acceptance
 
-Repeat the one-session one-flow and multiple-flow cases on independently provisioned N3 and N6 endpoints with verified capacity for each offered load. Collect received goodput, loss, reordering, latency percentiles, per-core CPU, queue and driver drops, interface and IRQ locality, temperature and frequency. Compare the same release and flags on the intended bare-metal and virtual configurations. Use additional sessions only for aggregate tests. Measure sustained 6 Gbps for 60 minutes per required direction, and include concurrent PFCP modifications, release, handover, metrics scrapes and trusted multicast after the short runs are stable. The local UDP generator is limited to 120 seconds and about 33 million packet sequence numbers per case. For physical acceptance, use a calibrated independent generator and receiver that can sustain the required packet rates and duration, with the live session's GTP-U endpoints, TEIDs, QFI and assigned address. [Observed results and targets](PERFORMANCE.md)
+Repeat the one-session one-flow and multiple-flow cases on independently provisioned N3 and N6 endpoints with verified capacity for each offered load. Collect received goodput, loss, reordering, latency percentiles, per-core CPU, queue and driver drops, interface and IRQ locality, temperature and frequency. Compare the same release and flags on the intended bare-metal and virtual configurations. Use additional sessions only for aggregate tests. Measure sustained 6 Gbps for 60 minutes per required direction, and include concurrent PFCP modifications, release, handover, metrics scrapes and trusted multicast after the short runs are stable. The local UDP generator is limited to 120 seconds and about 33 million packet sequence numbers per case. For physical acceptance, use a calibrated independent generator and receiver that can sustain the required packet rates and duration, with the live session's GTP-U endpoints, TEIDs, QFI and assigned address. [Observed results and targets](UPF-V2-PERFORMANCE.md#qualification-gates)

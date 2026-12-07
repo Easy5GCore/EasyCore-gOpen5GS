@@ -1,6 +1,6 @@
 # Phase 0.7 user-plane performance
 
-The development branch is `feature/high-performance-user-plane`. The frozen comparison baseline is published commit `7f36a522e9443b76f299ac90c1a0e34c5b640c2c` plus the 47 pending files reviewed at the end of Phase 0.6. Its normalized source overlay SHA-256 is `d5b7801267cba2c0b5b8f1207429987caa7d9a2fa689acddb747d9db76de8641`. The baseline release UPF SHA-256 is `ef3bcca77f963ffa91e4146d83eff3ad36942e62d68381705342608bf9170ff7`. No deployment or network changes were made to the operational core or RAN. [Reproduce the test setup](BENCHMARKING.md)
+This record covers the Phase 0.7 socket benchmarks. The frozen comparison baseline used commit `7f36a522e9443b76f299ac90c1a0e34c5b640c2c` plus the 47 pending files reviewed at the end of Phase 0.6. Its normalized source overlay SHA-256 is `d5b7801267cba2c0b5b8f1207429987caa7d9a2fa689acddb747d9db76de8641`. The baseline release UPF SHA-256 is `ef3bcca77f963ffa91e4146d83eff3ad36942e62d68381705342608bf9170ff7`. [Reproduce the test setup](BENCHMARKING.md) · [Phase 0.8 native UPF results](UPF-V2-PERFORMANCE.md)
 
 ## Environment and baseline
 
@@ -98,4 +98,4 @@ The stock failures were `eir-4g`, `eir-5g`, `eir-s13`, `eir-n5g`, `registration`
 | Sub-millisecond added forwarding latency | Partially verified | The local soak median was sub-millisecond. Its tail latency exceeded the target, and pure UPF latency was not isolated. |
 | Session stability during high load | Partially verified | A real session held and released in the tested cases. Prolonged target-rate load, mobility and concurrent state changes require hardware qualification. |
 
-Versioned hardware accelerated backends, multiqueue forwarding, inner-flow steering, configurable worker counts, jumbo inner IP packets and hardware-offload performance remain open. The measurements use the portable compiler configuration. LTO, PGO and host tuning remain unbenchmarked. Qualify physical N3 and N6 queues with an independent generator, then profile saturation and queue distribution to decide whether a multicore or accelerated path is justified. [Acceleration and topology requirements](ACCELERATION.md)
+These measurements used the portable compiler configuration. Phase 0.8 added multiqueue forwarding, inner-flow steering and configurable workers for eligible traffic. Hardware offload, jumbo inner packets, LTO, PGO and site host tuning still need measurements on the intended hardware. [Native UPF validation and open gates](UPF-V2-PERFORMANCE.md#qualification-gates) · [Acceleration and topology requirements](ACCELERATION.md)

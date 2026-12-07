@@ -1,10 +1,15 @@
 # User-plane architecture
 
-Globex5GS processes N3 and N6 traffic using the UPF's socket backend and the existing PFCP forwarding model. This phase operates on IP PDU sessions. Trusted LAN routing, address ownership, DNN boundaries, multicast and discovery retain their Phase 0.6 behavior. [Trusted LAN architecture](MULTICAST.md)
+Globex5GS offers two UPF backends for IP PDU sessions. Both use the same PFCP control plane. Trusted LAN routing, DNN isolation, multicast and discovery continue to use the existing policy. [Trusted LAN architecture](MULTICAST.md)
 
-## Packet and control ownership
+| Backend | Processing model | Use |
+| --- | --- | --- |
+| `socket` | The owner handles PFCP, N3 and N6. Linux can batch GTP-U socket I/O. | Default for standard installs and the compatibility reference. |
+| `native` | Up to 32 Linux workers process eligible established-session unicast. The owner handles PFCP and traffic outside the compiled forwarding rules. | Opt-in lab use with one GTP-U bind and one multiqueue IP TUN. |
 
-One event-loop thread runs PFCP FSM work, session timers and N3/N6 callbacks. UDP and TUN descriptors are nonblocking. Before Phase 0.7, the callbacks already drained up to 32 packets per readiness event, while each GTP-U receive, GTP-U send and TUN read or write used an individual syscall. Linux epoll is level-triggered here and can deliver another readiness event after a bounded callback. Session and rule pointers stay on the owner thread. This avoids changing the lifetime and locking assumptions made by PFCP modification, handover, downlink notification and release. [Linux networking scaling](https://docs.kernel.org/networking/scaling.html)
+## Socket backend ownership
+
+In socket mode, one event-loop thread runs PFCP FSM work, session timers and N3/N6 callbacks. UDP and TUN descriptors are nonblocking. Before Phase 0.7, the callbacks already drained up to 32 packets per readiness event, while each GTP-U receive, GTP-U send and TUN read or write used an individual syscall. Linux epoll is level-triggered here and can deliver another readiness event after a bounded callback. Session and rule pointers stay on the owner thread. [Linux networking scaling](https://docs.kernel.org/networking/scaling.html)
 
 | Path | State-dependent operations |
 | --- | --- |
@@ -23,8 +28,8 @@ The transmit queue accepts only G-PDUs already approved and encapsulated by the 
 
 Both batch sizes default to one. An explicitly requested Linux batch is bounded at 32. If the running kernel lacks one of the syscalls, the daemon logs the affected direction's fallback. Packet capacity remains bounded by the existing UPF buffer pool and `OGS_MAX_PKT_LEN`. Multicast still uses independent copies, since existing buffering can retain and mutate each GTP header. Socket batching reduces syscalls on the same forwarding path. Each datagram still traverses the kernel socket and TUN mechanisms.
 
-## Parallel state and deployment boundaries
+## Native workers and deployment boundaries
 
-Adding receive queues alone can leave one UE's N3 traffic on one receive queue, because its outer IP, UDP and TEID are shared across inner flows. Notify-based handoff to another thread also adds a transfer for each packet. TUN multiqueue and inner-header steering would need measurements of single-session flow distribution and queue locality before it would make sense to add forwarding workers. [Linux multiqueue TUN](https://docs.kernel.org/networking/tuntap.html) · [Hardware and virtualization](HARDWARE-RECOMMENDATIONS.md)
+The native backend steers N3 traffic across reuseport sockets using inner-flow headers, even when flows share the same outer UDP tunnel and TEID. It uses a fixed steering program on the multiqueue N6 TUN to keep eligible flows on a stable queue. Workers read immutable forwarding snapshots and report usage to the owner. PFCP mutations drain active user-space work before installing the new snapshot. Multicast, idle buffering, framed routes and other unsupported rule shapes use the owner path. [Native ownership and ordering](UPF-V2-ARCHITECTURE.md)
 
-A stateful worker design would need a generation-bound immutable PDR/FAR/QER read view, live URR accounting and deferred reclamation after all workers and queues have released that generation. Same-inner-flow packets must map to the same worker while a generation is active. Release and handover must quiesce queues before returning TEIDs or sending End Markers. Offload can only act on rule sets it implements faithfully. Buffered multicast, framed routes, complex policy, session transition and IPv6 link behavior need a safe path back to the state owner. No parallel forwarding workers or offload backend are active in this build. [Acceleration assessment](ACCELERATION.md)
+One PDU session used all 32 workers in the controlled IPv4 flow-distribution test. A physical NIC can still place the entire outer flow on one receive queue before the software selector runs. Kernel-queued packets during handover and TEID reuse, wider rule coverage, and hardware throughput remain open. Use the lab guide for activation and rollback. [Deployment](UPF-V2-DEPLOYMENT.md) · [Validation](UPF-V2-PERFORMANCE.md) · [Hardware and virtualization](HARDWARE-RECOMMENDATIONS.md)

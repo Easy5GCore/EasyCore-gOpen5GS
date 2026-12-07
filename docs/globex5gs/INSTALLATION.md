@@ -175,7 +175,8 @@ Complete a lab registration or attach, establish an IP session, and check the as
 | Symptom | Where to check |
 | --- | --- |
 | Service exits or binds the wrong address | Inspect `systemctl status UNIT`, `journalctl -b -u UNIT`, and the corresponding daemon log. Check the unit's configuration path and local bind address. |
-| UPF cannot open the TUN | Check `/dev/net/tun`, the configured device name, user and group access, and whether the host network manager created the device. |
+| UPF cannot open the TUN | Check `/dev/net/tun`, the device name and owner, and how the network manager created it. Native mode requires a multiqueue IP TUN. |
+| Native UPF fails during fixed steering setup | Check that the lab service can load the TUN steering program. The default unit does not grant `CAP_BPF`. [Native UPF requirements](UPF-V2-DEPLOYMENT.md#requirements) |
 | UE connects and cannot reach the LAN | Check the UE allocation, TUN subnet and MTU, effective forwarding, site firewall, and LAN return routes. Verify DNS from the UE separately. |
 | Address or port already in use | Identify the current listener with `ss` before starting another core. Both projects use overlapping default bind addresses. |
 
@@ -184,12 +185,15 @@ Complete a lab registration or attach, establish an IP session, and check the as
 The Linux trusted LAN service ships disabled. Configure the approved site interfaces, prefixes, firewall backend and matching UPF DNN/TUN. Set up return routes on the lab LAN. The native helper needs Python 3.10 or later, PyYAML, and the site's nftables or iptables tools. The command below uses the system source install path. For DEBs, use the helper path reported by `systemctl cat globex5gs-trusted-land.service`. [Trusted LAN deployment and rollback](MULTICAST.md#configure-an-isolated-trusted-lan) · [Linux firewall integration](TRUSTED-LAN-LINUX.md)
 
 ~~~bash
-sudo python3 /usr/local/lib/globex5gs/trusted-lan/relay.py +  /etc/globex5gs/trusted-lan.yaml --upf-config /etc/globex5gs/upf.yaml --check
+sudo python3 /usr/local/lib/globex5gs/trusted-lan/relay.py \
+  /etc/globex5gs/trusted-lan.yaml --upf-config /etc/globex5gs/upf.yaml --check
 ~~~
 
 Continue only when the helper reports `Globex5GS trusted LAN configuration is valid.`. Restart the UPF to apply the matching configuration, then start the relay with `sudo systemctl enable --now globex5gs-trusted-land.service`.
 
-The UPF uses the socket compatibility profile by default. When testing Linux socket batching, merge the optional `upf.performance` keys into `/etc/globex5gs/upf.yaml`, restart the UPF during the lab maintenance window, and compare before and after under the same workload. Use `globex5gs-perfcheck --tun glbxtun` for read-only diagnostics. [Socket profiles](KERNEL-TUNING.md#socket-backend-profiles) · [Performance measurements](PERFORMANCE.md)
+The UPF uses `backend: socket` by default, with optional GTP-U batching on Linux. Use `globex5gs-perfcheck --tun glbxtun` for read-only diagnostics. [Socket profiles](KERNEL-TUNING.md#socket-backend-profiles)
+
+For the experimental Linux native backend, provision a dedicated multiqueue IP TUN and one GTP-U listener before setting `upf.performance.backend: native`. Use up to 32 workers. The shipped networkd definition creates a single-queue TUN, and the shipped service unit does not grant the capability used for fixed steering. Follow the lab guide for setup, verification and rollback. [Native UPF lab deployment](UPF-V2-DEPLOYMENT.md) · [Validation and limits](UPF-V2-PERFORMANCE.md)
 
 ## Optional WebUI
 

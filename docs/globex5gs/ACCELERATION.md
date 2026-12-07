@@ -1,6 +1,6 @@
 # User-plane acceleration assessment
 
-Globex5GS currently uses its UDP socket and Linux TUN/TAP backend. The Linux Phase 0.7 socket backend can batch GTP-U I/O on that path. The forwarding state and policy remain in the UPF. The options below are candidates for separate qualification once repeated lab runs attribute a bottleneck to an identifiable datapath cost.
+Globex5GS ships the default socket backend and an opt-in Linux native backend. The native backend uses up to 32 workers with UDP reuseport and multiqueue IP TUN. BPF selects the software queues, and userspace still forwards the packets. The options below are candidates for separate qualification when measured hardware bottlenecks justify them. [Native UPF architecture](UPF-V2-ARCHITECTURE.md)
 
 ## Candidate backends
 
@@ -17,7 +17,7 @@ Linux multiqueue TUN/TAP requires multiple descriptors opened for the same inter
 
 An isolated WSL2 veth accepted a minimal pass-only program in generic XDP mode and reported a JIT-compiled program. The kernel also allowed opening an AF_XDP socket. The test attached only to a new private veth, and removed the program when finished. It exercised neither a UMEM-backed receive queue nor native driver zero copy. Kernel GTP was disabled in the running kernel configuration. Direct NIC ownership and physical offload capabilities were unavailable.
 
-AF_XDP is the next hardware qualification candidate because it can retain the Globex5GS PFCP control plane while moving frame I/O to explicit queues. It still needs a proven design for policy publication, bounded slow-path handling, and physical NIC support for single-session inner-flow steering. The existing PFCP-based UPG-VPP is a useful independent comparison, with its own implementation and feature set to validate. Its availability does not establish parity for trusted-LAN multicast and discovery, QER behavior, or future Ethernet PDU support. [UPG-VPP](https://github.com/travelping/upg-vpp)
+Evaluate AF_XDP if the physical N3 socket or receive queue becomes a bottleneck. It can retain the Globex5GS PFCP control plane while moving frame I/O to explicit queues. It still needs a proven design for policy publication, bounded exception handling, and physical NIC support for single-session inner-flow steering. The PFCP-based UPG-VPP is an independent comparison. Validate trusted LAN multicast and discovery, QER behavior, and future Ethernet PDU support against the intended use of each backend. [UPG-VPP](https://github.com/travelping/upg-vpp)
 
 Keep licensing provenance part of backend evaluation. The reviewed VPP tree uses Apache 2.0, and DPDK identifies component licenses in its own inventory. Select the exact runtime, drivers and linkage model before reviewing redistribution obligations. This phase adds no such code or build dependency. [VPP license](https://github.com/FDio/vpp/blob/master/LICENSE) · [DPDK licensing inventory](https://github.com/DPDK/dpdk/blob/main/license/README) · [Globex5GS licensing requirements](PROJECT.md#licensing-and-distribution)
 
@@ -30,7 +30,7 @@ globex5gs-perfcheck --interface enp1s0 --tun glbxtun \
   --inner-mtu 1400 --gtpu-outer-family ipv4 --sample-seconds 2
 ```
 
-Use `--interface` for each candidate N3 link to check against the expected UE MTU. The estimate includes outer IP, UDP and a 16-byte GTP-U header typical of N3 traffic with a PDU Session Container. Additional extensions, VLAN path and MTU limits, and IPsec can change the result. Verify an actual N3 trace or an independently measured path MTU. The diagnostic identifies the socket backend from the visible TUN and standard UDP/2152 descriptors. Custom GTP-U ports and inaccessible descriptors can leave the backend undetermined. Socket queue occupancy is a snapshot. Where the installed `ss` and Linux permissions expose kernel socket buffer limits, these can differ from requested values due to kernel clamping and accounting. Sampled UDP kernel counters are namespace-wide.
+Use `--interface` for each candidate N3 link to check against the expected UE MTU. The estimate includes outer IP, UDP and a 16-byte GTP-U header typical of N3 traffic with a PDU Session Container. Additional extensions, VLAN path and MTU limits, and IPsec can change the result. Verify an actual N3 trace or an independently measured path MTU. The diagnostic reports the running executable and its ELF build ID when accessible. It looks for native `glbx-fwd-*` thread names and infers socket mode from visible TUN and standard UDP/2152 descriptors. Custom ports and process visibility can limit detection. Socket queue occupancy is a snapshot. Linux socket buffer limits can differ from requested values due to kernel clamping and accounting. Sampled UDP kernel counters are namespace-wide. [Native worker diagnostics](UPF-V2-DEPLOYMENT.md#upf-configuration)
 
 Pass `--subscriber-limits` only with a local, sanitized JSON file containing numeric AMBR in kbit/s. Both arrays are optional, with at least one required. The diagnostic prints counts and directional ranges. The example uses synthetic values.
 

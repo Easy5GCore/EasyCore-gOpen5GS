@@ -1,5 +1,12 @@
 # Globex5GS changelog
 
+## Unreleased · Phase 0.8 · 2026-12-07
+
+- Integrated the opt-in Linux `native` UPF backend with up to 32 workers, inner-flow N3 steering, and multiqueue IP TUN. The socket backend remains the default.
+- Published PFCP forwarding state before acknowledging session changes and enforced directional QER gates and FAR discard actions in ordinary fallback forwarding.
+- Verified all 32 workers forwarding in both directions through one simulated PDU session. Hardware throughput, queued-packet handover and TEID reuse remain open. [Lab results](UPF-V2-PERFORMANCE.md#32-worker-follow-up)
+- Updated the installation, deployment, testing and architecture guides for both UPF backends.
+
 ## Unreleased · Phase 0.7 · 2026-12-01
 
 - Added opt-in Linux GTP-U receive and transmit batching, per-socket buffer sizing, and UPF I/O counters. The compatibility profile retains individual GTP-U socket calls.

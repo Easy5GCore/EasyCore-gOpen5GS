@@ -104,6 +104,8 @@ done
 bash tests/trusted-lan/run-5g-multicast.sh "$BUILD" "$MONGOD" "$LOGS" --benchmark
 ~~~
 
+Set `GLOBEX5GS_TEST_UPF_WORKERS=32` to repeat the three-session fixture with the native backend enabled. The fixture uses kernel TUN steering, and multicast and discovery remain on the PFCP owner's exception path. Use the separate fixed-steering fixture to validate native unicast distribution and ordering. [Native lab results](UPF-V2-PERFORMANCE.md#32-worker-follow-up) · [Worker test commands](../../tests/performance/README.md#check-the-32-worker-limit)
+
 The 5G test establishes three synthetic UEs over existing NAS/NGAP and PFCP paths. It captures N3 in `n3.pcap` and LAN traffic in `n6.pcap` under its private log directory. Use `tshark -r n3.pcap -Y 'gtp && udp.dstport == 45971'` for the generic multicast test. The independent discovery test uses real Linux TUNs and veth links for socket-level discovery, including subsequent application TCP connections. [Validation record](PHASE-0.6.md)
 
 ## Specifications reviewed

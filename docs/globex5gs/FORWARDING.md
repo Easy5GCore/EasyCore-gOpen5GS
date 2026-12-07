@@ -33,7 +33,7 @@ if ! ip link show dev glbxtun >/dev/null 2>&1; then
 fi
 ```
 
-This lab setup persists across UPF restarts and requires the network manager to recreate it after a reboot.
+This lab setup persists across UPF restarts and requires the network manager to recreate it after a reboot. The networkd template and manual example above provide the single-queue compatibility TUN. The experimental native backend needs a multiqueue IP TUN, even in a one-worker configuration. [Native UPF lab TUN setup](UPF-V2-DEPLOYMENT.md#requirements)
 
 ## Verify on the intended lab machine
 

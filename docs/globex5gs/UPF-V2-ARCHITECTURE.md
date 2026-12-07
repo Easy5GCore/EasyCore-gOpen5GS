@@ -1,6 +1,6 @@
 # Native UPF v2 architecture
 
-The Phase 0.8 branch contains an experimental Linux dataplane for established sessions whose PFCP rules compile into a known forwarding shape. The Phase 0.7 socket backend remains the default and the functional reference.
+Phase 0.8 adds an experimental Linux dataplane for established sessions whose PFCP rules compile into a known forwarding shape. The socket backend remains the default and the functional reference. [Backend overview](USER-PLANE-ARCHITECTURE.md) · [Lab deployment](UPF-V2-DEPLOYMENT.md)
 
 ~~~mermaid
 flowchart LR

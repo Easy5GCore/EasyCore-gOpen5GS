@@ -17,6 +17,8 @@ Use a dedicated native Linux UPF host and an independent traffic generator to qu
 
 The RSS table describes policy. Actual traffic distribution depends on fields that vary in the workload and on driver parsing. Many UEs can share an identical outer IP/UDP tuple and differ only by TEID. Measure per-queue counters with representative gNB and UPF endpoints before sizing workers. A single hot core can limit forwarding while the host aggregate CPU utilization looks low. [Linux networking scaling](https://docs.kernel.org/networking/scaling.html)
 
+The 32-worker run on 16 guest CPUs validated software queue selection and forwarding. Native inner-flow steering takes place after NIC reception. Size the physical N3 receive queues, CPU placement and worker count using measured drops and CPU load on the intended host. [Native worker results](UPF-V2-PERFORMANCE.md#32-worker-follow-up)
+
 ## Qualification tiers
 
 Treat 5, 10, and 25 Gbit/s as test targets. Define whether the target is inner-IP goodput, outer traffic rate, or line utilization, per direction or combined, before selecting links. Size N3 and N6 independently for encapsulation, simultaneous uplink and downlink, and expected multicast replication. The theoretical packet rates below use decimal line speed, 64-byte Ethernet frames including FCS, eight bytes of preamble and start delimiter, and a 12-byte inter-frame gap. Actual rate and useful payload depend on frame sizes and protocol overhead.

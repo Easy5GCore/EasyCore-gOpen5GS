@@ -1,6 +1,6 @@
 # Native UPF v2 engineering record
 
-This is the Phase 0.8 continuation record for `feature/native-multithreaded-upf-v2`. The parent is `b1ab674d935fcf91d8a2d2b92c9b56ddb6124a9b`, following the published Phase 0.7 socket work. The new backend is experimental. The stable default remains the socket backend while shared QoS, full rule parity, session transitions and performance remain open. [Architecture and continuation checklist](UPF-V2-ARCHITECTURE.md) · [Lab deployment](UPF-V2-DEPLOYMENT.md)
+This is the Phase 0.8 validation record. Native UPF development started from `b1ab674d935fcf91d8a2d2b92c9b56ddb6124a9b` on `multithreaded-upf` and was integrated into `main` through `6eaede5aa`. The native backend is experimental. The socket backend remains the default while QoS, rule coverage, session transitions and hardware performance are being qualified. [Architecture and continuation checklist](UPF-V2-ARCHITECTURE.md) · [Lab deployment](UPF-V2-DEPLOYMENT.md)
 
 ## Starting point
 
@@ -89,6 +89,10 @@ The follow-up starts at `b5eb0f7f8` on `multithreaded-upf`. In private Ubuntu 22
 - The running daemon opened 32 fixed TUN queues and 33 N3 sockets. Configuration rejected `workers: 33`. All 32 idle workers remained blocked in `poll` over a 750 ms sample with zero voluntary worker context switches. SIGTERM returned a successful exit in about 65 ms. Fixed-steering startup without `CAP_BPF` failed cleanly, and the next start reused the same lab TUN.
 - A private PFCP test sent 16 packets per direction after each accepted modification. Both open gates delivered 16/16. Closing uplink delivered 0/16, closing downlink delivered 16/0, and reopening both restored 16/16. Setting the uplink FAR to DROP delivered 0/16, and restoring FORW restored 16/16. The reference delivered 16/16 after every modification. This tested packets sent after acknowledgment. Previously queued packets, handover and TEID reuse remain open.
 - All seven Meson unit targets passed, including the new Update QER Gate Status case. Isolated EPC attachment and readiness-gated 5G registration passed with IPv4, IPv6 and IPv4v6 coverage. The two-worker fixed-steering order test delivered 620,938 packets on one downlink worker after uplink training with zero observed reordering and 11.29% loss under the higher offered load. With 32 native workers and kernel TUN steering, the three-session multicast fixture delivered all 3,000, 2,000 and 1,000 GTP-U copies as recipients were released. Multicast replication remains on the owner path.
+
+## Main integration check
+
+On 2026-12-07, the release executable from `6eaede5aa` passed all seven Meson unit targets, isolated EPC attach and readiness-gated 5G registration. A repeat of the 32-worker fixture delivered all 20,000 packets per direction in each packet-size case with zero observed reordering. The multicast run again delivered 3,000, 2,000 and 1,000 copies as sessions were released and preserved the UE's source address in both IP families. The staged install contained `globex5gs-upfd` and the socket-default configuration template. These checks used the isolated Linux lab. [Benchmark commands](BENCHMARKING.md#native-worker-validation) · [Install staging](INSTALLATION.md#stage-or-install-privately)
 
 ## Qualification gates
 

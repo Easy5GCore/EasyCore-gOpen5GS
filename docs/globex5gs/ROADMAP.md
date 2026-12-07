@@ -16,6 +16,10 @@ Validate routed enterprise connectivity, per-session multicast flooding and scop
 
 Compare the frozen and optimized user planes under identical one-session loads. Review socket batching, measured queue limits, higher bitrate provisioning and dedicated hardware qualification. [Performance record](PERFORMANCE.md)
 
+## Phase 0.8 · Native multithreaded UPF
+
+The experimental Linux native backend is integrated on `main`. An isolated lab verified up to 32 workers for IPv4 forwarding through one PDU session. Continue qualification of queued-packet transitions, QoS, rule coverage, and hardware throughput before considering broader deployment. [Continuation checklist](UPF-V2-ARCHITECTURE.md#continuation-checklist) · [Verified results and open gates](UPF-V2-PERFORMANCE.md#qualification-gates)
+
 ## Phase 1 · Standards research and design
 
 1. Select applicable 3GPP release versions and trace the requirements for Ethernet PDU session negotiation, PFCP rules, GTP-U framing, Ethernet data-network behavior and lifecycle. Use [ETHERNET-PDU.md](ETHERNET-PDU.md) as the starting source index.

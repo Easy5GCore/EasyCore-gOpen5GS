@@ -2,6 +2,8 @@
 
 Phase 0 traced the source at commit `78f1b0af7d79049796158e0fe1ad8147b59f8a7a`. The root Meson project declares Open5GS `2.8.0`. This review follows a registered UE establishing a 5G SA PDU session using the local SMF and UPF. [BASELINE.md](BASELINE.md) records build and runtime evidence.
 
+For the current socket and native UPF paths, use the [user-plane architecture guide](USER-PLANE-ARCHITECTURE.md).
+
 ## Control plane and subscriber provisioning
 
 | Area | Baseline path and behavior |

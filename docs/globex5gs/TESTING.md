@@ -6,6 +6,12 @@ See [DEVELOPMENT.md](DEVELOPMENT.md) for the build and isolated MongoDB setup an
 
 The inherited [EPC simple attach case](../../tests/attach/simple-test.c) requests IPv4v6 and tests both IP families over one bearer on Linux. Its [GUTI reattach case](../../tests/attach/guti-test.c) includes an IPv4-only default bearer. The [5G slice suite](../../tests/slice/same-dnn-test.c) establishes IPv4-only sessions and exercises IPv4 traffic.
 
+## Current UPF regression coverage
+
+- Run `meson test -C "$BUILD" --suite unit --print-errorlogs` for the core suites, including PFCP rule updates and native forwarding snapshot checks on Linux. Run EPC attach and the IPv4, IPv6 and IPv4v6 5G registration cases in the isolated compatibility lab. These are separate from native worker validation. [Lab setup](DEVELOPMENT.md#private-mongodb-and-tests)
+- Exercise native fixed steering with the one-session ordering and 32-worker fixtures. The 32-worker case checks real uplink and downlink traffic on all workers. The multicast fixture can run on a 32-worker configuration and still validates replication through the owner. [Worker commands](../../tests/performance/README.md#check-the-32-worker-limit) · [Multicast fixture](MULTICAST.md#reproduce-validation)
+- The integration run passed seven Meson unit targets, EPC attach, readiness-gated 5G registration, the 32-worker coverage fixture and staged installation. The earlier Phase 0.8 stock-suite failures and remaining qualification gates are recorded separately. [Validation record](UPF-V2-PERFORMANCE.md)
+
 ## Phase 0.5 network regression coverage
 
 - `upf-unit` allocates all 1,021 dynamic IPv4 addresses from the default `/22`, verifies their order and checks exhaustion. This covers exclusion of the network, gateway and broadcast addresses. [UPF context tests](../../tests/unit/upf-context-test.c)
