@@ -261,8 +261,16 @@ uint8_t smf_s5c_handle_create_session_request(
             }
 
             if (eutran_session_count < 1) {
-                ogs_error("Cannot handover to WLAN");
-                return OGS_GTP2_CAUSE_MULTIPLE_ACCESSES_TO_A_PDN_CONNECTION_NOT_ALLOWED;
+                /*
+                 * Lab change (EasyIMS VoWiFi tests): allow the UE to move its
+                 * only E-UTRAN PDN connection to WLAN. TS 23.402 lets a UE
+                 * hand all its PDN connections over to untrusted non-3GPP
+                 * access (it then leaves E-UTRAN); phones that attach on LTE
+                 * with the IMS APN alone were refused with cause 126 here.
+                 */
+                ogs_warn("[%s] Handover to WLAN of the last E-UTRAN "
+                        "PDN connection [%s]",
+                        smf_ue->imsi_bcd, sess->session.name);
             }
         }
     }
