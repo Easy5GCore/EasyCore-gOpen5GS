@@ -22,6 +22,7 @@
 #define RING_SIZE 128
 #define PACKET_SPACE (OGS_MAX_PKT_LEN - OGS_TUN_MAX_HEADROOM)
 #define ACCOUNT_INTERVAL 20
+#define QFI_COUNT 64
 
 enum native_metric {
     UPLINK, DOWNLINK, FALLBACK, DROP, RX_BATCH, TX_BATCH, ACCOUNT_STALL,
@@ -74,6 +75,13 @@ struct native_worker {
     struct ring exceptions, accounting;
     uint64_t counts[N_METRICS], exported[N_METRICS];
     ogs_metrics_inst_t *metrics[N_METRICS];
+    /* The standard N3 counters (fivegs_ep_n3_gtp_*) for the packets this
+     * worker forwards; exception packets are counted by gtp-path.c. The
+     * worker is the only writer and the control thread the only reader. */
+    uint64_t n3_packets[UPF_DP_DIRECTION_COUNT];
+    uint64_t n3_volume[UPF_DP_DIRECTION_COUNT][QFI_COUNT];
+    uint64_t n3_packets_exported[UPF_DP_DIRECTION_COUNT];
+    uint64_t n3_volume_exported[UPF_DP_DIRECTION_COUNT][QFI_COUNT];
     struct exception_packet exception_data[RING_SIZE];
     struct usage_batch accounting_data[RING_SIZE];
     uint8_t packets[UPF_IO_MAX_BATCH][OGS_MAX_PKT_LEN];
@@ -273,6 +281,19 @@ static void add_usage(struct usage_batch *usage, const upf_dp_state_t *state,
     usage->sizes[usage->packets++] = size;
 }
 
+/* Single writer: a relaxed load and store, no locked instruction. */
+static void count_n3(struct native_worker *worker, unsigned int direction,
+        uint8_t qfi, unsigned int bytes)
+{
+    uint64_t *packets = &worker->n3_packets[direction];
+    uint64_t *volume = &worker->n3_volume[direction][qfi % QFI_COUNT];
+
+    __atomic_store_n(packets,
+            __atomic_load_n(packets, __ATOMIC_RELAXED) + 1, __ATOMIC_RELAXED);
+    __atomic_store_n(volume,
+            __atomic_load_n(volume, __ATOMIC_RELAXED) + bytes, __ATOMIC_RELAXED);
+}
+
 static void commit_usage(struct native_worker *worker, struct usage_batch *usage)
 {
     if (usage->count) {
@@ -353,12 +374,16 @@ static void receive_n3(struct native_worker *worker,
                 goto exception;
         }
 
+        ip_length = length - header;
+        /* Counted on receipt, as the reference path does, before the
+         * source address check. */
+        count_n3(worker, UPF_DP_UPLINK, qfi, ip_length);
+
         if (memcmp(ip.source, ip.family == AF_INET ? sess->ipv4 : sess->ipv6, addr_size)) {
             count[DROP]++;
             continue;
         }
 
-        ip_length = length - header;
         /* The reference counts classified packets before attempting egress. */
         add_usage(usage, state, sess, ip_length);
         if (write(worker->tun, data + header, ip_length) == (ssize_t)ip_length) {
@@ -446,6 +471,7 @@ static void receive_n6(struct native_worker *worker,
         }
 
         add_usage(usage, state, sess, length);
+        count_n3(worker, UPF_DP_DOWNLINK, sess->downlink_qfi, length);
         header = build_gpdu(data, length, sess->downlink_teid, sess->downlink_qfi);
         iov[queued].iov_base = data - header;
         iov[queued].iov_len = length + header;
@@ -581,6 +607,42 @@ static void drain_native_events(short when, ogs_socket_t fd, void *unused)
         kick_control();
 }
 
+/* Takes what a counter gained since the last export, at most INT_MAX. */
+static int take_delta(uint64_t total, uint64_t *exported)
+{
+    int delta = (int)ogs_min(total - *exported, (uint64_t)INT_MAX);
+
+    *exported += delta;
+    return delta;
+}
+
+static void export_n3(struct native_worker *worker)
+{
+    static const upf_metric_type_global_t packets[UPF_DP_DIRECTION_COUNT] = {
+        [UPF_DP_UPLINK] = UPF_METR_GLOB_CTR_GTP_INDATAPKTN3UPF,
+        [UPF_DP_DOWNLINK] = UPF_METR_GLOB_CTR_GTP_OUTDATAPKTN3UPF,
+    };
+    static const upf_metric_type_by_qfi_t volume[UPF_DP_DIRECTION_COUNT] = {
+        [UPF_DP_UPLINK] = UPF_METR_CTR_GTP_INDATAVOLUMEQOSLEVELN3UPF,
+        [UPF_DP_DOWNLINK] = UPF_METR_CTR_GTP_OUTDATAVOLUMEQOSLEVELN3UPF,
+    };
+    unsigned int d, q;
+    uint64_t total;
+    int delta;
+
+    for (d = 0; d < UPF_DP_DIRECTION_COUNT; d++) {
+        total = __atomic_load_n(&worker->n3_packets[d], __ATOMIC_RELAXED);
+        while ((delta = take_delta(total, &worker->n3_packets_exported[d])))
+            upf_metrics_inst_global_add(packets[d], delta);
+
+        for (q = 0; q < QFI_COUNT; q++) {
+            total = __atomic_load_n(&worker->n3_volume[d][q], __ATOMIC_RELAXED);
+            while ((delta = take_delta(total, &worker->n3_volume_exported[d][q])))
+                upf_metrics_inst_by_qfi_add(q, volume[d], delta);
+        }
+    }
+}
+
 static void collect_native_metrics(void *unused)
 {
     unsigned int i, j;
@@ -591,6 +653,8 @@ static void collect_native_metrics(void *unused)
         drain_worker(worker, 0);
         if (!export)
             continue;
+
+        export_n3(worker);
 
         for (j = 0; j < N_METRICS; j++) {
             uint64_t total = __atomic_load_n(&worker->counts[j], __ATOMIC_RELAXED);

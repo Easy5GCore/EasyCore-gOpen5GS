@@ -77,17 +77,43 @@ static ogs_pkbuf_pool_t *packet_pool = NULL;
 static ogs_timer_t *io_metrics_timer;
 /* The UPF event loop is the sole writer. Publish deltas away from packet I/O. */
 static uint64_t io_metrics[_UPF_METR_GLOB_MAX];
+/* N3 volume by QFI (6 bits), published with io_metrics. */
+#define UPF_IO_QFI_COUNT 64
+static uint64_t io_qfi_volume[_UPF_METR_BY_QFI_MAX][UPF_IO_QFI_COUNT];
+
+/*
+ * The N3 packet and volume counters (upstream issue #2210 turned them off
+ * because each packet updated the metrics library) count here in plain
+ * memory and are published once a second like the I/O counters.
+ */
+static void count_n3(upf_metric_type_global_t packets,
+        upf_metric_type_by_qfi_t volume, uint8_t qfi, unsigned int bytes)
+{
+    io_metrics[packets]++;
+    io_qfi_volume[volume][qfi % UPF_IO_QFI_COUNT] += bytes;
+}
 
 static void publish_io_metrics(void *unused)
 {
-    unsigned int i;
+    unsigned int i, q;
 
-    for (i = UPF_METR_GLOB_CTR_RX_CALLS; i < _UPF_METR_GLOB_MAX; i++) {
+    for (i = 0; i < _UPF_METR_GLOB_MAX; i++) {
+        /* Only counters are written to io_metrics; the rest stay zero. */
         while (io_metrics[i]) {
             int delta = (int)ogs_min(io_metrics[i], (uint64_t)INT_MAX);
 
             upf_metrics_inst_global_add(i, delta);
             io_metrics[i] -= delta;
+        }
+    }
+    for (i = 0; i < _UPF_METR_BY_QFI_MAX; i++) {
+        for (q = 0; q < UPF_IO_QFI_COUNT; q++) {
+            while (io_qfi_volume[i][q]) {
+                int delta = (int)ogs_min(io_qfi_volume[i][q], (uint64_t)INT_MAX);
+
+                upf_metrics_inst_by_qfi_add(q, i, delta);
+                io_qfi_volume[i][q] -= delta;
+            }
         }
     }
     ogs_timer_start(io_metrics_timer, ogs_time_from_sec(1));
@@ -410,21 +436,13 @@ static void _gtpv1_tun_recv_common_one(
     for (i = 0; i < pdr->num_of_urr; i++)
         upf_sess_urr_acc_add(sess, pdr->urr[i], recvbuf->len, false);
 
+    /* Issue #2210: counted in memory, published by publish_io_metrics(). */
+    count_n3(UPF_METR_GLOB_CTR_GTP_OUTDATAPKTN3UPF,
+            UPF_METR_CTR_GTP_OUTDATAVOLUMEQOSLEVELN3UPF,
+            pdr->qer ? pdr->qer->qfi : 0, recvbuf->len);
+
     ogs_assert(true == ogs_pfcp_up_handle_pdr(
                 pdr, OGS_GTPU_MSGTYPE_GPDU, 0, NULL, recvbuf, &report));
-
-    /*
-     * Issue #2210, Discussion #2208, #2209
-     *
-     * Metrics reduce data plane performance.
-     * It should not be used on the UPF/SGW-U data plane
-     * until this issue is resolved.
-     */
-#if 0
-    upf_metrics_inst_global_inc(UPF_METR_GLOB_CTR_GTP_OUTDATAPKTN3UPF);
-    upf_metrics_inst_by_qfi_add(pdr->qer->qfi,
-        UPF_METR_CTR_GTP_OUTDATAVOLUMEQOSLEVELN3UPF, recvbuf->len);
-#endif
 
     if (report.type.downlink_data_report) {
         ogs_assert(pdr->sess);
@@ -593,18 +611,10 @@ static void _gtpv1_u_recv_one(ogs_socket_t fd, ogs_sock_t *sock, ogs_pkbuf_t *pk
         ip_h = (struct ip *)pkbuf->data;
         ogs_assert(ip_h);
 
-        /*
-         * Issue #2210, Discussion #2208, #2209
-         *
-         * Metrics reduce data plane performance.
-         * It should not be used on the UPF/SGW-U data plane
-         * until this issue is resolved.
-         */
-#if 0
-        upf_metrics_inst_global_inc(UPF_METR_GLOB_CTR_GTP_INDATAPKTN3UPF);
-        upf_metrics_inst_by_qfi_add(header_desc.qos_flow_identifier,
-                UPF_METR_CTR_GTP_INDATAVOLUMEQOSLEVELN3UPF, pkbuf->len);
-#endif
+        /* Issue #2210: counted in memory, published by publish_io_metrics(). */
+        count_n3(UPF_METR_GLOB_CTR_GTP_INDATAPKTN3UPF,
+                UPF_METR_CTR_GTP_INDATAVOLUMEQOSLEVELN3UPF,
+                header_desc.qos_flow_identifier, pkbuf->len);
 
         pfcp_object = ogs_pfcp_object_find_by_teid(header_desc.teid);
         if (!pfcp_object) {
