@@ -739,8 +739,15 @@ void smf_s5c_handle_modify_bearer_request(
         bearer = smf_bearer_find_by_ebi(sess,
                     req->bearer_contexts_to_be_modified[i].eps_bearer_id.u8);
         if (!bearer) {
-            ogs_error("No Bearer Context");
-            break;
+            /*
+             * A bearer of another PDN connection of the UE (an SGW-C can
+             * forward the MME's whole request): skip it and keep updating
+             * this session's own bearers instead of stopping here.
+             */
+            ogs_warn("[%s] Modify Bearer Request: EBI[%d] is not a bearer "
+                    "of this session, skipped", sess->session.name,
+                    req->bearer_contexts_to_be_modified[i].eps_bearer_id.u8);
+            continue;
         }
 
         if (req->bearer_contexts_to_be_modified[i].s4_u_sgsn_f_teid.presence) {
