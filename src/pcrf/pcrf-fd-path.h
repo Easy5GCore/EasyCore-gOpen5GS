@@ -67,6 +67,7 @@ void pcrf_rx_final(void);
 
 int pcrf_gx_send_rar(
         uint8_t *gx_sid, uint8_t *rx_sid, ogs_diam_rx_message_t *rx_message);
+void pcrf_gx_forget_rx(uint8_t *gx_sid, uint8_t *rx_sid);
 int pcrf_rx_send_asr(
         uint8_t *rx_sid, uint32_t abort_cause);
 

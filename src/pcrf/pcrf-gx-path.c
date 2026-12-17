@@ -180,6 +180,32 @@ static struct rx_sess_state *find_rx_state(struct sess_state *gx, os0_t sid)
     return NULL;
 }
 
+/*
+ * Lab change (EasyIMS VoWiFi tests): true when the session's UE address is
+ * now bound to another Gx session. A UE that keeps its address across an
+ * access change (LTE, Wi-Fi) has a newer Gx session for it, and the older
+ * session's end must not end the P-CSCF's Rx sessions for that address.
+ */
+static bool address_moved(struct sess_state *gx)
+{
+    uint8_t *owner = NULL;
+    bool moved = false;
+
+    ogs_assert(gx);
+
+    if (gx->ipv4)
+        owner = pcrf_sess_find_by_ipv4(&gx->addr);
+    else if (gx->ipv6)
+        owner = pcrf_sess_find_by_ipv6(gx->addr6);
+
+    if (owner) {
+        moved = gx->sid && strcmp((char *)owner, (char *)gx->sid) != 0;
+        ogs_free(owner);
+    }
+
+    return moved;
+}
+
 static void state_cleanup(struct sess_state *sess_data, os0_t sid, void *opaque)
 {
     if (!sess_data) {
@@ -1014,8 +1040,16 @@ static int pcrf_gx_ccr_cb(struct msg **msg, struct avp *avp,
     } else if (cc_request_type ==
             OGS_DIAM_GX_CC_REQUEST_TYPE_TERMINATION_REQUEST) {
         struct rx_sess_state *rx_sess_data = NULL, *next_rx_sess_data = NULL;
+        bool moved = address_moved(sess_data);
+
         ogs_list_for_each_safe(&sess_data->rx_list,
                 next_rx_sess_data, rx_sess_data) {
+            if (moved) {
+                ogs_info("Rx session [%s] not aborted: the UE's address "
+                        "continues on another Gx session", rx_sess_data->sid);
+                remove_rx_state(rx_sess_data);
+                continue;
+            }
             rv = pcrf_rx_send_asr(
                     rx_sess_data->sid, OGS_DIAM_RX_ABORT_CAUSE_BEARER_RELEASED);
             if (rv != OGS_OK) {
@@ -1389,7 +1423,13 @@ int pcrf_gx_send_rar(
 
     } else if (rx_message->cmd_code ==
             OGS_DIAM_RX_CMD_CODE_SESSION_TERMINATION) {
-        ogs_assert(rx_sess_data);
+        if (!rx_sess_data) {
+            /* Lab change: the Rx session moved to another Gx session. */
+            ogs_warn("Rx session [%s] is not on Gx session [%s]: "
+                    "no rules to remove", rx_sid, gx_sid);
+            rx_message->result_code = ER_DIAMETER_SUCCESS;
+            goto out;
+        }
 
         for (i = 0; i < rx_sess_data->num_of_pcc_rule; i++) {
             ogs_assert(rx_sess_data->pcc_rule[i].name);
@@ -1515,6 +1555,53 @@ out:
     )
 
     return OGS_ERROR;
+}
+
+/*
+ * Lab change (EasyIMS VoWiFi tests): an Rx session belongs to the Gx
+ * session its latest AAR was bound to. After an access change that keeps
+ * the UE's address, the P-CSCF's next AAR finds the new access's Gx
+ * session: forget the Rx session on the old one, so that session's end
+ * no longer aborts it (ASR) and the P-CSCF keeps the UE registered.
+ * A Gx session that is busy (its state taken by another request) or gone
+ * is left as it is; its end then skips the ASR (address_moved()).
+ */
+void pcrf_gx_forget_rx(uint8_t *gx_sid, uint8_t *rx_sid)
+{
+    int ret, new = 0;
+    struct session *session = NULL;
+    struct sess_state *sess_data = NULL;
+    struct rx_sess_state *rx_sess_data = NULL;
+
+    ogs_assert(gx_sid);
+    ogs_assert(rx_sid);
+
+    /* No message holds the session here: no message reference is taken,
+     * and a session object made only by this lookup is reclaimed. */
+    ret = fd_sess_fromsid((os0_t)gx_sid, strlen((char *)gx_sid),
+            &session, &new);
+    if (ret != 0)
+        return;
+    if (new) {
+        fd_sess_reclaim(&session);
+        return;
+    }
+
+    ret = fd_sess_state_retrieve(pcrf_gx_reg, session, &sess_data);
+    if (ret != 0 || !sess_data)
+        return;
+
+    rx_sess_data = find_rx_state(sess_data, (os0_t)rx_sid);
+    if (rx_sess_data) {
+        ogs_info("Rx session [%s] left Gx session [%s]: "
+                "the UE's address is now on another Gx session",
+                rx_sid, gx_sid);
+        remove_rx_state(rx_sess_data);
+    }
+
+    ret = fd_sess_state_store(pcrf_gx_reg, session, &sess_data);
+    ogs_assert(ret == 0);
+    ogs_assert(sess_data == NULL);
 }
 
 static void pcrf_gx_raa_cb(void *data, struct msg **msg)

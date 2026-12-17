@@ -470,6 +470,17 @@ static int pcrf_rx_aar_cb(struct msg **msg, struct avp *avp,
     }
 
     if (!error_occurred) {
+        /*
+         * Lab change (EasyIMS VoWiFi tests): the UE kept its address on
+         * another access, so the address now names a newer Gx session.
+         * The Rx session moves to it; see pcrf_gx_forget_rx().
+         */
+        bool rebind = sess_data->gx_sid &&
+            strcmp((char *)sess_data->gx_sid, (char *)gx_sid) != 0;
+
+        if (rebind)
+            pcrf_gx_forget_rx(sess_data->gx_sid, sess_data->rx_sid);
+
         /* Send Re-Auth Request */
         rv = pcrf_gx_send_rar(gx_sid, sess_data->rx_sid, &rx_message);
         if (rv != OGS_OK) {
@@ -481,7 +492,11 @@ static int pcrf_rx_aar_cb(struct msg **msg, struct avp *avp,
             }
         }
 
-        /* Store Gx Session-Id in this session */
+        /* Store Gx Session-Id in this session (the latest one bound) */
+        if (rebind) {
+            ogs_free((char *)sess_data->gx_sid);
+            sess_data->gx_sid = NULL;
+        }
         if (!sess_data->gx_sid) {
             sess_data->gx_sid = (os0_t)ogs_strdup((char *)gx_sid);
             if (!sess_data->gx_sid) {
