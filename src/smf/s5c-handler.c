@@ -1196,7 +1196,26 @@ bool smf_s5c_handle_delete_bearer_response(
         return true;
     }
 
-    if (rsp->linked_eps_bearer_id.presence) {
+    /*
+     * Lab change (EasyIMS VoWiFi tests): a response to a Delete Bearer
+     * Request for the default bearer releases the whole session even
+     * without the Linked EPS Bearer ID. TS 29.274 7.2.10.2 asks for the
+     * LBI when the request carried one, but the ePDG answers with a
+     * Bearer Context instead; the SMF then removed only the bearer's
+     * rules, the UPF refused (cause 64: the session's CP-to-UP PDR still
+     * uses the bearer's downlink FAR), and after a Wi-Fi to LTE handover
+     * the WLAN session stayed behind.
+     */
+    if (!rsp->linked_eps_bearer_id.presence &&
+        bearer == smf_default_bearer_in_sess(sess)) {
+        smf_ue_t *dbr_ue = smf_ue_find_by_id(sess->smf_ue_id);
+        ogs_warn("[%s:%s] Delete Bearer Response without LBI for the "
+                "default bearer EBI[%d]: releasing the session",
+                dbr_ue ? dbr_ue->imsi_bcd : "", sess->session.name,
+                bearer->ebi);
+    }
+    if (rsp->linked_eps_bearer_id.presence ||
+        bearer == smf_default_bearer_in_sess(sess)) {
         /*
          * 1. SMF sends Delete Bearer Request(DEFAULT BEARER) to SGW/MME.
          * 2. MME sends Delete Bearer Response to SGW/SMF.
