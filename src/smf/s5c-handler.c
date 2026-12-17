@@ -98,6 +98,7 @@ uint8_t smf_s5c_handle_create_session_request(
     int i, rv;
     int bearer_count;
     uint8_t cause_value = 0;
+    smf_sess_t *wlan_sess = NULL; /* lab change: WLAN to E-UTRAN handover */
 
     ogs_gtp2_uli_t uli;
 
@@ -306,6 +307,31 @@ uint8_t smf_s5c_handle_create_session_request(
     rv = ogs_paa_to_ip(paa, &sess->session.ue_ip);
     ogs_assert(rv == OGS_OK);
 
+    /*
+     * Lab change (EasyIMS VoWiFi tests): a handover from WLAN to E-UTRAN
+     * keeps the UE's IPv4 address (TS 23.402, IP address preservation).
+     * The MME fills the PAA from the subscription (the subscriber's static
+     * address, or 0.0.0.0), not from the WLAN session, and a UE whose
+     * address changes on the handover tears the new PDN connection down
+     * again (seen with iPhones).
+     */
+    if (sess->gtp_rat_type == OGS_GTP2_RAT_TYPE_EUTRAN &&
+        req->indication_flags.presence &&
+        req->indication_flags.data && req->indication_flags.len &&
+        ((ogs_gtp2_indication_t *)req->indication_flags.data)->
+            handover_indication) {
+        wlan_sess = smf_sess_find_by_apn(
+                smf_ue, sess->session.name, OGS_GTP2_RAT_TYPE_WLAN);
+        if (wlan_sess && wlan_sess->ipv4 && sess->session.ue_ip.ipv4) {
+            ogs_warn("[%s:%s] WLAN to E-UTRAN handover keeps IPv4[%s]",
+                    smf_ue->imsi_bcd, sess->session.name,
+                    OGS_INET_NTOP(&wlan_sess->ipv4->addr, buf1));
+            sess->session.ue_ip.addr = wlan_sess->ipv4->addr[0];
+        } else {
+            wlan_sess = NULL;
+        }
+    }
+
     /* Set UE IP Address */
     rv = smf_sess_set_ue_ip(sess);
     if (rv != OGS_PFCP_CAUSE_REQUEST_ACCEPTED) {
@@ -326,6 +352,20 @@ uint8_t smf_s5c_handle_create_session_request(
             break;
         }
         return cause_value;
+    }
+
+    if (wlan_sess && sess->ipv4 && wlan_sess->ipv4 &&
+        sess->ipv4->addr[0] == wlan_sess->ipv4->addr[0]) {
+        /*
+         * Lab change: the E-UTRAN session takes over the WLAN session's
+         * address object, so a pool address stays allocated until this
+         * session ends. The WLAN session, which the handover releases,
+         * gets the static copy just allocated, freed without touching
+         * the pool.
+         */
+        ogs_pfcp_ue_ip_t *ue_ip = sess->ipv4;
+        sess->ipv4 = wlan_sess->ipv4;
+        wlan_sess->ipv4 = ue_ip;
     }
 
     ogs_info("UE IMSI[%s] APN[%s] IPv4[%s] IPv6[%s]",
