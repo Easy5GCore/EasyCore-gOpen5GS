@@ -457,12 +457,21 @@ ogs_pkbuf_t *mme_s11_build_modify_bearer_request(
         mme_sess_t *sess = mme_sess_find_by_id(bearer->sess_id);
         ogs_assert(sess);
 
+        /*
+         * TS 29.274 7.2.7: the Handover Indication belongs to the Modify
+         * Bearer Request of the non-3GPP to E-UTRAN handover itself. The
+         * request type was never cleared, so every later Modify Bearer
+         * Request of the UE (each Service Request) carried it again: the
+         * SGW-C then forwarded the whole message to the PGW, whose session
+         * found the UE's other PDN bearers ("No Bearer Context") and tried
+         * to release a WLAN session again. Clear it once it has been sent.
+         */
         if (sess->ue_request_type.value == OGS_NAS_EPS_REQUEST_TYPE_HANDOVER) {
             indication.handover_indication = 1;
             req->indication_flags.presence = 1;
             req->indication_flags.data = &indication;
             req->indication_flags.len = sizeof(ogs_gtp2_indication_t);
-            break;
+            sess->ue_request_type.value = OGS_NAS_EPS_REQUEST_TYPE_INITIAL;
         }
     }
 
