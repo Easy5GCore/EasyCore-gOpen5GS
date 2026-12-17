@@ -195,10 +195,10 @@ static void state_cleanup(struct sess_state *sess_data, os0_t sid, void *opaque)
     if (sess_data->apn)
         ogs_free(sess_data->apn);
 
-    if (sess_data->ipv4)
-        pcrf_sess_set_ipv4(&sess_data->addr, NULL);
-    if (sess_data->ipv6)
-        pcrf_sess_set_ipv6(sess_data->addr6, NULL);
+    if (sess_data->ipv4 && sess_data->sid)
+        pcrf_sess_unset_ipv4(&sess_data->addr, sess_data->sid);
+    if (sess_data->ipv6 && sess_data->sid)
+        pcrf_sess_unset_ipv6(sess_data->addr6, sess_data->sid);
 
     if (sess_data->sid)
         ogs_free(sess_data->sid);
@@ -456,7 +456,7 @@ static int pcrf_gx_ccr_cb(struct msg **msg, struct avp *avp,
              * old address keeps an entry that nothing ever removes.
              */
             if (sess_data->ipv4) {
-                pcrf_sess_set_ipv4(&sess_data->addr, NULL);
+                pcrf_sess_unset_ipv4(&sess_data->addr, sess_data->sid);
                 sess_data->ipv4 = 0;
             }
             memcpy(&sess_data->addr,
@@ -488,7 +488,7 @@ static int pcrf_gx_ccr_cb(struct msg **msg, struct avp *avp,
             paa = (ogs_paa_t *)hdr->avp_value->os.data;
             if (paa && paa->len == OGS_IPV6_DEFAULT_PREFIX_LEN) {
                 if (sess_data->ipv6) {
-                    pcrf_sess_set_ipv6(sess_data->addr6, NULL);
+                    pcrf_sess_unset_ipv6(sess_data->addr6, sess_data->sid);
                     sess_data->ipv6 = 0;
                 }
                 memcpy(sess_data->addr6, paa->addr6, paa->len >> 3);

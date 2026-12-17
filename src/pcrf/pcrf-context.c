@@ -515,6 +515,48 @@ static uint8_t *sess_find(const void *key, int klen)
     return (uint8_t *)sid;
 }
 
+/*
+ * Lab change (EasyIMS VoWiFi tests): remove an address binding only if it
+ * still names the session that ends. After a Wi-Fi to LTE handover both
+ * Gx sessions share the UE's address: the LTE session's CCR-I rebinds it,
+ * then the released WLAN session's CCR-T used to delete the binding
+ * outright, so every Rx AAR for the phone failed ("No Gx Session found")
+ * and its calls got no voice bearer.
+ */
+static void sess_unset(const void *key, int klen, const uint8_t *sid)
+{
+    char *old_sid = NULL;
+
+    ogs_assert(key);
+    ogs_assert(self.ip_hash);
+
+    ogs_thread_mutex_lock(&self.hash_lock);
+
+    /* No Session-Id to compare: remove it as before the change. */
+    old_sid = ogs_hash_get(self.ip_hash, key, klen);
+    if (old_sid && (!sid || strcmp(old_sid, (const char *)sid) == 0))
+        ogs_hash_set(self.ip_hash, key, klen, NULL);
+    else if (old_sid) {
+        ogs_info("Framed-IP binding kept: it belongs to another Gx session");
+        old_sid = NULL;
+    }
+
+    ogs_thread_mutex_unlock(&self.hash_lock);
+
+    if (old_sid)
+        ogs_free(old_sid);
+}
+
+void pcrf_sess_unset_ipv4(const void *key, uint8_t *sid)
+{
+    sess_unset(key, OGS_IPV4_LEN, sid);
+}
+
+void pcrf_sess_unset_ipv6(const void *key, uint8_t *sid)
+{
+    sess_unset(key, OGS_IPV6_DEFAULT_PREFIX_LEN >> 3, sid);
+}
+
 void pcrf_sess_set_ipv4(const void *key, uint8_t *sid)
 {
     sess_set(key, OGS_IPV4_LEN, sid);
