@@ -202,12 +202,39 @@ static void test_control_fallback(abts_case *tc, void *data)
     close_group(&group);
 }
 
+/* A second group, such as another daemon's, cannot join an address. */
+static void test_address_in_use(abts_case *tc, void *data)
+{
+    group_t group;
+    ogs_socknode_t *second;
+    ogs_sockaddr_t *addr = NULL;
+    ogs_sock_t *workers[WORKERS];
+
+    if (!open_group(&group, GLBX_DP_INNER_CONTROL)) {
+        ABTS_FAIL(tc, "Cannot open a loopback socket group");
+        close_group(&group);
+        return;
+    }
+    ABTS_INT_EQUAL(tc, OGS_OK, ogs_copyaddrinfo(&addr, group.node->addr));
+    second = ogs_socknode_new(addr);
+    ABTS_PTR_NOTNULL(tc, second);
+    if (second) {
+        ABTS_INT_EQUAL(tc, OGS_ERROR, glbx_dp_socket_group_open(second,
+                WORKERS, workers, GLBX_DP_INNER_CONTROL, "Second group"));
+        ABTS_PTR_EQUAL(tc, NULL, second->sock);
+        ogs_socknode_free(second);
+    } else
+        ogs_freeaddrinfo(addr);
+    close_group(&group);
+}
+
 abts_suite *test_dataplane_steering(abts_suite *suite)
 {
     suite = ADD_SUITE(suite)
 
     abts_run_test(suite, test_teid_fallback, NULL);
     abts_run_test(suite, test_control_fallback, NULL);
+    abts_run_test(suite, test_address_in_use, NULL);
 
     return suite;
 }

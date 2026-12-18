@@ -301,6 +301,27 @@ fail:
     return NULL;
 }
 
+/*
+ * Every member sets SO_REUSEPORT, so the kernel would let another process of
+ * the same user, such as a second native SGW-U or UPF on this address, join
+ * the group silently and replace its steering program. A bind without
+ * SO_REUSEPORT fails while any socket holds the address.
+ */
+static bool address_in_use(const ogs_sockaddr_t *addr, const char *device)
+{
+    int fd = socket(addr->ogs_sa_family, SOCK_DGRAM, IPPROTO_UDP);
+    bool in_use;
+
+    if (fd < 0)
+        return false;
+    if (device)
+        ogs_bind_to_device(fd, device);
+    in_use = bind(fd, &addr->sa, ogs_sockaddr_len(addr)) != 0 &&
+        errno == EADDRINUSE;
+    close(fd);
+    return in_use;
+}
+
 int glbx_dp_socket_group_open(ogs_socknode_t *node, unsigned int worker_count,
         ogs_sock_t *worker_socks[], glbx_dp_inner_fallback_e fallback,
         const char *label)
@@ -324,6 +345,11 @@ int glbx_dp_socket_group_open(ogs_socknode_t *node, unsigned int worker_count,
     for (addr = node->addr; addr; addr = addr->next) {
         if (!OGS_PORT(addr)) {
             ogs_error("%s socket group requires a fixed UDP port", label);
+            continue;
+        }
+        if (address_in_use(addr, device)) {
+            ogs_error("%s address [%s]:%d is already in use", label,
+                    OGS_ADDR(addr, ip), OGS_PORT(addr));
             continue;
         }
         control = open_member(addr, device, label);
