@@ -7,6 +7,8 @@
 - Moved the reuseport socket group, worker pool and rings shared by the UPF and SGW-U into `lib/dataplane` without changing UPF behaviour. The two daemons also share the `performance` parser, PFCP rule checks, table index, batch send loop and socket buffer setup there.
 - A relayed End Marker is now held until every SGW-U worker has read past it. The owner no longer pauses all workers to relay their queued G-PDUs itself. The UPF and SGW-U wait for worker transmit queues before sending End Markers.
 - The SGW-U closes GTP-U before PFCP at shutdown. A second process can no longer join an SGW-U or UPF reuseport group on the same GTP-U address.
+- An SGW-U relay worker drops an empty datagram instead of handing it to the reference handler, which aborted on one read before the steering program was attached.
+- The SMF's `/pdu-info` reports each session's `rat_type`, such as `NR`, `EUTRAN` or `WLAN`.
 - Added an EPC mode to the performance fixture and SGW-U forwarding-table unit tests.
 - The UPF and SGW-U share one `performance` parser. With `backend: socket`, both now ignore native-only settings with a warning instead of refusing to start, so switching backend needs only the `backend` line.
 
