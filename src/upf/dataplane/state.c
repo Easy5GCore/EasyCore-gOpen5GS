@@ -98,6 +98,36 @@ static bool copy_addresses(upf_dp_session_t *entry, const upf_sess_t *sess,
     return entry->dev4 || entry->dev6;
 }
 
+/* An EPC uplink PDR also names the UE address, as its source (TS 29.244
+ * clause 8.2.62). After allocation the reference path ignores it, and a
+ * worker checks every inner source address against the same lease. */
+static bool uplink_source_matches(const upf_sess_t *sess,
+        const ogs_pfcp_ue_ip_addr_t *source)
+{
+    const uint8_t unspecified[OGS_IPV6_LEN] = {0};
+
+    if (source->sd != OGS_PFCP_UE_IP_SRC ||
+            !!sess->ipv4 != source->ipv4 || !!sess->ipv6 != source->ipv6 ||
+            source->chv4 || source->chv6 || source->ipv6d || source->ip6pl)
+        return false;
+    if (sess->ipv4) {
+        uint32_t address = source->ipv6 ? source->both.addr : source->addr;
+
+        if (address && address != sess->ipv4->addr[0])
+            return false;
+    }
+    if (sess->ipv6) {
+        const uint8_t *address = source->ipv4 ? source->both.addr6 :
+            source->addr6;
+
+        if (memcmp(address, unspecified, OGS_IPV6_DEFAULT_PREFIX_LEN / 8) &&
+                memcmp(address, sess->ipv6->addr,
+                    OGS_IPV6_DEFAULT_PREFIX_LEN / 8))
+            return false;
+    }
+    return true;
+}
+
 static bool incoming_tunnel(const ogs_pfcp_pdr_t *pdr)
 {
     return pdr->f_teid_len && pdr->f_teid.teid && !pdr->f_teid.ch &&
@@ -158,10 +188,14 @@ static bool copy_qos(upf_dp_session_t *entry, const ogs_pfcp_pdr_t *ul,
 {
     ogs_pfcp_qer_t *qer;
 
-    /* A common non-GBR flow uses one QER for both directions. */
-    if (!ul->qer || ul->qer != dl->qer || !ul->qfi ||
-            dl->qfi || ul->qfi > 63)
+    /* A common non-GBR flow uses one QER for both directions. An EPC bearer
+     * has no QFI, and its QER carries the APN-AMBR only when one is set.
+     * Without a QFI both paths use the plain G-PDU header, as the reference
+     * does when the QER has no QFI. */
+    if (ul->qer != dl->qer || dl->qfi || ul->qfi > 63)
         return false;
+    if (!ul->qer)
+        return !ul->qfi;
     ogs_list_for_each(&ul->sess->qer_list, qer) {
         if (qer != ul->qer)
             continue;
@@ -242,7 +276,9 @@ static bool compile_session(upf_dp_session_t *entry, const upf_sess_t *sess)
     }
 
     if (!ul || !dl || !ul->dnn || !dl->dnn || !ul->far->dnn || !dl->far->dnn ||
-            !incoming_tunnel(ul) || dl->f_teid_len || ul->ue_ip_addr_len ||
+            !incoming_tunnel(ul) || dl->f_teid_len ||
+            (ul->ue_ip_addr_len &&
+                !uplink_source_matches(sess, &ul->ue_ip_addr)) ||
             !dl->ue_ip_addr_len || dl->ue_ip_addr.sd != OGS_PFCP_UE_IP_DST ||
             ul->sdf_filter_incomplete || dl->sdf_filter_incomplete ||
             ogs_list_first(&ul->rule_list) || ogs_list_first(&dl->rule_list) ||

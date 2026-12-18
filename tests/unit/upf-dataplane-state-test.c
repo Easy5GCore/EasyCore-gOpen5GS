@@ -16,6 +16,27 @@ static void check_ineligible(abts_case *tc)
     upf_dp_state_free(state);
 }
 
+static void check_epc_bearer(abts_case *tc, uint32_t teid,
+        uint32_t downlink_teid, uint64_t uplink_bps)
+{
+    upf_dp_state_t *state = upf_dp_state_build();
+    const upf_dp_session_t *entry;
+
+    ABTS_PTR_NOTNULL(tc, state);
+    if (!state)
+        return;
+    ABTS_TRUE(tc, state->count == 1);
+    entry = upf_dp_lookup_teid(state, teid);
+    ABTS_PTR_NOTNULL(tc, entry);
+    if (entry) {
+        /* Workers send the plain G-PDU header without a QFI. */
+        ABTS_TRUE(tc, entry->uplink_qfi == 0 && entry->downlink_qfi == 0);
+        ABTS_TRUE(tc, entry->uplink_bps == uplink_bps);
+        ABTS_TRUE(tc, entry->downlink_teid == downlink_teid);
+    }
+    upf_dp_state_free(state);
+}
+
 static void test_default_5gc_rules(abts_case *tc, void *data)
 {
     enum { UL, DL, CP_TO_UP, UP_TO_CP, PDR_COUNT };
@@ -189,6 +210,44 @@ static void test_default_5gc_rules(abts_case *tc, void *data)
     urr.rep_triggers.time_threshold = 1;
     check_ineligible(tc);
     urr.rep_triggers.time_threshold = 0;
+
+    /* An EPC default bearer has no QFI. Its QER carries the APN-AMBR only
+     * when one is set, and its uplink PDR repeats the UE address as the
+     * source. */
+    pdr[UL].qfi = 0;
+    qer.qfi = 0;
+    pdr[UL].ue_ip_addr_len = pdr[DL].ue_ip_addr_len;
+    pdr[UL].ue_ip_addr = pdr[DL].ue_ip_addr;
+    pdr[UL].ue_ip_addr.sd = OGS_PFCP_UE_IP_SRC;
+    check_epc_bearer(tc, uplink_teid, 99, UINT64_C(1000000000));
+    pdr[UL].qer = pdr[DL].qer = NULL;
+    check_epc_bearer(tc, uplink_teid, 99, 0);
+
+    /* A QFI needs its QER, and the uplink address must be the lease. */
+    pdr[UL].qfi = 1;
+    check_ineligible(tc);
+    pdr[UL].qfi = 0;
+    pdr[UL].qer = &qer;
+    check_ineligible(tc);
+    pdr[UL].qer = NULL;
+    pdr[UL].ue_ip_addr.sd = OGS_PFCP_UE_IP_DST;
+    check_ineligible(tc);
+    pdr[UL].ue_ip_addr.sd = OGS_PFCP_UE_IP_SRC;
+    pdr[UL].ue_ip_addr.both.addr ^= htobe32(1);
+    check_ineligible(tc);
+    pdr[UL].ue_ip_addr.both.addr ^= htobe32(1);
+    pdr[UL].ue_ip_addr.both.addr6[7] ^= 1;
+    check_ineligible(tc);
+    pdr[UL].ue_ip_addr.both.addr6[7] ^= 1;
+    pdr[UL].ue_ip_addr.ipv6 = 0;
+    check_ineligible(tc);
+    pdr[UL].ue_ip_addr.ipv6 = 1;
+    /* A QER with a QFI still requires the same QFI on the uplink PDR. */
+    qer.qfi = 1;
+    pdr[UL].qer = pdr[DL].qer = &qer;
+    check_ineligible(tc);
+    pdr[UL].qfi = 1;
+    pdr[UL].ue_ip_addr_len = 0;
 
     ogs_hash_set(ogs_pfcp_self()->object_teid_hash, &uplink_teid,
             sizeof(uplink_teid), NULL);
