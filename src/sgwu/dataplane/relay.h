@@ -23,14 +23,18 @@ void sgwu_native_after_update(void);
  * queues, so an End Marker sent from the control thread cannot overtake
  * them on the wire. TS 29.281 clause 7.3.2. */
 void sgwu_native_wait_transmitted(void);
-/* Relay every G-PDU already queued on the worker sockets. Call before
- * relaying an End Marker so it follows the earlier G-PDUs. */
-void sgwu_native_flush(void);
+/* Relay an encapsulated End Marker received from the PGW-U once the
+ * workers have relayed the G-PDUs queued ahead of it. Takes pkbuf. */
+void sgwu_native_hold_end_marker(ogs_pfcp_pdr_t *pdr, ogs_pkbuf_t *pkbuf);
 #else
 static inline void sgwu_native_before_update(void) {}
 static inline void sgwu_native_after_update(void) {}
 static inline void sgwu_native_wait_transmitted(void) {}
-static inline void sgwu_native_flush(void) {}
+static inline void sgwu_native_hold_end_marker(ogs_pfcp_pdr_t *pdr,
+        ogs_pkbuf_t *pkbuf)
+{
+    ogs_pfcp_send_gtpu(pdr, pkbuf);
+}
 #endif
 
 #endif

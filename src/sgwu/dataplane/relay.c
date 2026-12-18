@@ -11,12 +11,33 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+/*
+ * Threads. Each worker owns one socket of the reuseport group. It relays
+ * the G-PDUs of compiled tunnels and queues every other packet on its
+ * exception ring in arrival order, then stops reading until the owner has
+ * drained that ring.
+ *
+ * The owner is the SGW-U main thread. It enters this file only from the
+ * top of its event loop, so none of these runs inside another:
+ *   drain_native_events()     a worker kicked: relay its exceptions and
+ *                             release held End Markers
+ *   release_timer()           held End Markers are still waiting
+ *   sgwu_native_before_update() ... sgwu_native_after_update()
+ *                             the PFCP barrier in sxa-handler.c and pfcp-sm.c
+ *   sgwu_native_hold_end_marker()
+ *                             only queues the marker and kicks
+ * Exception packets re-enter the reference path, _gtpv1_u_recv_one(),
+ * which never calls back into a drain.
+ */
+
 #define RING_SIZE 128
 #define PACKET_SPACE OGS_MAX_PKT_LEN
-/* Bounds the owner's End Marker flush under sustained load. */
-#define FLUSH_BATCHES 1024
 /* How long End Markers wait for the workers' transmit queues. */
 #define TRANSMIT_WAIT_MSEC 10
+/* How often held End Markers are rechecked, and how long one may wait
+ * before it is sent anyway. */
+#define MARKER_RECHECK_MSEC 1
+#define MARKER_HOLD_MSEC 20
 
 _Static_assert(SGWU_NATIVE_MAX_WORKERS <= GLBX_DP_MAX_WORKERS,
         "the shared pool bounds the SGW-U workers");
@@ -43,12 +64,32 @@ struct exception_packet {
 struct relay_worker {
     unsigned int id;
     int sock;
-    bool draining;          /* Owner only */
+    /* Worker writes, owner reads: the newest End Marker epoch the worker
+     * had seen when a receive found its socket empty. */
+    uint64_t drained_epoch;
+    /* Owner only: the newest epoch this worker is known to have passed. */
+    uint64_t passed_epoch;
     glbx_dp_ring_t exceptions;
     uint64_t counts[N_COUNTS];
     struct exception_packet exception_data[RING_SIZE];
     uint8_t packets[SGWU_IO_MAX_BATCH][PACKET_SPACE];
 };
+
+/*
+ * An End Marker relayed from the PGW-U. G-PDUs of its tunnel that arrived
+ * before it may still be queued on a worker socket, so it is held until
+ * every worker has passed its epoch: has found its socket empty since the
+ * marker arrived, and relayed what it read before. TS 29.281 clause 7.3.2.
+ */
+typedef struct held_marker_s {
+    ogs_lnode_t lnode;
+    uint64_t epoch;
+    ogs_time_t deadline;
+    ogs_sock_t *sock;
+    uint32_t teid;
+    ogs_sockaddr_t peer;
+    ogs_pkbuf_t *pkbuf;
+} held_marker_t;
 
 static struct {
     glbx_dp_pool_t pool;
@@ -58,7 +99,11 @@ static struct {
     sgwu_native_exception_cb exception;
     const ogs_sock_t *control;
     unsigned int count, receive_batch, transmit_batch;
-    bool flushing;
+
+    /* Owner writes, workers read: the epoch of the newest held marker. */
+    uint64_t marker_epoch;
+    ogs_list_t held_markers;
+    ogs_timer_t *marker_timer;
 } native = {.pool = GLBX_DP_POOL_INITIALIZER};
 
 static unsigned int read_be16(const uint8_t *data)
@@ -151,9 +196,10 @@ static void transmit(struct relay_worker *worker, struct mmsghdr messages[],
     }
 }
 
-/* Returns the number of datagrams read, or -1 when the socket is empty. */
-static int relay_batch(struct relay_worker *worker, const sgwu_dp_state_t *state,
-        uint64_t count[])
+/* Returns the number of datagrams read. Fewer than the receive batch means
+ * the socket was empty. */
+static unsigned int relay_batch(struct relay_worker *worker,
+        const sgwu_dp_state_t *state, uint64_t count[])
 {
     struct mmsghdr in[SGWU_IO_MAX_BATCH] = {0}, out[SGWU_IO_MAX_BATCH] = {0};
     struct iovec iov_in[SGWU_IO_MAX_BATCH], iov_out[SGWU_IO_MAX_BATCH];
@@ -176,7 +222,7 @@ static int relay_batch(struct relay_worker *worker, const sgwu_dp_state_t *state
     if (received <= 0) {
         if (received < 0 && errno != EAGAIN && errno != EINTR)
             count[DROP]++;
-        return -1;
+        return 0;
     }
 
     for (i = 0; i < received; i++) {
@@ -221,7 +267,7 @@ static int relay_batch(struct relay_worker *worker, const sgwu_dp_state_t *state
         queued++;
     }
     transmit(worker, out, direction, queued, count);
-    return received;
+    return (unsigned int)received;
 }
 
 static void add_counts(struct relay_worker *worker, const uint64_t count[])
@@ -243,6 +289,9 @@ static void *relay_main(void *arg)
 
     while (!glbx_dp_stopped(&native.pool)) {
         uint64_t count[N_COUNTS] = {0};
+        uint64_t epoch;
+        unsigned int received = 0;
+        bool drained;
 
         if (glbx_dp_paused(&native.pool) ||
                 glbx_dp_ring_pending(&worker->exceptions)) {
@@ -256,24 +305,28 @@ static void *relay_main(void *arg)
             break;
         if (!glbx_dp_batch_begin(&native.pool, worker->id))
             continue;
+        /* Read the epoch before receiving: an empty socket then proves
+         * that every G-PDU queued ahead of that marker has been read. */
+        epoch = __atomic_load_n(&native.marker_epoch, __ATOMIC_ACQUIRE);
         if (fds[0].revents & (POLLIN | POLLERR))
-            relay_batch(worker, native.state, count);
+            received = relay_batch(worker, native.state, count);
         add_counts(worker, count);
-        if (count[EXCEPTION])
+        drained = received < native.receive_batch && epoch !=
+            __atomic_load_n(&worker->drained_epoch, __ATOMIC_RELAXED);
+        if (drained)
+            __atomic_store_n(&worker->drained_epoch, epoch, __ATOMIC_RELEASE);
+        if (count[EXCEPTION] || drained)
             glbx_dp_kick(&native.pool);
         glbx_dp_batch_end(&native.pool, worker->id);
     }
     return NULL;
 }
 
+/* Relay up to limit exception packets on the reference path. */
 static void drain_worker(struct relay_worker *worker, unsigned int limit)
 {
     unsigned int tail, i, head;
 
-    /* The reference path can flush from inside this loop. */
-    if (worker->draining)
-        return;
-    worker->draining = true;
     head = glbx_dp_ring_peek(&worker->exceptions, &tail);
     for (i = 0; tail != head && i < limit; tail++, i++) {
         const struct exception_packet *packet =
@@ -282,7 +335,84 @@ static void drain_worker(struct relay_worker *worker, unsigned int limit)
         native.exception(packet->data, packet->length, &packet->peer);
     }
     glbx_dp_ring_release(&worker->exceptions, tail);
-    worker->draining = false;
+}
+
+/*
+ * Whether the worker has passed every held marker up to epoch. A worker
+ * that reported an empty socket since has. So has an idle one, which will
+ * not receive again to report it: its socket is empty, it is in no batch
+ * and its exception ring has been drained.
+ */
+static bool worker_passed(struct relay_worker *worker, uint64_t epoch)
+{
+    struct pollfd socket_queue = {worker->sock, POLLIN, 0};
+    uint64_t drained = __atomic_load_n(&worker->drained_epoch,
+            __ATOMIC_ACQUIRE);
+
+    worker->passed_epoch = ogs_max(worker->passed_epoch, drained);
+    /* Exceptions read before the report precede the marker too. */
+    drain_worker(worker, RING_SIZE);
+    if (worker->passed_epoch >= epoch)
+        return true;
+    if (poll(&socket_queue, 1, 0) != 0)
+        return false;
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);
+    if (glbx_dp_busy(&native.pool, worker->id) ||
+            glbx_dp_ring_ready(&worker->exceptions))
+        return false;
+    worker->passed_epoch = epoch;
+    return true;
+}
+
+static void send_held_marker(held_marker_t *marker)
+{
+    ogs_list_remove(&native.held_markers, marker);
+    ogs_gtp_send_with_teid(marker->sock, marker->pkbuf, marker->teid,
+            &marker->peer);
+    ogs_pkbuf_free(marker->pkbuf);
+    ogs_free(marker);
+}
+
+/* Send, oldest first, every held marker that all workers have passed or
+ * that has waited too long. */
+static void release_markers(void)
+{
+    held_marker_t *marker;
+    uint64_t newest = native.marker_epoch, passed = newest;
+    ogs_time_t now = ogs_get_monotonic_time();
+    unsigned int i;
+
+    if (!ogs_list_first(&native.held_markers))
+        return;
+    for (i = 0; i < native.count; i++) {
+        if (!worker_passed(native.workers[i], newest))
+            passed = ogs_min(passed, native.workers[i]->passed_epoch);
+    }
+
+    marker = ogs_list_first(&native.held_markers);
+    if (marker->epoch <= passed || now >= marker->deadline) {
+        if (marker->epoch > passed)
+            ogs_warn("SGW-U relay workers are still busy after %d ms, "
+                    "sending a held End Marker anyway", MARKER_HOLD_MSEC);
+        /* Their last G-PDUs may still wait in a transmit queue. */
+        glbx_dp_pause(&native.pool);
+        sgwu_native_wait_transmitted();
+        while (marker && (marker->epoch <= passed || now >= marker->deadline)) {
+            held_marker_t *next = ogs_list_next(marker);
+
+            send_held_marker(marker);
+            marker = next;
+        }
+        glbx_dp_resume(&native.pool);
+    }
+    if (ogs_list_first(&native.held_markers))
+        ogs_timer_start(native.marker_timer,
+                ogs_time_from_msec(MARKER_RECHECK_MSEC));
+}
+
+static void release_timer(void *unused)
+{
+    release_markers();
 }
 
 static void drain_native_events(short when, ogs_socket_t fd, void *unused)
@@ -305,6 +435,7 @@ static void drain_native_events(short when, ogs_socket_t fd, void *unused)
     }
     if (more)
         glbx_dp_kick(&native.pool);
+    release_markers();
 }
 
 int sgwu_native_resolve_workers(void)
@@ -352,6 +483,7 @@ void sgwu_native_after_update(void)
 
     if (!native.count)
         return;
+    ogs_assert(glbx_dp_paused(&native.pool));
     next = sgwu_dp_state_build(native.control);
     if (!next)
         ogs_error("Native SGW-U table allocation failed, "
@@ -361,45 +493,36 @@ void sgwu_native_after_update(void)
     glbx_dp_resume(&native.pool);
 }
 
-/*
- * The owner relays what workers have not yet read, under the published
- * table, so an End Marker follows earlier G-PDUs of the tunnel. A worker
- * whose exception ring still holds older packets keeps its socket queue,
- * because relaying that queue first would overtake them.
- */
-void sgwu_native_flush(void)
+void sgwu_native_hold_end_marker(ogs_pfcp_pdr_t *pdr, ogs_pkbuf_t *pkbuf)
 {
-    unsigned int i, batch;
-    bool resume;
+    ogs_pfcp_far_t *far = pdr->far;
+    ogs_gtp_node_t *gnode = far ? far->gnode : NULL;
+    held_marker_t *marker;
 
-    if (!native.count || native.flushing || glbx_dp_stopped(&native.pool))
+    /* The checks ogs_pfcp_send_gtpu() makes, applied now: the marker
+     * leaves on the path its tunnel used when it arrived. */
+    if (!native.count || !far || far->dst_if == OGS_PFCP_INTERFACE_UNKNOWN ||
+            !gnode || !gnode->sock) {
+        ogs_pfcp_send_gtpu(pdr, pkbuf);
         return;
-    native.flushing = true;
-    /* Inside before_update the workers are paused and the table is still
-     * the one the arriving packets were sent against. */
-    resume = !glbx_dp_paused(&native.pool);
-    if (resume)
-        glbx_dp_pause(&native.pool);
-    for (i = 0; i < native.count; i++) {
-        struct relay_worker *worker = native.workers[i];
-
-        drain_worker(worker, RING_SIZE);
-        for (batch = 0; batch < FLUSH_BATCHES; batch++) {
-            uint64_t count[N_COUNTS] = {0};
-            int received;
-
-            if (glbx_dp_ring_pending(&worker->exceptions))
-                break;
-            received = relay_batch(worker, native.state, count);
-            add_counts(worker, count);
-            drain_worker(worker, RING_SIZE);
-            if (received < (int)native.receive_batch)
-                break;
-        }
     }
-    if (resume)
-        glbx_dp_resume(&native.pool);
-    native.flushing = false;
+    marker = ogs_calloc(1, sizeof(*marker));
+    if (!marker) {
+        ogs_error("Cannot hold an End Marker, sending it now");
+        ogs_pfcp_send_gtpu(pdr, pkbuf);
+        return;
+    }
+    marker->epoch = native.marker_epoch + 1;
+    marker->deadline = ogs_get_monotonic_time() +
+        ogs_time_from_msec(MARKER_HOLD_MSEC);
+    marker->sock = gnode->sock;
+    marker->teid = far->outer_header_creation.teid;
+    marker->peer = gnode->addr;
+    marker->pkbuf = pkbuf;
+    ogs_list_add(&native.held_markers, marker);
+    __atomic_store_n(&native.marker_epoch, marker->epoch, __ATOMIC_RELEASE);
+    /* Release from the event loop, never from inside a drain. */
+    glbx_dp_kick(&native.pool);
 }
 
 int sgwu_native_start(ogs_sock_t *const sockets[], ogs_sock_t *control,
@@ -416,7 +539,9 @@ int sgwu_native_start(ogs_sock_t *const sockets[], ogs_sock_t *control,
         goto fail;
     native.poll = ogs_pollset_add(ogs_app()->pollset, OGS_POLLIN,
             native.pool.notify, drain_native_events, NULL);
-    if (!native.poll)
+    native.marker_timer = ogs_timer_add(ogs_app()->timer_mgr,
+            release_timer, NULL);
+    if (!native.poll || !native.marker_timer)
         goto fail;
 
     for (i = 0; i < io->workers; i++) {
@@ -458,15 +583,24 @@ fail:
 
 void sgwu_native_stop(void)
 {
+    held_marker_t *marker, *next;
     unsigned int i, j;
 
     glbx_dp_pool_stop(&native.pool);
+    for (i = 0; i < native.count; i++)
+        drain_worker(native.workers[i], RING_SIZE);
+    /* The workers have exited, so nothing they relayed can follow. */
+    ogs_list_for_each_safe(&native.held_markers, next, marker)
+        send_held_marker(marker);
+    if (native.marker_timer) {
+        ogs_timer_delete(native.marker_timer);
+        native.marker_timer = NULL;
+    }
     for (i = 0; i < native.count; i++) {
         struct relay_worker *worker = native.workers[i];
         char summary[256];
         int used = 0;
 
-        drain_worker(worker, RING_SIZE);
         for (j = 0; j < N_COUNTS && used < (int)sizeof(summary); j++)
             used += snprintf(summary + used, sizeof(summary) - used, " %s %llu",
                     count_name[j], (unsigned long long)worker->counts[j]);

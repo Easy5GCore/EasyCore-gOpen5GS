@@ -52,6 +52,8 @@ void sgwu_sxa_handle_session_establishment_request(
         return;
     }
 
+    /* Relay workers stop and drain before any rule changes. The rebuilt
+     * table is published at every exit below. */
     sgwu_native_before_update();
     /* PFCPSEReq-Flags */
     memset(&sereq_flags, 0, sizeof(sereq_flags));

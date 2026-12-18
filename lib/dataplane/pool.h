@@ -70,6 +70,12 @@ static inline void glbx_dp_batch_end(glbx_dp_pool_t *pool, unsigned int id)
     __atomic_store_n(&pool->threads[id].active, false, __ATOMIC_SEQ_CST);
 }
 
+/* Owner: whether worker id is inside an announced batch. */
+static inline bool glbx_dp_busy(glbx_dp_pool_t *pool, unsigned int id)
+{
+    return __atomic_load_n(&pool->threads[id].active, __ATOMIC_SEQ_CST);
+}
+
 /* Short sleep for a paused worker or one waiting for its rings to drain. */
 void glbx_dp_idle(void);
 

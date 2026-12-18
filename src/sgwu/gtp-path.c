@@ -19,10 +19,10 @@
 
 #include "gtp-path.h"
 #include "pfcp-path.h"
+#include "dataplane/relay.h"
 
 #if defined(__linux__)
 #include "glbx-dataplane.h"
-#include "dataplane/relay.h"
 
 static ogs_sock_t *native_sockets[SGWU_NATIVE_MAX_WORKERS];
 static ogs_sock_t *native_control;
@@ -154,18 +154,17 @@ static void _gtpv1_u_recv_one(ogs_socket_t fd, ogs_sock_t *sock, ogs_pkbuf_t *pk
 
         ogs_assert(pdr);
 
-#if defined(__linux__)
-        /* Relay workers may still hold earlier G-PDUs on their sockets. */
-        sgwu_native_flush();
-#endif
-
         /* Forward End-Marker Packet */
         memset(&sendhdr, 0, sizeof(header_desc));
         sendhdr.type = OGS_GTPU_MSGTYPE_END_MARKER;
 
         ogs_gtp2_encapsulate_header(&sendhdr, pkbuf);
 
-        ogs_pfcp_send_gtpu(pdr, pkbuf);
+        if (sgwu_self()->io.native)
+            /* Relay workers may still hold earlier G-PDUs of the tunnel. */
+            sgwu_native_hold_end_marker(pdr, pkbuf);
+        else
+            ogs_pfcp_send_gtpu(pdr, pkbuf);
 
         /*
          * The ogs_pfcp_send_gtpu() function
