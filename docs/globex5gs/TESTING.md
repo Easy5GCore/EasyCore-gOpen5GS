@@ -8,7 +8,7 @@ The inherited [EPC simple attach case](../../tests/attach/simple-test.c) request
 
 ## Current UPF regression coverage
 
-- Run `meson test -C "$BUILD" --suite unit --print-errorlogs` for the core suites, including PFCP rule updates and native forwarding snapshot checks on Linux. Run EPC attach and the IPv4, IPv6 and IPv4v6 5G registration cases in the isolated compatibility lab. These are separate from native worker validation. [Lab setup](DEVELOPMENT.md#private-mongodb-and-tests)
+- Run `meson test -C "$BUILD" --suite unit --print-errorlogs` for the core suites, including PFCP rule updates and the UPF and SGW-U native forwarding snapshot checks on Linux. Run EPC attach and the IPv4, IPv6 and IPv4v6 5G registration cases in the isolated compatibility lab. These are separate from native worker validation. [Lab setup](DEVELOPMENT.md#private-mongodb-and-tests)
 - Exercise native fixed steering with the one-session ordering and 32-worker fixtures. The 32-worker case checks real uplink and downlink traffic on all workers. The multicast fixture can run on a 32-worker configuration and still validates replication through the owner. [Worker commands](../../tests/performance/README.md#check-the-32-worker-limit) · [Multicast fixture](MULTICAST.md#reproduce-validation)
 - The integration run passed seven Meson unit targets, EPC attach, readiness-gated 5G registration, the 32-worker coverage fixture and staged installation. The earlier Phase 0.8 stock-suite failures and remaining qualification gates are recorded separately. [Validation record](UPF-V2-PERFORMANCE.md)
 

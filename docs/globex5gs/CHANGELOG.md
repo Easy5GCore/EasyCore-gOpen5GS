@@ -1,5 +1,12 @@
 # Globex5GS changelog
 
+## Unreleased · Native EPC user plane · 2026-12-18
+
+- Added the opt-in Linux `native` SGW-U backend. Up to 32 relay workers forward established S1-U and S5/S8-U bearers, and the owner keeps idle buffering, indirect forwarding, End Markers and path management. The socket backend remains the default. [Design](EPC-NATIVE-USERPLANE.md)
+- Admitted EPC default bearers into the native UPF in its PGW-U role, including bearers without an APN-AMBR QER.
+- Moved the reuseport socket group, worker pool and rings shared by the UPF and SGW-U into `lib/dataplane` without changing UPF behaviour.
+- Added an EPC mode to the performance fixture and SGW-U forwarding-table unit tests.
+
 ## Unreleased · Phase 0.8 · 2026-12-07
 
 - Integrated the opt-in Linux `native` UPF backend with up to 32 workers, inner-flow N3 steering, and multiqueue IP TUN. The socket backend remains the default.

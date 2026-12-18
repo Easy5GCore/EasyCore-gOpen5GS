@@ -7,6 +7,8 @@ Globex5GS offers two UPF backends for IP PDU sessions. Both use the same PFCP co
 | `socket` | The owner handles PFCP, N3 and N6. Linux can batch GTP-U socket I/O. | Default for standard installs and the compatibility reference. |
 | `native` | Up to 32 Linux workers process eligible established-session unicast. The owner handles PFCP and traffic outside the compiled forwarding rules. | Opt-in lab use with one GTP-U bind and one multiqueue IP TUN. |
 
+The SGW-U has the same two backends. Its native workers relay established S1-U and S5/S8-U bearers, and the UPF's native workers also serve EPC default bearers in the PGW-U role. [Native EPC user plane](EPC-NATIVE-USERPLANE.md)
+
 ## Socket backend ownership
 
 In socket mode, one event-loop thread runs PFCP FSM work, session timers and N3/N6 callbacks. UDP and TUN descriptors are nonblocking. Before Phase 0.7, the callbacks already drained up to 32 packets per readiness event, while each GTP-U receive, GTP-U send and TUN read or write used an individual syscall. Linux epoll is level-triggered here and can deliver another readiness event after a bounded callback. Session and rule pointers stay on the owner thread. [Linux networking scaling](https://docs.kernel.org/networking/scaling.html)

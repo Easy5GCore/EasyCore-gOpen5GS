@@ -1,0 +1,124 @@
+# Native EPC user plane
+
+LTE user traffic crosses two GTP-U hops: the eNB sends S1-U to the SGW-U, and the SGW-U relays S5/S8-U to the UPF in its PGW-U role, which exchanges inner IP with SGi. The opt-in native backend now covers both hops. The SGW-U relays established bearers on Linux worker threads, and the UPF admits EPC default bearers into its existing native workers. The `socket` backend remains the default for both functions and the reference for every procedure. [Native UPF architecture](UPF-V2-ARCHITECTURE.md) · [Backend overview](USER-PLANE-ARCHITECTURE.md)
+
+~~~mermaid
+flowchart LR
+    ENB["eNB S1-U"] --> SRP["SGW-U reuseport steering"]
+    SRP --> R0["Relay workers glbx-relay-0 … N"]
+    SRP --> SC["SGW-U control socket"]
+    R0 --> PRP["UPF reuseport steering"]
+    PRP --> F0["UPF workers glbx-fwd-0 … N"]
+    F0 <--> SGI["SGi multiqueue TUN"]
+    F0 --> R0
+    R0 --> ENB
+    R0 --> SX["Exception ring"]
+    SX --> SO["Sxa and exception owner"]
+    SC --> SO
+    SO --> ST["Immutable TEID table"]
+    ST --> R0
+~~~
+
+## Shared dataplane library
+
+`lib/dataplane` holds the pieces the two functions share: the reuseport socket group and its classic BPF inner-flow steering program, the worker pool with CPU affinity, thread naming and the pause barrier, and the single-producer rings. The UPF uses the library with unchanged steering and message text. Its socket group now logs under the `sock` domain. The library is built only on Linux.
+
+The steering program hashes the TEID with the inner IPv4 or IPv6 TCP/UDP tuple. The two functions differ for a G-PDU whose inner packet has no such tuple, such as ICMP, ESP, GRE, a fragment or a packet whose length disagrees with the GTP-U header. The UPF inspects the inner packet, so these go to its control socket. The SGW-U relay never reads the inner packet, so these go to the worker selected by the TEID alone. A bearer's VPN, ping and fragmented traffic then stays in order on one worker rather than queueing behind the owner. Path management, End Markers, TEID 0 and malformed GTP-U headers reach the control socket in both. [Socket group](../../lib/dataplane/socket-group.h) · [Worker pool](../../lib/dataplane/pool.h) · [Rings](../../lib/dataplane/ring.h)
+
+## SGW-U relay workers
+
+SGW-C installs one uplink and one downlink PDR per EPS bearer. Each matches the local F-TEID, removes the outer GTP-U/UDP/IP header and forwards through a FAR that creates a GTP-U header for the peer. The compiler admits a PDR into the TEID table only when all of the following hold. Anything else keeps the reference path. [Compiler](../../src/sgwu/dataplane/state.c) · [3GPP TS 29.244, clause 5.2.1](https://www.etsi.org/deliver/etsi_ts/129200_129299/129244/18.06.00_60/ts_129244v180600p.pdf)
+
+- The PDR and FAR belong to the session, and the TEID hash resolves the local TEID to this PDR.
+- The direction is Access to Core or Core to Access. Indirect data forwarding is Access to Access and stays with the owner.
+- The FAR action is exactly forward, with no buffered packets and no End Marker request. Idle bearers, whose FAR buffers and notifies, stay with the owner.
+- The PDR has no QFI, QER, URR, UE IP address, framed route or packet filter. SGW-C installs none of these for an ordinary bearer.
+- The FAR's outer header creation is plain GTP-U over IPv4 or IPv6 with a TEID, its address matches the peer node, and the node sends from the native socket group.
+
+A worker reads a `recvmmsg` batch from its reuseport socket. It accepts a G-PDU with the plain 8-byte header or with a sequence number and no other optional field, looks up the TEID, writes a fresh 8-byte header with the remote TEID over the old one, and sends the batch with `sendmmsg` to the peer from its own socket. The worker sockets share the control socket's address, so peers see one GTP-U endpoint. The reference relay performs no inner-packet checks and neither do the workers. Extension headers, N-PDU numbers, path management, End Markers, Error Indications and unknown TEIDs go to the owner, which runs the inherited GTP-U handler on them. Once a batch defers one packet, the rest of the batch follows it into the 128-slot exception ring. The worker then waits for its ring to drain before relaying again, which keeps a single flow in order. [Relay workers](../../src/sgwu/dataplane/relay.c) · [3GPP TS 29.281, clause 5.1](https://www.etsi.org/deliver/etsi_ts/129200_129299/129281/18.02.00_60/ts_129281v180200p.pdf)
+
+## Session changes and End Markers
+
+The owner pauses all relay workers before it changes state for a Sxa establishment, modification or deletion, and when peer restoration removes sessions. It waits for active batches, runs any queued exceptions under the old rules, applies the request, rebuilds the TEID table, resumes the workers and then sends the response. A rejected modification that has already applied changes publishes the new table before the error response.
+
+There are two End Marker cases. During an S1 or X2 handover with an SGW-U path switch, SGW-C asks the SGW-U to send End Markers on the old downlink path. The owner sends them after the workers have paused and drained, so they follow every G-PDU the workers relayed on the old path. When the PGW-U sends an End Marker toward the eNB, the BPF program directs it to the control socket like any other non-G-PDU. Before the owner relays it, it pauses the workers and relays the G-PDUs still waiting in their socket queues. This is bounded to 1,024 batches per worker. A worker whose exception ring still holds older packets keeps its socket queue so those packets are not overtaken. [3GPP TS 29.281, clause 7.3.2](https://www.etsi.org/deliver/etsi_ts/129200_129299/129281/18.02.00_60/ts_129281v180200p.pdf)
+
+Packets already in kernel socket queues when a modification arrives are relayed under the new rules after the response. The single-threaded reference has the same window between its PFCP and GTP-U sockets.
+
+## UPF as PGW-U
+
+The UPF compiler now admits EPC default bearers. SMF installs them with QFI 0 and with a QER only when the APN-AMBR is set. A missing QER means no native rate limit, and a QER must still have QFI 0, open gates and no GBR. The uplink PDR's UE IP address is accepted when it is a source address matching the session's IPv4 lease or IPv6 /64, with no choose or prefix-delegation flags. Workers then send the plain 8-byte G-PDU header, as the reference does when there is no QFI. Dedicated bearers with packet filters, GBR bearers, idle buffering and indirect tunnels stay with the owner. [UPF compiler](../../src/upf/dataplane/state.c)
+
+## SGW-U configuration
+
+Merge the `performance` mapping into the existing `sgwu` stanza. The native backend needs Linux and exactly one GTP-U bind, which S1-U and S5/S8-U share in the shipped configuration.
+
+~~~yaml
+sgwu:
+  performance:
+    backend: native
+    workers: 4
+    cpu_affinity: [12, 13, 14, 15]
+    receive_batch: 16
+    transmit_batch: 16
+    receive_buffer: 0
+    transmit_buffer: 0
+~~~
+
+| Setting | Behaviour |
+| --- | --- |
+| `backend` | `socket`, the default, or `native`. |
+| `workers` | 1–32. When omitted, an affinity list supplies the count. Without a list, the SGW-U selects up to four workers from its effective CPU mask, as the UPF does. |
+| `cpu_affinity` | Optional list of distinct CPU IDs, one per worker when the count is explicit. |
+| `receive_batch`, `transmit_batch` | 1–32, default 16. Native only. |
+| `receive_buffer`, `transmit_buffer` | Requested bytes per GTP-U socket, up to 16 MiB. Zero keeps the Linux default. Applies to the control socket and each worker socket. |
+
+A successful start logs `SGW-U GTP-U socket group` and `SGW-U native relay backend` with the worker count and batch sizes. Worker threads are named `glbx-relay-0` and up. Each worker logs its relayed packets and bytes by direction, exceptions, drops and batch calls at shutdown. The SGW-U has no metrics endpoint, so these counters are not exported. To roll back, select `backend: socket` and remove the worker, affinity and batch settings.
+
+## Remaining limits
+
+- Steering hashes the TEID with the inner flow, so many flows of one bearer spread across workers. A single inner flow stays on one worker. Hardware RSS on the outer UDP tuple can still put all ingress on one receive queue.
+- Each Sxa change pauses every worker and rebuilds the whole table. A large number of bearers or a high signalling rate will need incremental publication.
+- G-PDUs with extension headers or an N-PDU number use the owner path. A configuration with more than one GTP-U bind, such as separate IPv4 and IPv6 listeners, fails native startup.
+- A fragmented datagram follows the TEID-only worker while unfragmented packets of the same flow follow the flow hash, so the two can be relayed out of order relative to each other. The UPF has the same boundary between its workers and control socket.
+
+## Validation
+
+Recorded on 2026-12-18 against base commit `2c5579575` with the uncommitted candidate changes (working-tree diff SHA-256 prefix `e37d6a4612ea5545`). Release builds used Meson and Ninja in an Ubuntu 22.04.5 container with no network, on a shared two-socket Xeon E5-2670 v2 host with 16 cores, no SMT and Linux `7.0.0-44-generic`. Each integration test ran in its own network, mount and PID namespaces with a tmpfs MongoDB and synthetic subscribers.
+
+| Check | Result |
+| --- | --- |
+| Meson `unit` suite, 9 targets | Pass, including in an AddressSanitizer and UBSan debug build of `upf-unit`, `sgwu-unit` and a native SGW-U start and stop. `sgwu-unit` covers bearer relays, idle, buffering and End Marker fallback, QoS, URR and filter exclusions, indirect forwarding, outer header mismatches, TEID ownership and 300 TEIDs in one index. Its steering test sends crafted G-PDUs to a loopback socket group in both fallback modes. |
+| Socket backends, 14 suites | Pass: `attach`, `handover-epc`, `volte`, `csfb`, `dns`, `310014`, `eir-4g`, `non3gpp`, `registration`, `handover-5gc`, `slice`, `vonr`, `transfer` and `transfer-error`. |
+| Native SGW-U and UPF, 4 workers each, same suites | 12 passed in the final full run. `vonr` and `transfer-error` failed at the AMF connect and passed on repetition. With info logging, the relay workers carried 16 packets in `attach`, 29 across the X2 and S1 handovers and 79 across the VoLTE default and dedicated bearers. They sent 2, 1 and 7 packets to the owner and dropped none. |
+| Known baseline failure | `vonr` and `transfer-error` intermittently fail because the fixed 3-second test startup wait expires before the AMF listens on NGAP. The frozen base build failed 3 of 6 repetitions, the candidate in socket mode 4 of 6 and in native mode 3 of 6, all with the same SCTP refusal. |
+| Flow order, `worker-order.csv` | Pass through native SGW-U and UPF: no reordering, duplicates or invalid packets. A single flow stayed on one relay worker and 16 flows used all four. |
+
+The native Meson runs used `n6_steering: kernel`, because the unprivileged test user cannot load the fixed steering program on this host. The benchmark runs used `fixed`. The test procedures send ICMP, which reaches the SGW-U relay workers through the TEID fallback.
+
+### Throughput
+
+The EPC fixture attached one IPv4v6 UE with one default bearer and sent UDP inside S1-U from pinned endpoint threads on CPUs 4–7. The UPF control thread ran on CPU 2, the SGW-U control thread on CPU 3, UPF workers on CPUs 8–11 and SGW-U relay workers on CPUs 12–15. Inner packets were 1,400 or 64 bytes of IP. Each GTP-U hop adds 36 bytes of outer IPv4, UDP and 8-byte GTP-U header. Runs A, B and C ran back to back with `worker-scaling.csv`, the same adapter and default batch settings.
+
+- A: socket SGW-U and socket UPF.
+- B: socket SGW-U and native UPF with 4 workers.
+- C1, C2, C4: native SGW-U with 1, 2 or 4 relay workers and native UPF with 4 workers.
+
+Sent and delivered rates are per direction in thousands of packets per second, with loss against packets sent. p99 is one-way latency in milliseconds. SGW-U CPU is the sum of its threads over the sample.
+
+| Case | Dir | Inner B | Flows | A sent / delivered (loss) | A p99 | A SGW-U CPU % | C4 sent / delivered (loss) | C4 p99 | C4 SGW-U CPU % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `ul_one_flow` | up | 1400 | 1 | 73.4 / 31.8 (57%) | 7.3 | 75 | 53.3 / 47.6 (10.8%) | 6.1 | 71 |
+| `dl_one_flow` | down | 1400 | 1 | 38.3 / 19.4 (49%) | 40.7 | 76 | 38.7 / 36.0 (7.1%) | 17.8 | 63 |
+| `ul_16_flows` | up | 1400 | 16 | 38.1 / 14.0 (63%) | 14.2 | 76 | 39.2 / 36.6 (6.8%) | 16.1 | 111 |
+| `dl_16_flows` | down | 1400 | 16 | 26.6 / 15.6 (41%) | 50.9 | 75 | 27.4 / 27.4 (0.1%) | 9.8 | 101 |
+| `duplex_16_flows` | up | 1400 | 16 | 105.9 / 24.4 (77%) | 7.0 | 76 | 50.4 / 47.0 (6.7%) | 6.8 | 216 |
+| `duplex_16_flows` | down | 1400 | 16 | 89.8 / 8.9 (90%) | 31.8 | 76 | 55.5 / 51.0 (8.2%) | 26.7 | 216 |
+| `ul_64_flows` | up | 1400 | 64 | 105.8 / 34.4 (67%) | 5.2 | 76 | 30.8 / 30.8 (0.1%) | 5.6 | 104 |
+| `dl_64_flows` | down | 1400 | 64 | 28.6 / 15.4 (46%) | 41.8 | 75 | 29.2 / 29.2 (0.2%) | 5.8 | 106 |
+| `ul_small_packets` | up | 64 | 16 | 40.8 / 16.5 (60%) | 26.7 | 76 | 33.4 / 33.4 (0.0%) | 7.9 | 106 |
+| `dl_small_packets` | down | 64 | 16 | 30.4 / 16.9 (45%) | 46.0 | 75 | 60.4 / 60.4 (0.0%) | 6.1 | 129 |
+
+The socket SGW-U thread was saturated in every A and B case and lost 41–90% of the traffic sent to it. With four relay workers, multi-flow loss fell to 0–8% and spread across all workers. Bidirectional delivery rose from 33,000 to 98,000 packets per second. Where the sent rates matched within 4%, 16-flow downlink loss fell from 41% to 0.1%, 16-flow uplink from 63% to 6.8% and one-flow downlink from 49% to 7.1%. A single flow uses one relay worker and one UPF worker, so one-flow results depend on single-core speed. One relay worker (C1) delivered 44,400 packets per second uplink and 40,100 downlink for one flow with 1–4% loss. A delivered 31,800 and 19,400.
+
+The generator was the ceiling for C4. Its pinned sender reached 27,000–60,000 packets per second per direction, against targets of 115,000–357,000, and its rate varied between back-to-back runs. Treat near-zero loss as headroom rather than as capacity. On loopback, Linux charges each sending thread for the receiver's kernel path. The median SGW-U CPU per delivered 1,400-byte packet was 39 µs in A and 29–31 µs in B, C1, C2 and C4. B used the socket SGW-U, so this fixture does not separate the per-packet cost of the two backends. The gain comes from running relay workers in parallel. Hardware NIC, RSS and physical eNB throughput remain unmeasured.

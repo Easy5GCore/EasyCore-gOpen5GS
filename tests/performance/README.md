@@ -47,6 +47,21 @@ Generate a CSV for plotting delivered throughput by worker count with `python3 t
 
 Use `worker-order.csv` to check one downlink flow across the TUN learned-flow ageing window after uplink activity, then check 16 bidirectional flows. It fails on reordering, duplicates, invalid receive packets, missing flows, or changes in the worker handling a single flow during the case. Use `worker-soak.csv` for a separate 60-second bidirectional run with 16 flows within the held single session.
 
+## Measure the EPC user plane
+
+Prepare a separate adapter with `--epc`. It holds one EPS default bearer from the IPv4v6 attach fixture and replaces the simulated eNB's GTP-U socket with the traffic endpoints. Pass `--epc` to the runner to send S1-U to the SGW-U, which relays S5/S8-U to the UPF. Bearers with QFI 0 use the 8-byte G-PDU header. The same matrices apply.
+
+```bash
+python3 tests/performance/prepare.py --epc "$BASE_BUILD" "$EPC_ADAPTER_DIR"
+GLOBEX5GS_PERF_WORKER_CPUS=8,9,10,11 \
+GLOBEX5GS_PERF_SGWU="$CANDIDATE_BUILD/src/sgwu/globex5gs-sgwud" \
+GLOBEX5GS_PERF_SGWU_WORKER_CPUS=12,13,14,15 \
+  bash tests/performance/run-n3-bench.sh --epc "$BASE_BUILD" "$EPC_ADAPTER_DIR" \
+    "$MONGOD" "$LOG_DIR" tests/performance/worker-scaling.csv "$CANDIDATE_UPF"
+```
+
+`GLOBEX5GS_PERF_SGWU` selects a candidate SGW-U in the disposable mount namespace. `GLOBEX5GS_PERF_SGWU_WORKER_CPUS` requests its native backend with one worker per listed CPU. `GLOBEX5GS_PERF_SGWU_CPU` pins the SGW-U control thread and defaults to CPU 3. Omit the SGW-U variables to measure the socket SGW-U, and omit the UPF worker CPUs and candidate to measure the socket UPF. Each measurement then adds the SGW-U's CPU time and per-thread use. `sgwu-loaded.sha256` verifies the running SGW-U. [Design and results](../../docs/globex5gs/EPC-NATIVE-USERPLANE.md)
+
 ## Check the 32-worker limit
 
 Prepare a fresh adapter with the current `prepare.py` to build the traffic endpoints with 512-flow support. The coverage matrix sends 512 flows in both directions through one session, first with 64-byte and then with 1,400-byte inner IP packets. Source ports range from 46,000 to 62,352 in steps of 32 to exercise steering when their low five bits are identical. The test checks all 32 forwarding workers in each direction, per-worker byte totals, equality with endpoint packet counts, delivery of every flow, and absence of loss or reordering. The other matrices retain consecutive source ports.
