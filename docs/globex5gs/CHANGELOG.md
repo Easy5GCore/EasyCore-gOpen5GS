@@ -4,7 +4,9 @@
 
 - Added the opt-in Linux `native` SGW-U backend. Up to 32 relay workers forward established S1-U and S5/S8-U bearers, and the owner keeps idle buffering, indirect forwarding, End Markers and path management. The socket backend remains the default. [Design](EPC-NATIVE-USERPLANE.md)
 - Admitted EPC default bearers into the native UPF in its PGW-U role, including bearers without an APN-AMBR QER.
-- Moved the reuseport socket group, worker pool and rings shared by the UPF and SGW-U into `lib/dataplane` without changing UPF behaviour.
+- Moved the reuseport socket group, worker pool and rings shared by the UPF and SGW-U into `lib/dataplane` without changing UPF behaviour. The two daemons also share the `performance` parser, PFCP rule checks, table index, batch send loop and socket buffer setup there.
+- A relayed End Marker is now held until every SGW-U worker has read past it. The owner no longer pauses all workers to relay their queued G-PDUs itself. The UPF and SGW-U wait for worker transmit queues before sending End Markers.
+- The SGW-U closes GTP-U before PFCP at shutdown. A second process can no longer join an SGW-U or UPF reuseport group on the same GTP-U address.
 - Added an EPC mode to the performance fixture and SGW-U forwarding-table unit tests.
 - The UPF and SGW-U share one `performance` parser. With `backend: socket`, both now ignore native-only settings with a warning instead of refusing to start, so switching backend needs only the `backend` line.
 

@@ -21,7 +21,16 @@ flowchart LR
 
 ## Shared dataplane library
 
-`lib/dataplane` holds the pieces the two functions share: the reuseport socket group and its classic BPF inner-flow steering program, the worker pool with CPU affinity, thread naming and the pause barrier, and the single-producer rings. The UPF uses the library with unchanged steering and message text. Its socket group now logs under the `sock` domain. The library is built only on Linux.
+`lib/dataplane` holds the pieces the two functions share:
+
+- the `performance` parser;
+- the PFCP rule checks that decide what workers may forward;
+- the open-addressed table index;
+- the reuseport socket group, its classic BPF inner-flow steering program and the batch send loop;
+- the worker pool with CPU affinity, thread naming and the pause barrier;
+- the single-producer rings.
+
+The UPF uses the library with unchanged steering and message text. Its socket group logs under the `sock` domain. The library builds on every platform. The socket group and worker pool are built only on Linux.
 
 The steering program hashes the TEID with the inner IPv4 or IPv6 TCP/UDP tuple. The two functions differ for a G-PDU whose inner packet has no such tuple, such as ICMP, ESP, GRE, a fragment or a packet whose length disagrees with the GTP-U header. The UPF inspects the inner packet, so these go to its control socket. The SGW-U relay never reads the inner packet, so these go to the worker selected by the TEID alone. A bearer's VPN, ping and fragmented traffic then stays in order on one worker rather than queueing behind the owner. Path management, End Markers, TEID 0 and malformed GTP-U headers reach the control socket in both. [Socket group](../../lib/dataplane/socket-group.h) · [Worker pool](../../lib/dataplane/pool.h) · [Rings](../../lib/dataplane/ring.h)
 
@@ -41,7 +50,18 @@ A worker reads a `recvmmsg` batch from its reuseport socket. It accepts a G-PDU 
 
 The owner pauses all relay workers before it changes state for a Sxa establishment, modification or deletion, and when peer restoration removes sessions. It waits for active batches, runs any queued exceptions under the old rules, applies the request, rebuilds the TEID table, resumes the workers and then sends the response. A rejected modification that has already applied changes publishes the new table before the error response.
 
-There are two End Marker cases. During an S1 or X2 handover with an SGW-U path switch, SGW-C asks the SGW-U to send End Markers on the old downlink path. The owner sends them after the workers have paused and drained, so they follow every G-PDU the workers relayed on the old path. When the PGW-U sends an End Marker toward the eNB, the BPF program directs it to the control socket like any other non-G-PDU. Before the owner relays it, it pauses the workers and relays the G-PDUs still waiting in their socket queues. This is bounded to 1,024 batches per worker. A worker whose exception ring still holds older packets keeps its socket queue so those packets are not overtaken. [3GPP TS 29.281, clause 7.3.2](https://www.etsi.org/deliver/etsi_ts/129200_129299/129281/18.02.00_60/ts_129281v180200p.pdf)
+There are two End Marker cases. [3GPP TS 29.281, clause 7.3.2](https://www.etsi.org/deliver/etsi_ts/129200_129299/129281/18.02.00_60/ts_129281v180200p.pdf)
+
+**Path switch.** During an S1 or X2 handover with an SGW-U path switch, the SGW-C asks the SGW-U to send End Markers on the old downlink path. The owner sends them after the workers have paused and drained. It first waits up to 10 ms for each worker socket's unsent data to leave, read with `SIOCOUTQ`. With transmit queues chosen per CPU, a G-PDU sent earlier from a worker's CPU could otherwise leave after an End Marker sent from the owner's CPU. The UPF does the same before the End Markers an SMF requests.
+
+**Relayed End Marker.** When the PGW-U sends an End Marker toward the eNB, the BPF program directs it to the control socket like any other non-G-PDU. The owner holds the marker while the workers keep forwarding, and each held marker takes a new epoch. A worker that finds its socket empty records the newest epoch it read before that receive. An idle worker, with an empty socket, no batch in progress and a drained exception ring, also counts as having passed. Once every worker has passed the marker's epoch, the owner:
+
+1. relays the exceptions read before the marker;
+2. pauses the workers;
+3. waits for their transmit queues;
+4. sends the marker.
+
+The owner never relays G-PDUs itself and never pauses forwarding while it waits. A marker still held after 20 ms is sent with a warning.
 
 Packets already in kernel socket queues when a modification arrives are relayed under the new rules after the response. The single-threaded reference has the same window between its PFCP and GTP-U sockets.
 
@@ -81,20 +101,23 @@ A successful start logs `SGW-U GTP-U socket group` and `SGW-U native relay backe
 
 - Steering hashes the TEID with the inner flow, so many flows of one bearer spread across workers. A single inner flow stays on one worker. Hardware RSS on the outer UDP tuple can still put all ingress on one receive queue.
 - Each Sxa change pauses every worker and rebuilds the whole table. A large number of bearers or a high signalling rate will need incremental publication.
+- A relayed End Marker waits until every worker has found its socket empty. Under load that keeps a worker's socket full for 20 ms, the marker is sent with a warning and may precede G-PDUs still queued on that socket.
 - G-PDUs with extension headers or an N-PDU number use the owner path. A configuration with more than one GTP-U bind, such as separate IPv4 and IPv6 listeners, fails native startup.
 - A fragmented datagram follows the TEID-only worker while unfragmented packets of the same flow follow the flow hash, so the two can be relayed out of order relative to each other. The UPF has the same boundary between its workers and control socket.
 
 ## Validation
 
-Recorded on 2026-12-18 against base commit `2c5579575` with the uncommitted candidate changes (working-tree diff SHA-256 prefix `e37d6a4612ea5545`). Release builds used Meson and Ninja in an Ubuntu 22.04.5 container with no network, on a shared two-socket Xeon E5-2670 v2 host with 16 cores, no SMT and Linux `7.0.0-44-generic`. Each integration test ran in its own network, mount and PID namespaces with a tmpfs MongoDB and synthetic subscribers.
+Recorded on 2026-12-18 at commit `798925cc3`, on base `2c5579575`. Release builds and an AddressSanitizer and UBSan debug build used Meson and Ninja in an Ubuntu 22.04.5 container with no network. The host was a shared two-socket Xeon E5-2670 v2 with 16 cores, no SMT and Linux `7.0.0-44-generic`. Each integration test ran in its own network, mount and PID namespaces with a tmpfs MongoDB and synthetic subscribers.
 
 | Check | Result |
 | --- | --- |
-| Meson `unit` suite, 9 targets | Pass, including in an AddressSanitizer and UBSan debug build of `upf-unit`, `sgwu-unit` and a native SGW-U start and stop. `sgwu-unit` covers bearer relays, idle, buffering and End Marker fallback, QoS, URR and filter exclusions, indirect forwarding, outer header mismatches, TEID ownership and 300 TEIDs in one index. Its steering test sends crafted G-PDUs to a loopback socket group in both fallback modes. |
-| Socket backends, 14 suites | Pass: `attach`, `handover-epc`, `volte`, `csfb`, `dns`, `310014`, `eir-4g`, `non3gpp`, `registration`, `handover-5gc`, `slice`, `vonr`, `transfer` and `transfer-error`. |
-| Native SGW-U and UPF, 4 workers each, same suites | 12 passed in the final full run. `vonr` and `transfer-error` failed at the AMF connect and passed on repetition. With info logging, the relay workers carried 16 packets in `attach`, 29 across the X2 and S1 handovers and 79 across the VoLTE default and dedicated bearers. They sent 2, 1 and 7 packets to the owner and dropped none. |
-| Known baseline failure | `vonr` and `transfer-error` intermittently fail because the fixed 3-second test startup wait expires before the AMF listens on NGAP. The frozen base build failed 3 of 6 repetitions, the candidate in socket mode 4 of 6 and in native mode 3 of 6, all with the same SCTP refusal. |
-| Flow order, `worker-order.csv` | Pass through native SGW-U and UPF: no reordering, duplicates or invalid packets. A single flow stayed on one relay worker and 16 flows used all four. |
+| All 26 Meson tests, socket backends | Release: 25 passed. `eir-n5g` failed at the AMF connect and passed 3 of 3 repetitions. Sanitizer: 25 passed and no sanitizer reports. `vonr` hit the 90-second limit and passed on repetition in 35 seconds. |
+| Native SGW-U and UPF, 4 workers each, 14 suites | Sanitizer: all passed with no sanitizer reports. Release: 13 passed. `transfer-error` failed at the AMF connect. The suites are `attach`, `handover-epc`, `volte`, `csfb`, `dns`, `310014`, `eir-4g`, `non3gpp`, `registration`, `handover-5gc`, `slice`, `vonr`, `transfer` and `transfer-error`. |
+| `sgwu-unit` | Covers the bearer relay rules in seven tests and 300 TEIDs in one index. A loopback relay queues 160 G-PDUs, hands over an End Marker and checks that every G-PDU reaches the eNB before it. Other tests cover the shared `performance` parser, including the backend switch, index probing with colliding keys, the batch send loop and steering in both fallback modes. |
+| Known baseline failure | `vonr`, `transfer-error` and `eir-n5g` intermittently fail because the fixed 3-second test startup wait expires before the AMF listens on NGAP. In the earlier run, the frozen base build failed 3 of 6 repetitions, all with the same SCTP refusal. |
+| Flow order, `worker-order.csv` | Pass through native SGW-U and UPF: no reordering, duplicates or invalid packets. |
+
+The sanitizer runs set ASan's `use_sigaltstack=0`, because this GCC 11 runtime fails its own stack check when a thread exits on this kernel. They also suppressed LeakSanitizer reports from freeDiameter's `libfdproto` and `libfdcore`, whose startup dictionary allocations are never freed. Neither change hides an error in Globex5GS code.
 
 The native Meson runs used `n6_steering: kernel`, because the unprivileged test user cannot load the fixed steering program on this host. The benchmark runs used `fixed`. The test procedures send ICMP, which reaches the SGW-U relay workers through the TEID fallback.
 
@@ -124,3 +147,12 @@ Sent and delivered rates are per direction in thousands of packets per second, w
 The socket SGW-U thread was saturated in every A and B case and lost 41–90% of the traffic sent to it. With four relay workers, multi-flow loss fell to 0–8% and spread across all workers. Bidirectional delivery rose from 33,000 to 98,000 packets per second. Where the sent rates matched within 4%, 16-flow downlink loss fell from 41% to 0.1%, 16-flow uplink from 63% to 6.8% and one-flow downlink from 49% to 7.1%. A single flow uses one relay worker and one UPF worker, so one-flow results depend on single-core speed. One relay worker (C1) delivered 44,400 packets per second uplink and 40,100 downlink for one flow with 1–4% loss. A delivered 31,800 and 19,400.
 
 The generator was the ceiling for C4. Its pinned sender reached 27,000–60,000 packets per second per direction, against targets of 115,000–357,000, and its rate varied between back-to-back runs. Treat near-zero loss as headroom rather than as capacity. On loopback, Linux charges each sending thread for the receiver's kernel path. The median SGW-U CPU per delivered 1,400-byte packet was 39 µs in A and 29–31 µs in B, C1, C2 and C4. B used the socket SGW-U, so this fixture does not separate the per-packet cost of the two backends. The gain comes from running relay workers in parallel. Hardware NIC, RSS and physical eNB throughput remain unmeasured.
+
+### Rerun after the review fixes
+
+The same CPU layout ran again at `798925cc3` on a host with a load average near 3 from other work. The generators offered 49,000–115,000 packets per second per direction and varied by up to 40% between rounds, so these rates do not compare with the table above.
+
+- **5G, native UPF with 4 workers, base against candidate in two alternating rounds.** UPF worker CPU per forwarded packet averaged 32.6 and 30.9 µs for the base and 29.9 and 29.6 µs for the candidate. Neither reordered packets. The shared index and send loop show no regression.
+- **EPC, `worker-scaling.csv`.** A lost 44–89% across the nine cases, and C4 lost 6–45%, less in every case.
+- **EPC TCP, one flow for 3 seconds, unshaped.** A carried 169 Mbit/s uplink and 285 downlink. C4 carried 187 and 257.
+- **EPC TCP, one flow for 15 seconds, UE uplink shaped to 20 Mbit/s with 20 ms of delay.** Both A and C4 carried 19.1 Mbit/s uplink with no retransmissions.
