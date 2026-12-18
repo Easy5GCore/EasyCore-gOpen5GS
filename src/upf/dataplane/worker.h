@@ -8,7 +8,8 @@
 typedef void (*upf_native_exception_cb)(bool n3, const uint8_t *packet,
         unsigned int length, const ogs_sockaddr_t *peer);
 
-int upf_native_worker_count(void);
+/* Settle upf.performance.workers. OGS_OK or OGS_ERROR. */
+int upf_native_resolve_workers(void);
 int upf_native_tun_open(const char *name);
 int upf_native_start(ogs_sock_t *const sockets[], ogs_pfcp_dev_t *dev,
         upf_native_exception_cb exception);

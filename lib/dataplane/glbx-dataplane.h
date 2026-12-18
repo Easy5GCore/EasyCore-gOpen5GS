@@ -2,9 +2,14 @@
 #ifndef GLBX_DATAPLANE_H
 #define GLBX_DATAPLANE_H
 
-/* Linux native forwarding helpers shared by the UPF and SGW-U. */
+/* Native forwarding helpers shared by the UPF and SGW-U. */
+#define GLBX_DP_INSIDE
+
+#include "dataplane-limits.h"
 #include "pool.h"
 #include "ring.h"
 #include "socket-group.h"
+
+#undef GLBX_DP_INSIDE
 
 #endif

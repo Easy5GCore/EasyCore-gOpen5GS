@@ -9,6 +9,7 @@
 
 #include <poll.h>
 #include <sys/socket.h>
+#include <unistd.h>
 
 #define RING_SIZE 128
 #define PACKET_SPACE OGS_MAX_PKT_LEN
@@ -17,14 +18,17 @@
 
 _Static_assert(SGWU_NATIVE_MAX_WORKERS <= GLBX_DP_MAX_WORKERS,
         "the shared pool bounds the SGW-U workers");
+_Static_assert(GLBX_DP_RING_SIZE_VALID(RING_SIZE),
+        "ring slots wrap with the free-running indexes");
 
+/* EXCEPTION counts packets handed to the owner's reference path. */
 enum relay_count {
-    UPLINK, DOWNLINK, UPLINK_BYTES, DOWNLINK_BYTES, FALLBACK, DROP,
+    UPLINK, DOWNLINK, UPLINK_BYTES, DOWNLINK_BYTES, EXCEPTION, DROP,
     RX_BATCH, TX_BATCH, N_COUNTS
 };
 
 static const char *const count_name[N_COUNTS] = {
-    "uplink", "downlink", "uplink_bytes", "downlink_bytes", "fallback",
+    "uplink", "downlink", "uplink_bytes", "downlink_bytes", "exceptions",
     "drops", "receive_batches", "transmit_batches",
 };
 
@@ -104,7 +108,7 @@ static void enqueue_exception(struct relay_worker *worker, const uint8_t *data,
     packet->length = length;
     memcpy(packet->data, data, length);
     glbx_dp_ring_publish(&worker->exceptions);
-    count[FALLBACK]++;
+    count[EXCEPTION]++;
 }
 
 static void transmit(struct relay_worker *worker, struct mmsghdr messages[],
@@ -253,7 +257,7 @@ static void *relay_main(void *arg)
         if (fds[0].revents & (POLLIN | POLLERR))
             relay_batch(worker, native.state, count);
         add_counts(worker, count);
-        if (count[FALLBACK])
+        if (count[EXCEPTION])
             glbx_dp_kick(&native.pool);
         glbx_dp_batch_end(&native.pool, worker->id);
     }
@@ -268,7 +272,7 @@ static void drain_worker(struct relay_worker *worker, unsigned int limit)
     if (worker->draining)
         return;
     worker->draining = true;
-    head = glbx_dp_ring_consume(&worker->exceptions, &tail);
+    head = glbx_dp_ring_peek(&worker->exceptions, &tail);
     for (i = 0; tail != head && i < limit; tail++, i++) {
         const struct exception_packet *packet =
             &worker->exception_data[tail % RING_SIZE];
@@ -301,11 +305,11 @@ static void drain_native_events(short when, ogs_socket_t fd, void *unused)
         glbx_dp_kick(&native.pool);
 }
 
-int sgwu_native_worker_count(void)
+int sgwu_native_resolve_workers(void)
 {
     sgwu_io_config_t *io = &sgwu_self()->io;
 
-    return glbx_dp_worker_count(&io->workers, io->cpu_affinity,
+    return glbx_dp_resolve_workers(&io->workers, io->cpu_affinity,
             io->affinity_count, "Native SGW-U");
 }
 
@@ -397,11 +401,13 @@ int sgwu_native_start(ogs_sock_t *const sockets[], ogs_sock_t *control,
         struct relay_worker *worker = NULL;
         int status;
 
-        status = posix_memalign((void **)&worker, 64, sizeof(*worker));
+        status = posix_memalign((void **)&worker, GLBX_DP_CACHE_LINE,
+                sizeof(*worker));
         if (status) {
             errno = status;
             goto fail;
         }
+        /* The packet buffers are the struct's tail and need no zeroing. */
         memset(worker, 0, offsetof(struct relay_worker, exception_data));
         native.workers[i] = worker;
         native.count++;

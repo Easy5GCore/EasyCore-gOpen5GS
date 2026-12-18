@@ -6,6 +6,7 @@
 
 libdataplane_sources = files('''
     glbx-dataplane.h
+    dataplane-limits.h
     pool.h
     ring.h
     socket-group.h
@@ -18,6 +19,7 @@ libdataplane_inc = include_directories('.')
 
 libdataplane = static_library('glbxdataplane',
     sources : libdataplane_sources,
+    c_args : '-DGLBX_DP_COMPILATION',
     include_directories : [libdataplane_inc, libinc],
     dependencies : libgtp_dep,
     install : false)

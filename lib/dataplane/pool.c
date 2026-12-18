@@ -5,9 +5,26 @@
 
 #include "pool.h"
 
+#include <errno.h>
 #include <sched.h>
 #include <sys/eventfd.h>
 #include <time.h>
+#include <unistd.h>
+
+static void signal_eventfd(int fd)
+{
+    const uint64_t one = 1;
+    ssize_t written;
+
+    do {
+        written = write(fd, &one, sizeof(one));
+    } while (written < 0 && errno == EINTR);
+}
+
+void glbx_dp_kick(glbx_dp_pool_t *pool)
+{
+    signal_eventfd(pool->notify);
+}
 
 void glbx_dp_idle(void)
 {
@@ -72,7 +89,7 @@ void glbx_dp_pool_stop(glbx_dp_pool_t *pool)
 
     __atomic_store_n(&pool->stopped, true, __ATOMIC_RELEASE);
     if (pool->shutdown >= 0)
-        glbx_dp_signal(pool->shutdown);
+        signal_eventfd(pool->shutdown);
     for (i = 0; i < pool->count; i++) {
         if (pool->threads[i].started) {
             pthread_join(pool->threads[i].thread, NULL);
@@ -111,7 +128,7 @@ void glbx_dp_resume(glbx_dp_pool_t *pool)
     __atomic_store_n(&pool->paused, false, __ATOMIC_SEQ_CST);
 }
 
-int glbx_dp_worker_count(unsigned int *workers, const unsigned int *cpus,
+int glbx_dp_resolve_workers(unsigned int *workers, const unsigned int *cpus,
         unsigned int cpu_count, const char *name)
 {
     cpu_set_t allowed;
@@ -138,5 +155,5 @@ int glbx_dp_worker_count(unsigned int *workers, const unsigned int *cpus,
         ogs_warn("%s will schedule %u unpinned workers on %d CPUs",
                 name, *workers, available);
 
-    return (int)*workers;
+    return OGS_OK;
 }

@@ -411,7 +411,7 @@ int sgwu_gtp_open(void)
             ogs_error("Native SGW-U requires one GTP-U bind");
             return OGS_ERROR;
         }
-        if (sgwu_native_worker_count() < 0)
+        if (sgwu_native_resolve_workers() != OGS_OK)
             return OGS_ERROR;
     }
 #endif
@@ -424,7 +424,7 @@ int sgwu_gtp_open(void)
             /* The relay never reads the inner packet, so ICMP, ESP,
              * fragments and other protocols stay on the TEID's worker. */
             if (glbx_dp_socket_group_open(node, io->workers, native_sockets,
-                        GLBX_DP_INNER_TEID, "SGW-U GTP-U") != OGS_OK)
+                        GLBX_DP_UNSTEERABLE_BY_TEID, "SGW-U GTP-U") != OGS_OK)
                 return OGS_ERROR;
             native_control = node->sock;
             for (i = 0; i < io->workers; i++) {

@@ -1465,7 +1465,7 @@ int upf_gtp_open(void)
         ogs_error("Native UPF requires one N3 bind and one N6 TUN");
         return OGS_ERROR;
     }
-    if (io->native && upf_native_worker_count() < 0)
+    if (io->native && upf_native_resolve_workers() != OGS_OK)
         return OGS_ERROR;
 #endif
 
@@ -1475,7 +1475,7 @@ int upf_gtp_open(void)
             unsigned int i;
 
             if (glbx_dp_socket_group_open(node, io->workers, native_sockets,
-                        GLBX_DP_INNER_CONTROL, "UPF N3") != OGS_OK)
+                        GLBX_DP_UNSTEERABLE_TO_CONTROL, "UPF N3") != OGS_OK)
                 return OGS_ERROR;
             native_control = node->sock;
             for (i = 0; i < io->workers; i++) {

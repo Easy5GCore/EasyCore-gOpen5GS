@@ -10,7 +10,8 @@ typedef void (*sgwu_native_exception_cb)(const uint8_t *packet,
         unsigned int length, const ogs_sockaddr_t *peer);
 
 #if defined(__linux__)
-int sgwu_native_worker_count(void);
+/* Settle sgwu.performance.workers. OGS_OK or OGS_ERROR. */
+int sgwu_native_resolve_workers(void);
 int sgwu_native_start(ogs_sock_t *const sockets[], ogs_sock_t *control,
         sgwu_native_exception_cb exception);
 void sgwu_native_stop(void);

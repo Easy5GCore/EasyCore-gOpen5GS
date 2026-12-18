@@ -14,6 +14,7 @@
 #include <linux/if_tun.h>
 #include <poll.h>
 #include <sys/ioctl.h>
+#include <unistd.h>
 
 #define RING_SIZE 128
 #define PACKET_SPACE (OGS_MAX_PKT_LEN - OGS_TUN_MAX_HEADROOM)
@@ -41,6 +42,8 @@ static const struct {
 
 _Static_assert(UPF_NATIVE_MAX_WORKERS <= GLBX_DP_MAX_WORKERS,
         "the shared pool bounds the UPF workers");
+_Static_assert(GLBX_DP_RING_SIZE_VALID(RING_SIZE),
+        "ring slots wrap with the free-running indexes");
 
 struct exception_packet {
     ogs_sockaddr_t peer;
@@ -506,7 +509,7 @@ static void *worker_main(void *arg)
 static void drain_worker(struct native_worker *worker, unsigned int limit)
 {
     unsigned int tail;
-    unsigned int head = glbx_dp_ring_consume(&worker->accounting, &tail);
+    unsigned int head = glbx_dp_ring_peek(&worker->accounting, &tail);
     unsigned int i, j;
 
     for (; tail != head; tail++) {
@@ -531,7 +534,7 @@ static void drain_worker(struct native_worker *worker, unsigned int limit)
     }
     glbx_dp_ring_release(&worker->accounting, tail);
 
-    head = glbx_dp_ring_consume(&worker->exceptions, &tail);
+    head = glbx_dp_ring_peek(&worker->exceptions, &tail);
     for (i = 0; tail != head && i < limit; tail++, i++) {
         const struct exception_packet *packet = &worker->exception_data[tail % RING_SIZE];
         native.exception(packet->direction == UPF_DP_UPLINK, packet->data,
@@ -627,11 +630,11 @@ static void collect_native_metrics(void *unused)
     ogs_timer_start(native.timer, ogs_time_from_msec(ACCOUNT_INTERVAL));
 }
 
-int upf_native_worker_count(void)
+int upf_native_resolve_workers(void)
 {
     upf_io_config_t *io = &upf_self()->io;
 
-    return glbx_dp_worker_count(&io->workers, io->cpu_affinity,
+    return glbx_dp_resolve_workers(&io->workers, io->cpu_affinity,
             io->affinity_count, "Native UPF");
 }
 
@@ -715,11 +718,14 @@ int upf_native_start(ogs_sock_t *const sockets[], ogs_pfcp_dev_t *dev,
         char label[12];
         const char *values[] = {label};
 
-        status = posix_memalign((void **)&worker, 64, sizeof(*worker));
+        status = posix_memalign((void **)&worker, GLBX_DP_CACHE_LINE,
+                sizeof(*worker));
         if (status) {
             errno = status;
             goto fail;
         }
+        /* The ring and packet buffers are the struct's tail and need no
+         * zeroing. */
         memset(worker, 0, offsetof(struct native_worker, exception_data));
         native.workers[i] = worker;
         native.count++;

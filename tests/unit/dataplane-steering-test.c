@@ -17,7 +17,7 @@ typedef struct group_s {
     int client;
 } group_t;
 
-static bool open_group(group_t *group, glbx_dp_inner_fallback_e fallback)
+static bool open_group(group_t *group, glbx_dp_unsteerable_e unsteerable)
 {
     uint16_t port;
 
@@ -35,7 +35,7 @@ static bool open_group(group_t *group, glbx_dp_inner_fallback_e fallback)
         if (!group->node)
             return false;
         if (glbx_dp_socket_group_open(group->node, WORKERS, group->workers,
-                    fallback, "Steering test") == OGS_OK)
+                    unsteerable, "Steering test") == OGS_OK)
             return true;
         ogs_socknode_free(group->node);
         group->node = NULL;
@@ -130,7 +130,7 @@ static void test_teid_fallback(abts_case *tc, void *data)
     uint32_t teid;
     uint16_t port;
 
-    if (!open_group(&group, GLBX_DP_INNER_TEID)) {
+    if (!open_group(&group, GLBX_DP_UNSTEERABLE_BY_TEID)) {
         ABTS_FAIL(tc, "Cannot open a loopback socket group");
         close_group(&group);
         return;
@@ -186,7 +186,7 @@ static void test_control_fallback(abts_case *tc, void *data)
     group_t group;
     int worker;
 
-    if (!open_group(&group, GLBX_DP_INNER_CONTROL)) {
+    if (!open_group(&group, GLBX_DP_UNSTEERABLE_TO_CONTROL)) {
         ABTS_FAIL(tc, "Cannot open a loopback socket group");
         close_group(&group);
         return;
@@ -210,7 +210,7 @@ static void test_address_in_use(abts_case *tc, void *data)
     ogs_sockaddr_t *addr = NULL;
     ogs_sock_t *workers[WORKERS];
 
-    if (!open_group(&group, GLBX_DP_INNER_CONTROL)) {
+    if (!open_group(&group, GLBX_DP_UNSTEERABLE_TO_CONTROL)) {
         ABTS_FAIL(tc, "Cannot open a loopback socket group");
         close_group(&group);
         return;
@@ -220,7 +220,7 @@ static void test_address_in_use(abts_case *tc, void *data)
     ABTS_PTR_NOTNULL(tc, second);
     if (second) {
         ABTS_INT_EQUAL(tc, OGS_ERROR, glbx_dp_socket_group_open(second,
-                WORKERS, workers, GLBX_DP_INNER_CONTROL, "Second group"));
+                WORKERS, workers, GLBX_DP_UNSTEERABLE_TO_CONTROL, "Second group"));
         ABTS_PTR_EQUAL(tc, NULL, second->sock);
         ogs_socknode_free(second);
     } else

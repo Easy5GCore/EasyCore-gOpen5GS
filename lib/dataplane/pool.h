@@ -1,24 +1,29 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
+#if !defined(GLBX_DP_INSIDE) && !defined(GLBX_DP_COMPILATION)
+#error "This header cannot be included directly."
+#endif
+
 #ifndef GLBX_DATAPLANE_POOL_H
 #define GLBX_DATAPLANE_POOL_H
 
 #include "ogs-core.h"
+#include "dataplane-limits.h"
 
-#include <errno.h>
 #include <pthread.h>
-#include <unistd.h>
 
-#define GLBX_DP_MAX_WORKERS 32
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /*
  * Forwarding threads and the barrier that lets the control owner change the
  * state they read. The owner sets paused and waits until no worker has an
  * announced batch. A worker announces its batch before rechecking paused, so
  * a batch and an owner update never overlap. Only the control owner calls the
- * pool functions. Workers use the inline helpers.
+ * pool functions. Workers use the inline helpers and glbx_dp_kick().
  */
 typedef struct glbx_dp_thread_s {
-    bool active __attribute__((aligned(64)));
+    bool active __attribute__((aligned(GLBX_DP_CACHE_LINE)));
     bool started;
     pthread_t thread;
 } glbx_dp_thread_t;
@@ -35,21 +40,8 @@ typedef struct glbx_dp_pool_s {
 
 #define GLBX_DP_POOL_INITIALIZER {.notify = -1, .shutdown = -1}
 
-static inline void glbx_dp_signal(int fd)
-{
-    const uint64_t one = 1;
-    ssize_t written;
-
-    do {
-        written = write(fd, &one, sizeof(one));
-    } while (written < 0 && errno == EINTR);
-}
-
-/* Wake the owner's poll on pool->notify. */
-static inline void glbx_dp_kick(glbx_dp_pool_t *pool)
-{
-    glbx_dp_signal(pool->notify);
-}
+/* Worker: wake the owner's poll on pool->notify. */
+void glbx_dp_kick(glbx_dp_pool_t *pool);
 
 static inline bool glbx_dp_stopped(glbx_dp_pool_t *pool)
 {
@@ -61,7 +53,7 @@ static inline bool glbx_dp_paused(glbx_dp_pool_t *pool)
     return __atomic_load_n(&pool->paused, __ATOMIC_SEQ_CST);
 }
 
-/* A writer may pass between the first paused check and announcing a batch.
+/* A worker may pass its first paused check just before the owner pauses.
  * Returns false, with nothing announced, if the owner is updating. */
 static inline bool glbx_dp_batch_begin(glbx_dp_pool_t *pool, unsigned int id)
 {
@@ -96,11 +88,15 @@ void glbx_dp_pause(glbx_dp_pool_t *pool);
 void glbx_dp_resume(glbx_dp_pool_t *pool);
 
 /*
- * Choose the worker count. Explicit CPUs must be in the effective affinity.
- * Without a count, use one worker per listed CPU, or up to four leaving one
- * CPU for control. Returns the count or OGS_ERROR. The name prefixes logs.
+ * Settle the worker count before starting. Explicit CPUs must be in the
+ * effective affinity. Without a count, use one worker per listed CPU, or up
+ * to four leaving one CPU for control. The name prefixes logs.
  */
-int glbx_dp_worker_count(unsigned int *workers, const unsigned int *cpus,
+int glbx_dp_resolve_workers(unsigned int *workers, const unsigned int *cpus,
         unsigned int cpu_count, const char *name);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif
