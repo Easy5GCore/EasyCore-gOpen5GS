@@ -21,6 +21,9 @@
  * Connected PDUs JSON dumper for the Prometheus HTTP server (/pdu-info).
  * - 5G PDUs:  psi+dnn, snssai, qos_flows [{qfi,5qi}], n3.{gnb,upf}, handover{}, pdu_state
  * - LTE PDUs: ebi(+psi if non-zero)+apn, qos_flows [{ebi,qci}], pdu_state ("unknown" at SMF scope)
+ * - Both:     rat_type, the access the session came in on: "NR" for a gNB,
+ *             "EUTRAN" for S5/S8 from an eNB's SGW, "WLAN" for S2b from an
+ *             ePDG. Absent when the SMF holds none.
  * - UE-level: ue_activity ("active"/"unknown"/"idle")
  * - pager: /pdu-info?page=0&page_size=100 (0-based, page=SIZE_MAX -> no paging)
  *
@@ -35,6 +38,7 @@
  *         {
  *           "psi": 1,
  *           "dnn": "internet",
+ *           "rat_type": "NR",
  *           "ipv4": "10.30.100.11",
  *           "snssai": {
  *             "sst": 1,
@@ -193,6 +197,32 @@ static inline bool looks_5g_sess(const smf_sess_t *s)
     if (u24_to_u32(s->s_nssai.sd) != 0) return true;
     if (bearer_list_has_qfi(s)) return true;
     return false;
+}
+
+/*
+ * The RAT the session came in on. EPC: the RAT Type of the GTPv2 Create
+ * Session Request (TS 29.274 clause 8.17), which an ePDG sets to WLAN on S2b
+ * and an SGW to EUTRAN on S5/S8 for an eNB. 5GC: the SM context's RatType
+ * (TS 29.571 clause 5.4.3.2), NR for a gNB. NULL when none is known.
+ */
+static const char *rat_type_of(const smf_sess_t *sess)
+{
+    if (sess->epc) {
+        switch (sess->gtp_rat_type) {
+        case OGS_GTP2_RAT_TYPE_UTRAN: return "UTRAN";
+        case OGS_GTP2_RAT_TYPE_GERAN: return "GERAN";
+        case OGS_GTP2_RAT_TYPE_WLAN: return "WLAN";
+        case OGS_GTP2_RAT_TYPE_GAN: return "GAN";
+        case OGS_GTP2_RAT_TYPE_HSPA_EVOLUTION: return "HSPA_EVOLUTION";
+        case OGS_GTP2_RAT_TYPE_EUTRAN: return "EUTRAN";
+        case OGS_GTP2_RAT_TYPE_VIRTUAL: return "VIRTUAL";
+        case OGS_GTP2_RAT_TYPE_EUTRAN_NB_IOT: return "EUTRAN_NB_IOT";
+        default: return NULL;
+        }
+    }
+    if (sess->sbi_rat_type == OpenAPI_rat_type_NULL)
+        return NULL;
+    return OpenAPI_rat_type_ToString(sess->sbi_rat_type);
 }
 
 static const char *pdu_state_from_5g(const smf_sess_t *sess)
@@ -547,6 +577,16 @@ static cJSON *build_single_pdu_object(const smf_sess_t *sess, int *any_active, i
         cJSON *apn = cJSON_CreateString(apn_c);
         if (!apn) { cJSON_Delete(pdu); return NULL; }
         cJSON_AddItemToObjectCS(pdu, "apn", apn);
+    }
+
+    /* RAT type */
+    {
+        const char *rat = rat_type_of(sess);
+        if (rat) {
+            cJSON *r = cJSON_CreateString(rat);
+            if (!r) { cJSON_Delete(pdu); return NULL; }
+            cJSON_AddItemToObjectCS(pdu, "rat_type", r);
+        }
     }
 
     /* IPs */
