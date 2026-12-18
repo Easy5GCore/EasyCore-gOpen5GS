@@ -85,6 +85,9 @@ int main(int argc, char **argv)
     int n3, ue_netns, tun;
     struct sockaddr_in local, peer;
     struct ifreq device = {.ifr_name = "perf-ue0", .ifr_flags = IFF_TUN | IFF_NO_PI};
+    /* A GTP-U G-PDU header with a PDU Session Container, TS 29.281 and
+     * TS 38.415: flags, type, length, TEID, sequence, N-PDU, next type,
+     * then the container's length, PDU type and QFI. */
     unsigned char uplink[16] = {0x34, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x85, 1, 0x10, 0, 0};
     unsigned char downlink[4];
     size_t uplink_length = sizeof(uplink);
@@ -103,7 +106,7 @@ int main(int argc, char **argv)
     uplink[14] = strtoul(argv[5], NULL, 10);
     /* An EPC bearer (QFI 0) uses the plain 8-byte S1-U G-PDU header. */
     if (!uplink[14]) {
-        uplink[0] = 0x30;
+        uplink[0] &= ~0x04;     /* No extension header */
         uplink_length = 8;
     }
     n3 = socket(AF_INET, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);

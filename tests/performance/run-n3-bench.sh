@@ -35,48 +35,46 @@ if [[ $$ != 1 ]]; then
         fi
         sgwu_executable=$(realpath -e -- "$GLOBEX5GS_PERF_SGWU")
     fi
+    # The second stage runs as PID 1 of new namespaces and takes every
+    # setting by name.
     exec sudo unshare --mount --propagation private --net --pid --fork --kill-child --mount-proc \
-        bash "$launcher" "$(id -un)" "$build" "$(realpath -e -- "$2")" \
-        "$(realpath -e -- "$3")" "$(realpath -e -- "$4")" "$(realpath -e -- "$5")" "$executable" \
-        "${GLOBEX5GS_PERF_CPUS:-2,4,5,6,7}" "${GLOBEX5GS_PERF_PROFILER:-}" \
-        "${GLOBEX5GS_PERF_RX_BATCH:-}" "${GLOBEX5GS_PERF_TX_BATCH:-}" \
-        "${GLOBEX5GS_PERF_RX_BUFFER:-}" "${GLOBEX5GS_PERF_TX_BUFFER:-}" \
-        "${GLOBEX5GS_PERF_IPERF3:-}" "${GLOBEX5GS_PERF_TUN_QUEUE:-}" \
-        "${GLOBEX5GS_PERF_WORKER_CPUS:-}" "${GLOBEX5GS_PERF_AMBR_GBPS:-}" \
-        "${GLOBEX5GS_PERF_NATIVE_STEERING:-}" "$worker_count" \
-        "$epc" "$sgwu_executable" "${GLOBEX5GS_PERF_SGWU_CPU:-}" \
-        "${GLOBEX5GS_PERF_SGWU_WORKER_CPUS:-}"
+        bash "$launcher" \
+        user="$(id -un)" build="$build" adapter="$(realpath -e -- "$2")" \
+        mongod="$(realpath -e -- "$3")" logs="$(realpath -e -- "$4")" \
+        matrix="$(realpath -e -- "$5")" upf="$executable" \
+        cpus="${GLOBEX5GS_PERF_CPUS:-2,4,5,6,7}" profiler="${GLOBEX5GS_PERF_PROFILER:-}" \
+        rx_batch="${GLOBEX5GS_PERF_RX_BATCH:-}" tx_batch="${GLOBEX5GS_PERF_TX_BATCH:-}" \
+        rx_buffer="${GLOBEX5GS_PERF_RX_BUFFER:-}" tx_buffer="${GLOBEX5GS_PERF_TX_BUFFER:-}" \
+        iperf="${GLOBEX5GS_PERF_IPERF3:-}" tun_queue="${GLOBEX5GS_PERF_TUN_QUEUE:-}" \
+        worker_cpus="${GLOBEX5GS_PERF_WORKER_CPUS:-}" ambr_gbps="${GLOBEX5GS_PERF_AMBR_GBPS:-}" \
+        n6_steering="${GLOBEX5GS_PERF_NATIVE_STEERING:-}" workers="$worker_count" \
+        epc="$epc" sgwu="$sgwu_executable" sgwu_cpu="${GLOBEX5GS_PERF_SGWU_CPU:-}" \
+        sgwu_worker_cpus="${GLOBEX5GS_PERF_SGWU_WORKER_CPUS:-}"
 fi
 
-[[ $EUID == 0 && $# == 23 ]]
+[[ $EUID == 0 ]]
 [[ $(ip -o link show | cut -d: -f2 | xargs) == lo ]]
-user=$1
-build=$2
-adapter=$3
-mongod=$4
-logs=$5
-matrix=$6
-upf=$7
-cpus=$8
-profiler=$9
-rx_batch=${10}
-tx_batch=${11}
-rx_buffer=${12}
-tx_buffer=${13}
-iperf=${14}
-tun_queue=${15}
-worker_cpus=${16}
-ambr_gbps=${17}
-n6_steering=${18}
+settings=" user build adapter mongod logs matrix upf cpus profiler rx_batch tx_batch
+    rx_buffer tx_buffer iperf tun_queue worker_cpus ambr_gbps n6_steering workers epc
+    sgwu sgwu_cpu sgwu_worker_cpus "
+for name in $settings; do
+    printf -v "$name" ''
+done
+for setting; do
+    name=${setting%%=*}
+    if [[ $setting != *=* || ! $settings =~ [[:space:]]"$name"[[:space:]] ]]; then
+        echo "Unknown benchmark setting: $setting" >&2
+        exit 2
+    fi
+    printf -v "$name" '%s' "${setting#*=}"
+done
 base_upf="$build/src/upf/globex5gs-upfd"
 base_sgwu="$build/src/sgwu/globex5gs-sgwud"
-epc=${20}
-sgwu=${21:-$base_sgwu}
-sgwu_cpu=${22}
-sgwu_worker_cpus=${23}
+sgwu=${sgwu:-$base_sgwu}
 if [[ -n $epc ]]; then
     registration="$adapter/attach-perf"
     suite=simple-test
+    # CPU 3 is outside the default GLOBEX5GS_PERF_CPUS.
     sgwu_cpu=${sgwu_cpu:-3}
     [[ $sgwu_cpu =~ ^(0|[1-9][0-9]*)$ ]]
 else
@@ -96,13 +94,13 @@ if [[ -n $sgwu_worker_cpus ]]; then
         exit 2
     fi
     IFS=, read -ra sgwu_worker_list <<<"$sgwu_worker_cpus"
-    if [[ ${#sgwu_worker_list[@]} -gt 32 || $sgwu == "$base_sgwu" ]]; then
+    sgwu_workers=${#sgwu_worker_list[@]}
+    if [[ $sgwu_workers -gt 32 || $sgwu == "$base_sgwu" ]]; then
         echo 'Native SGW-U settings require at most 32 CPUs and a candidate GLOBEX5GS_PERF_SGWU.' >&2
         exit 2
     fi
 fi
 backend=socket
-workers=${19}
 tun_flags=()
 if [[ -n $worker_cpus ]]; then
     if [[ ! $worker_cpus =~ ^(0|[1-9][0-9]*)(,(0|[1-9][0-9]*))*$ ]]; then
@@ -192,13 +190,14 @@ ping -qc 1 -W 1 192.0.2.2 >/dev/null
 awk -v receive_batch="$rx_batch" -v transmit_batch="$tx_batch" \
     -v receive_buffer="$rx_buffer" -v transmit_buffer="$tx_buffer" \
     -v backend="$backend" -v workers="$workers" -v worker_cpus="$worker_cpus" \
-    -v n6_steering="$n6_steering" -v sgwu_worker_cpus="$sgwu_worker_cpus" '
+    -v n6_steering="$n6_steering" -v sgwu_worker_cpus="$sgwu_worker_cpus" \
+    -v sgwu_workers="${sgwu_workers:-}" '
     {
         print
         if ($0 == "sgwu:" && sgwu_worker_cpus != "") {
             print "  performance:"
             print "    backend: native"
-            print "    workers: " split(sgwu_worker_cpus, sgwu_cpu_list, ",")
+            print "    workers: " sgwu_workers
             print "    cpu_affinity: [" sgwu_worker_cpus "]"
         }
         if ($0 == "upf:" && (receive_batch transmit_batch receive_buffer transmit_buffer workers != "")) {
@@ -279,7 +278,10 @@ fi
 ss -aunmp 'sport = :2152' >"$lab/upf-sockets.txt"
 ip -details link show dev glbxtun >"$lab/tun-active.txt"
 printf 'UPF main,gNB send,gNB receive,LAN send,LAN receive,SGW-U main\n%s,%s\n' "$cpus" "$sgwu_cpu" >"$lab/cpu-affinity.csv"
-python3 "$(dirname "$launcher")/run-series.py" "$adapter/n3-traffic" "$matrix" "$lab" "$cpus" "$profiler" "$iperf" "$workers" "$worker_cpus" "$sgwu_cpu" "$sgwu_worker_cpus"
+python3 "$(dirname "$launcher")/run-series.py" --traffic "$adapter/n3-traffic" \
+    --matrix "$matrix" --lab "$lab" --cpus "$cpus" --profiler "$profiler" --iperf "$iperf" \
+    --workers "$workers" --worker-cpus "$worker_cpus" \
+    --sgwu-cpu "$sgwu_cpu" --sgwu-worker-cpus "$sgwu_worker_cpus"
 touch "$lab/done"
 wait "$control"
 control=

@@ -22,6 +22,14 @@
 #define FLOW_PORT_BASE 46000
 #define UDP_PORT 47000
 #define GTP_PORT 2152
+/* GTP-U version 1 G-PDU, TS 29.281 clause 5. 5G adds a PDU Session
+ * Container extension header, TS 38.415. */
+#define GTP_FLAGS 0x30
+#define GTP_FLAG_EXTENSION 0x04
+#define GTP_GPDU 0xff
+#define GTP_HEADER 8
+#define GTP_5GC_HEADER 16
+#define GTP_PDU_SESSION_CONTAINER 0x85
 #define MAGIC 0x474c4258
 #define NANOSECONDS 1000000000ULL
 
@@ -115,7 +123,7 @@ static unsigned int flow_port(const struct traffic *traffic, unsigned int flow)
  * plain 8-byte G-PDU header that an eNB sends on S1-U. */
 static unsigned int gtp_header_length(const struct traffic *traffic)
 {
-    return traffic->qfi ? 16 : 8;
+    return traffic->qfi ? GTP_5GC_HEADER : GTP_HEADER;
 }
 
 static void build_header(const struct traffic *traffic, unsigned char *packet,
@@ -123,12 +131,12 @@ static void build_header(const struct traffic *traffic, unsigned char *packet,
 {
     unsigned int header = gtp_header_length(traffic);
     unsigned char *ip = packet + header;
-    packet[0] = traffic->qfi ? 0x34 : 0x30;
-    packet[1] = 255;
-    put16(packet + 2, traffic->inner + header - 8);
+    packet[0] = traffic->qfi ? GTP_FLAGS | GTP_FLAG_EXTENSION : GTP_FLAGS;
+    packet[1] = GTP_GPDU;
+    put16(packet + 2, traffic->inner + header - GTP_HEADER);
     put32(packet + 4, traffic->ul_teid);
     if (traffic->qfi) {
-        packet[11] = 0x85;
+        packet[11] = GTP_PDU_SESSION_CONTAINER;
         packet[12] = 1;
         packet[13] = 0x10;
         packet[14] = traffic->qfi;

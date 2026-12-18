@@ -1,5 +1,6 @@
 """Run paired native traffic endpoints against a held, provisioned N3 session."""
 
+import argparse
 import csv
 import json
 import os
@@ -8,7 +9,6 @@ import re
 import shutil
 import signal
 import subprocess
-import sys
 import time
 from urllib.request import build_opener, ProxyHandler
 from urllib.error import URLError
@@ -161,6 +161,19 @@ def sample_end(pid, sample):
     }
 
 
+def sgwu_sample_start(pid):
+    return time.monotonic(), process_times(pid), thread_stats(pid)
+
+
+def sgwu_sample_end(pid, sample):
+    started, times, threads = sample
+    elapsed = time.monotonic() - started
+    return {
+        "sgwu_cpu_seconds": difference(times, process_times(pid)),
+        "sgwu_threads": thread_cpu(threads, thread_stats(pid), elapsed),
+    }
+
+
 def difference(before, after):
     return {key: after[key] - value for key, value in before.items()}
 
@@ -200,7 +213,7 @@ def create_ue_link(ue):
         subprocess.run(command, check=True)
 
 
-def tcp_case(binary, iperf, lab, state, cpus, pid, case):
+def tcp_case(binary, iperf, lab, state, cpus, pid, case, sgwu_pid=None):
     if not iperf:
         raise ValueError("TCP fixture requires iperf3 on PATH or GLOBEX5GS_PERF_IPERF3")
     if not case["name"].replace("_", "").replace("-", "").isalnum():
@@ -241,9 +254,11 @@ def tcp_case(binary, iperf, lab, state, cpus, pid, case):
             upf_before = process_times(pid)
             bridge_before = process_times(bridge.pid)
             upf_sample = sample_start(pid)
+            sgwu_sample = sgwu_sample_start(sgwu_pid) if sgwu_pid else None
             output = subprocess.check_output(client, text=True, stderr=errors, timeout=seconds + 12)
             upf_cpu = difference(upf_before, process_times(pid))
             upf_observed = sample_end(pid, upf_sample)
+            sgwu_observed = sgwu_sample_end(sgwu_pid, sgwu_sample) if sgwu_pid else {}
             bridge_cpu = difference(bridge_before, process_times(bridge.pid))
             peer = server.communicate(timeout=8)[0]
             (lab / f"{name}.client.json").write_text(output)
@@ -260,7 +275,7 @@ def tcp_case(binary, iperf, lab, state, cpus, pid, case):
                 "application_mbps": client_data["end"]["sum_received"]["bits_per_second"] / 1e6,
                 "tcp_retransmits": client_data["end"]["sum_sent"].get("retransmits"),
                 "upf_cpu_seconds": upf_cpu, "adapter_cpu_seconds": bridge_cpu,
-                "adapter": adapter_stats, **upf_observed,
+                "adapter": adapter_stats, **upf_observed, **sgwu_observed,
             }
         finally:
             for process in (server, bridge):
@@ -305,9 +320,7 @@ def run_case(binary, lab, state, cpus, profiler, pid, case, sgwu_pid=None):
             before_udp = udp_stats()
             before_tun = link_stats()
             upf_sample = sample_start(pid)
-            if sgwu_pid:
-                sgwu_before = process_times(sgwu_pid)
-                sgwu_threads = (time.monotonic(), thread_stats(sgwu_pid))
+            sgwu_sample = sgwu_sample_start(sgwu_pid) if sgwu_pid else None
             gate_tmp = gate.with_suffix(".tmp")
             gate_tmp.write_text(f"{time.monotonic_ns() + 250_000_000}\n")
             gate_tmp.replace(gate)
@@ -319,6 +332,7 @@ def run_case(binary, lab, state, cpus, profiler, pid, case, sgwu_pid=None):
                 results.append(json.loads(output))
             final_status = process_status(pid)
             upf_observed = sample_end(pid, upf_sample)
+            sgwu_observed = sgwu_sample_end(sgwu_pid, sgwu_sample) if sgwu_pid else {}
             outcome = {
                 "name": name, "mode": mode, "pps_target_per_direction": pps,
                 "inner_bytes": size, "flows": flows, "seconds": seconds,
@@ -332,11 +346,8 @@ def run_case(binary, lab, state, cpus, profiler, pid, case, sgwu_pid=None):
                 "upf_namespace_udp": difference(before_udp, udp_stats()),
                 "upf_tun": difference(before_tun, link_stats()),
                 **upf_observed,
+                **sgwu_observed,
             }
-            if sgwu_pid:
-                elapsed = time.monotonic() - sgwu_threads[0]
-                outcome["sgwu_cpu_seconds"] = difference(sgwu_before, process_times(sgwu_pid))
-                outcome["sgwu_threads"] = thread_cpu(sgwu_threads[1], thread_stats(sgwu_pid), elapsed)
             if mode in ("ul", "bidir"):
                 outcome["uplink"] = leg(results[0], results[1], size, seconds)
             if mode in ("dl", "bidir"):
@@ -398,20 +409,43 @@ def verify_worker_coverage(record, worker_count):
             raise RuntimeError(f"{record['name']}: {direction} receiver reported socket drops")
 
 
+def cpu_list(text):
+    return [int(cpu) for cpu in text.split(",")] if text else []
+
+
+def optional_int(text):
+    return int(text) if text else 0
+
+
+def parse_arguments():
+    # run-n3-bench.sh passes every option, empty when unset.
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--traffic", required=True, help="the n3-traffic generator")
+    parser.add_argument("--matrix", required=True, help="CSV of benchmark cases")
+    parser.add_argument("--lab", required=True, type=Path, help="output directory of this run")
+    parser.add_argument("--cpus", required=True, type=cpu_list,
+                        help="UPF,gNB TX,gNB RX,LAN TX,LAN RX")
+    parser.add_argument("--profiler", default="")
+    parser.add_argument("--iperf", default="", help="iperf3 for TCP cases")
+    parser.add_argument("--workers", type=optional_int, default=0, help="native UPF workers")
+    parser.add_argument("--worker-cpus", type=cpu_list, default=[])
+    parser.add_argument("--sgwu-cpu", type=cpu_list, default=[], help="SGW-U main thread")
+    parser.add_argument("--sgwu-worker-cpus", type=cpu_list, default=[])
+    return parser.parse_args()
+
+
 def main():
-    (binary, matrix, root, pinning, profiler, iperf, workers, forwarding,
-     sgwu_control, sgwu_forwarding) = sys.argv[1:]
-    lab = Path(root)
-    cpus = list(map(int, pinning.split(",")))
-    worker_count = int(workers or 0)
-    worker_cpus = list(map(int, forwarding.split(","))) if forwarding else []
+    args = parse_arguments()
+    binary, matrix, lab, cpus = args.traffic, args.matrix, args.lab, args.cpus
+    profiler, iperf = args.profiler, args.iperf
+    worker_count, worker_cpus = args.workers, args.worker_cpus
     sgwu_pid = None
     sgwu_cpus = []
-    sgwu_worker_cpus = list(map(int, sgwu_forwarding.split(","))) if sgwu_forwarding else []
+    sgwu_worker_cpus = args.sgwu_worker_cpus
     if (lab / "sgwu.pid").exists():
         # EPC: the SGW-U control thread gets its own CPU next to the UPF's.
         sgwu_pid = int((lab / "sgwu.pid").read_text().strip())
-        sgwu_cpus = [int(sgwu_control)]
+        sgwu_cpus = args.sgwu_cpu
     if len(cpus) != 5:
         raise ValueError("specify 5 distinct allowed CPU IDs: UPF,gNB TX,gNB RX,LAN TX,LAN RX")
     assignment = cpus + worker_cpus + sgwu_cpus + sgwu_worker_cpus
@@ -461,7 +495,8 @@ def main():
     with (lab / "measurements.jsonl").open("w") as results:
         for case in cases:
             if case["mode"] in tcp_modes:
-                record = tcp_case(binary, iperf or shutil.which("iperf3"), lab, state, cpus, pid, case)
+                record = tcp_case(binary, iperf or shutil.which("iperf3"), lab, state, cpus, pid,
+                                  case, sgwu_pid)
             else:
                 record = run_case(binary, lab, state, cpus, profiler, pid, case, sgwu_pid)
             text = json.dumps(record, sort_keys=True)

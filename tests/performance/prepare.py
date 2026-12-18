@@ -1,6 +1,7 @@
 """Build the isolated 5G registration or EPC attach adapter from a Meson tree."""
 
 import argparse
+from collections import namedtuple
 import json
 from pathlib import Path
 import shlex
@@ -126,27 +127,29 @@ def adapt_attach(text):
     return text.replace(detach, EPC_ADAPTER.replace("\\\\n", "\\n") + detach, 1)
 
 
-# Source basename, test program, adapted executable and source transform.
+# The test source to adapt, the test program it is linked into, the
+# adapted executable and the source transform.
+Fixture = namedtuple("Fixture", "source program executable adapt")
 FIXTURES = {
-    "5gc": ("multi-ue-test.c", "tests/registration/registration",
-            "registration-perf", adapt_registration),
-    "epc": ("simple-test.c", "tests/attach/attach", "attach-perf", adapt_attach),
+    "5gc": Fixture("multi-ue-test.c", "tests/registration/registration",
+                   "registration-perf", adapt_registration),
+    "epc": Fixture("simple-test.c", "tests/attach/attach", "attach-perf", adapt_attach),
 }
 
 
 def prepare(build, scratch, fixture="5gc"):
     source, program, executable, adapt = FIXTURES[fixture]
     command_db = json.loads((build / "compile_commands.json").read_text())
-    multiple = next(entry for entry in command_db
-                    if entry["file"].endswith("/" + Path(program).parent.name + "/" + source))
-    original = (build / multiple["file"]).resolve()
+    compile_entry = next(entry for entry in command_db
+                         if entry["file"].endswith("/" + Path(program).parent.name + "/" + source))
+    original = (build / compile_entry["file"]).resolve()
     text = adapt(original.read_text())
     text = text.replace('#include "test-common.h"', '#include "test-common.h"\n#include <unistd.h>')
     # ABTS derives the suite name from the C source basename.
     path = scratch / source
     path.write_text(text)
-    obj = scratch / (Path(executable).stem + ".o")
-    compile_args = shlex.split(multiple["command"])
+    obj = scratch / (executable + ".o")
+    compile_args = shlex.split(compile_entry["command"])
     original_obj = compile_args[compile_args.index("-o") + 1]
     compile_args[compile_args.index("-o") + 1] = str(obj)
     compile_args[compile_args.index("-c") + 1] = str(path)
