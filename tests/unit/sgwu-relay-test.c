@@ -77,7 +77,7 @@ static bool open_group(relay_lab_t *lab)
 
 static bool open_lab(relay_lab_t *lab)
 {
-    sgwu_io_config_t *io = &sgwu_self()->io;
+    glbx_dp_io_config_t *io = &sgwu_self()->io;
     ogs_sockaddr_t pgw;
 
     memset(lab, 0, sizeof(*lab));

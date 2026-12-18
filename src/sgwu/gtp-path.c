@@ -24,7 +24,7 @@
 #if defined(__linux__)
 #include "glbx-dataplane.h"
 
-static ogs_sock_t *native_sockets[SGWU_NATIVE_MAX_WORKERS];
+static ogs_sock_t *native_sockets[GLBX_DP_MAX_WORKERS];
 static ogs_sock_t *native_control;
 #endif
 
@@ -401,7 +401,7 @@ int sgwu_gtp_open(void)
 {
     ogs_socknode_t *node = NULL;
     ogs_sock_t *sock = NULL;
-    const sgwu_io_config_t *io = &sgwu_self()->io;
+    const glbx_dp_io_config_t *io = &sgwu_self()->io;
 
 #if defined(__linux__)
     if (io->native) {

@@ -37,7 +37,7 @@ libsgwu_sources = files('''
     sgwu-sm.c
 '''.split())
 
-libsgwu_deps = [libpfcp_dep]
+libsgwu_deps = [libpfcp_dep, libdataplane_dep]
 if host_system == 'linux'
     libsgwu_sources += files(
         'dataplane/relay.h',
@@ -45,7 +45,6 @@ if host_system == 'linux'
         'dataplane/relay.c',
         'dataplane/state.c',
     )
-    libsgwu_deps += libdataplane_dep
 endif
 
 libsgwu = static_library('sgwu',

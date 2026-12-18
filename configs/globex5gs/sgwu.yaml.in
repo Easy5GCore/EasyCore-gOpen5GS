@@ -19,7 +19,9 @@ sgwu:
     server:
       - address: 127.0.0.6
 # The native relay backend is experimental and Linux only. It needs exactly
-# one GTP-U bind. See the Globex5GS native EPC user plane guide.
+# one GTP-U bind. The socket backend ignores the native-only settings, so
+# switching backend needs only the backend line. See the Globex5GS native
+# EPC user plane guide.
 #  performance:
 #    backend: socket       # socket (default) or native
 #    workers: 4            # 1–32. Omit for automatic sizing.

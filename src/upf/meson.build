@@ -72,14 +72,12 @@ libupf_sources = files('''
     multicast.c
 '''.split())
 
-libupf_dataplane_deps = []
 if host_system == 'linux'
     libupf_sources += files(
         'dataplane/n6-steering.c',
         'dataplane/state.c',
         'dataplane/worker.c',
     )
-    libupf_dataplane_deps = [libdataplane_dep]
 endif
 
 libtins_dep = dependency('libtins',
@@ -104,7 +102,8 @@ libupf = static_library('upf',
         libpfcp_dep,
         libtun_dep,
         libarp_nd_dep,
-    ] + libupf_dataplane_deps,
+        libdataplane_dep,
+    ],
     install : false)
 
 libupf_dep = declare_dependency(
@@ -114,7 +113,8 @@ libupf_dep = declare_dependency(
         libpfcp_dep,
         libtun_dep,
         libarp_nd_dep,
-    ] + libupf_dataplane_deps)
+        libdataplane_dep,
+    ])
 
 upf_sources = files('''
     app.c

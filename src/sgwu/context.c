@@ -79,133 +79,18 @@ sgwu_context_t *sgwu_self(void)
 
 static int sgwu_context_prepare(void)
 {
-    sgwu_self()->io.receive_batch = 1;
-    sgwu_self()->io.transmit_batch = 1;
+    glbx_dp_io_config_init(&sgwu_self()->io);
     return OGS_OK;
 }
 
 static int parse_io_config(ogs_yaml_iter_t *parent)
 {
-    sgwu_io_config_t *io = &sgwu_self()->io;
-    ogs_yaml_iter_t item;
-    unsigned int seen = 0;
-    const char *field = "performance";
+    const glbx_dp_io_options_t options = {
+        .name = "SGW-U",
+        .socket_batches = false,
+    };
 
-    ogs_yaml_iter_recurse(parent, &item);
-    if (io->configured || ogs_yaml_iter_type(&item) != YAML_MAPPING_NODE)
-        goto invalid;
-    io->configured = true;
-
-    while (ogs_yaml_iter_next(&item)) {
-        unsigned int *target, limit, bit;
-        unsigned int minimum = 0;
-        unsigned long value;
-        const char *input;
-
-        field = ogs_yaml_iter_key(&item);
-        if (!strcmp(field, "cpu_affinity")) {
-            ogs_yaml_iter_t list;
-
-            if (seen & (1U << 6))
-                goto invalid;
-            seen |= 1U << 6;
-            ogs_yaml_iter_recurse(&item, &list);
-            if (ogs_yaml_iter_type(&list) != YAML_SEQUENCE_NODE)
-                goto invalid;
-            while (ogs_yaml_iter_next(&list)) {
-                unsigned int i;
-
-                if (!ogs_yaml_iter_has_value(&list))
-                    goto invalid;
-                input = ogs_yaml_iter_value(&list);
-                if (!*input || input[strspn(input, "0123456789")] ||
-                        io->affinity_count == SGWU_NATIVE_MAX_WORKERS)
-                    goto invalid;
-                errno = 0;
-                value = strtoul(input, NULL, 10);
-                if (errno || value >= 1024)
-                    goto invalid;
-                for (i = 0; i < io->affinity_count; i++)
-                    if (io->cpu_affinity[i] == value)
-                        goto invalid;
-                io->cpu_affinity[io->affinity_count++] = value;
-            }
-            if (!io->affinity_count)
-                goto invalid;
-            continue;
-        }
-        if (!ogs_yaml_iter_has_value(&item))
-            goto invalid;
-        input = ogs_yaml_iter_value(&item);
-        if (!input)
-            goto invalid;
-        if (!strcmp(field, "backend")) {
-            if ((seen & 1U) ||
-                    (strcmp(input, "socket") && strcmp(input, "native")))
-                goto invalid;
-            io->native = !strcmp(input, "native");
-            seen |= 1U;
-            continue;
-        } else if (!strcmp(field, "receive_batch")) {
-            target = &io->receive_batch;
-            limit = SGWU_IO_MAX_BATCH;
-            minimum = 1;
-            bit = 1U << 1;
-        } else if (!strcmp(field, "transmit_batch")) {
-            target = &io->transmit_batch;
-            limit = SGWU_IO_MAX_BATCH;
-            minimum = 1;
-            bit = 1U << 2;
-        } else if (!strcmp(field, "receive_buffer")) {
-            target = &io->receive_buffer;
-            limit = SGWU_IO_MAX_SOCKET_BUFFER;
-            bit = 1U << 3;
-        } else if (!strcmp(field, "transmit_buffer")) {
-            target = &io->transmit_buffer;
-            limit = SGWU_IO_MAX_SOCKET_BUFFER;
-            bit = 1U << 4;
-        } else if (!strcmp(field, "workers")) {
-            target = &io->workers;
-            limit = SGWU_NATIVE_MAX_WORKERS;
-            minimum = 1;
-            bit = 1U << 5;
-        } else
-            goto invalid;
-
-        if ((seen & bit) || !*input || input[strspn(input, "0123456789")])
-            goto invalid;
-        seen |= bit;
-        errno = 0;
-        value = strtoul(input, NULL, 10);
-        if (errno || value < minimum || value > limit)
-            goto invalid;
-        *target = (unsigned int)value;
-    }
-
-    /* The socket backend relays one datagram per system call. Batches,
-     * workers and CPUs describe the native backend only. */
-    field = "workers, cpu_affinity, receive_batch, or transmit_batch";
-    if ((!io->native && (io->workers || io->affinity_count ||
-                    (seen & ((1U << 1) | (1U << 2))))) ||
-            (io->workers && io->affinity_count &&
-                io->workers != io->affinity_count))
-        goto invalid;
-
-#if !defined(__linux__)
-    if (io->native) {
-        ogs_error("Native SGW-U forwarding requires Linux");
-        return OGS_ERROR;
-    }
-#endif
-    if (io->native && !(seen & (1U << 1)))
-        io->receive_batch = 16;
-    if (io->native && !(seen & (1U << 2)))
-        io->transmit_batch = 16;
-    return OGS_OK;
-
-invalid:
-    ogs_error("Invalid or duplicate SGW-U performance setting: %s", field);
-    return OGS_ERROR;
+    return glbx_dp_io_config_parse(&sgwu_self()->io, parent, &options);
 }
 
 static int sgwu_context_validation(void)

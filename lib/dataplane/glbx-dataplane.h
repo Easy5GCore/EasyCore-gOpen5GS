@@ -6,6 +6,7 @@
 #define GLBX_DP_INSIDE
 
 #include "dataplane-limits.h"
+#include "io-config.h"
 #include "pool.h"
 #include "ring.h"
 #include "socket-group.h"

@@ -73,7 +73,9 @@ sgwu:
 | `receive_batch`, `transmit_batch` | 1–32, default 16. Native only. |
 | `receive_buffer`, `transmit_buffer` | Requested bytes per GTP-U socket, up to 16 MiB. Zero keeps the Linux default. Applies to the control socket and each worker socket. |
 
-A successful start logs `SGW-U GTP-U socket group` and `SGW-U native relay backend` with the worker count and batch sizes. Worker threads are named `glbx-relay-0` and up. Each worker logs its relayed packets and bytes by direction, exceptions, drops and batch calls at shutdown. The SGW-U has no metrics endpoint, so these counters are not exported. To roll back, select `backend: socket` and remove the worker, affinity and batch settings.
+With `backend: socket`, the SGW-U ignores `workers`, `cpu_affinity`, `receive_batch` and `transmit_batch` and logs one warning. They are still checked for valid values. To compare backends, change only the `backend` line.
+
+A successful start logs `SGW-U GTP-U socket group` and `SGW-U native relay backend` with the worker count and batch sizes. Worker threads are named `glbx-relay-0` and up. Each worker logs its relayed packets and bytes by direction, exceptions, drops and batch calls at shutdown. The SGW-U has no metrics endpoint, so these counters are not exported. To roll back, select `backend: socket`. Removing the native settings silences the startup warning.
 
 ## Remaining limits
 

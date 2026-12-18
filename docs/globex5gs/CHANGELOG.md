@@ -6,6 +6,7 @@
 - Admitted EPC default bearers into the native UPF in its PGW-U role, including bearers without an APN-AMBR QER.
 - Moved the reuseport socket group, worker pool and rings shared by the UPF and SGW-U into `lib/dataplane` without changing UPF behaviour.
 - Added an EPC mode to the performance fixture and SGW-U forwarding-table unit tests.
+- The UPF and SGW-U share one `performance` parser. With `backend: socket`, both now ignore native-only settings with a warning instead of refusing to start, so switching backend needs only the `backend` line.
 
 ## Unreleased · Phase 0.8 · 2026-12-07
 

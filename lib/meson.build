@@ -34,7 +34,5 @@ subdir('s1ap')
 subdir('nas')
 subdir('gtp')
 subdir('pfcp')
-if host_system == 'linux'
-    subdir('dataplane')
-endif
+subdir('dataplane')
 subdir('sbi')

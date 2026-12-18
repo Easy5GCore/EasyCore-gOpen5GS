@@ -29,6 +29,7 @@
 #include "ogs-gtp.h"
 #include "ogs-pfcp.h"
 #include "ogs-app.h"
+#include "glbx-dataplane.h"
 
 #include "ipfw/ogs-ipfw.h"
 
@@ -48,23 +49,6 @@ extern int __upf_log_domain;
 
 struct upf_route_trie_node;
 
-#define UPF_IO_MAX_BATCH 32
-#define UPF_IO_MAX_SOCKET_BUFFER (16U * 1024 * 1024)
-#define UPF_NATIVE_MAX_WORKERS 32
-
-typedef struct upf_io_config_s {
-    unsigned int receive_batch;
-    unsigned int transmit_batch;
-    unsigned int receive_buffer;
-    unsigned int transmit_buffer;
-    unsigned int workers;
-    unsigned int affinity_count;
-    unsigned int cpu_affinity[UPF_NATIVE_MAX_WORKERS];
-    bool native;
-    bool fixed_tun_steering;
-    bool configured;
-} upf_io_config_t;
-
 typedef struct upf_context_s {
     ogs_hash_t *upf_n4_seid_hash;   /* hash table (UPF-N4-SEID) */
     ogs_hash_t *smf_n4_f_seid_hash; /* hash table (SMF-N4-F-SEID) */
@@ -78,7 +62,11 @@ typedef struct upf_context_s {
 
     ogs_list_t sess_list;
     upf_multicast_config_t multicast;
-    upf_io_config_t io;
+    /* upf.performance */
+    glbx_dp_io_config_t io;
+    /* upf.performance.n6_steering: native workers read N6 by flow (fixed)
+     * or as the kernel spreads the TUN queues. */
+    bool fixed_tun_steering;
 } upf_context_t;
 
 /* trie mapping from IP framed routes to session. */

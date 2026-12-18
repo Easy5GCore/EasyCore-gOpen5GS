@@ -12,4 +12,15 @@
 /* Worker threads, and so worker sockets in a group, per daemon. */
 #define GLBX_DP_MAX_WORKERS 32
 
+/* Datagrams per receive or transmit system call: the most allowed, and
+ * what the native backend uses when the configuration does not say. */
+#define GLBX_DP_MAX_BATCH 32
+#define GLBX_DP_NATIVE_BATCH 16
+
+/* The largest socket buffer a configuration may request, in bytes. */
+#define GLBX_DP_MAX_SOCKET_BUFFER (16U * 1024 * 1024)
+
+/* The highest CPU number cpu_affinity accepts: glibc's CPU_SETSIZE - 1. */
+#define GLBX_DP_MAX_CPU 1023
+
 #endif

@@ -62,7 +62,7 @@
 #include "glbx-dataplane.h"
 #include "dataplane/worker.h"
 
-static ogs_sock_t *native_sockets[UPF_NATIVE_MAX_WORKERS];
+static ogs_sock_t *native_sockets[GLBX_DP_MAX_WORKERS];
 static ogs_sock_t *native_control;
 static ogs_pfcp_dev_t *native_dev;
 #endif
@@ -120,7 +120,7 @@ static void publish_io_metrics(void *unused)
 }
 
 #if defined(__linux__)
-static ogs_pkbuf_t *receive_slots[UPF_IO_MAX_BATCH];
+static ogs_pkbuf_t *receive_slots[GLBX_DP_MAX_BATCH];
 
 static void free_receive_slots(void)
 {
@@ -138,14 +138,14 @@ static struct {
     bool active;
     unsigned int count;
     ogs_sock_t *sock;
-    ogs_pkbuf_t *packets[UPF_IO_MAX_BATCH];
-    ogs_sockaddr_t addresses[UPF_IO_MAX_BATCH];
+    ogs_pkbuf_t *packets[GLBX_DP_MAX_BATCH];
+    ogs_sockaddr_t addresses[GLBX_DP_MAX_BATCH];
 } transmit;
 
 static void flush_gtpu_batch(void)
 {
-    struct mmsghdr messages[UPF_IO_MAX_BATCH] = {0};
-    struct iovec vectors[UPF_IO_MAX_BATCH];
+    struct mmsghdr messages[GLBX_DP_MAX_BATCH] = {0};
+    struct iovec vectors[GLBX_DP_MAX_BATCH];
     unsigned int i, sent = 0;
     bool interrupted = false;
 
@@ -1288,9 +1288,9 @@ static void receive_gtpu(ogs_socket_t fd, ogs_sock_t *sock)
 #if defined(__linux__)
 static void receive_gtpu_batch(ogs_socket_t fd, ogs_sock_t *sock)
 {
-    struct mmsghdr messages[UPF_IO_MAX_BATCH] = {0};
-    struct iovec vectors[UPF_IO_MAX_BATCH];
-    ogs_sockaddr_t peers[UPF_IO_MAX_BATCH] = {0};
+    struct mmsghdr messages[GLBX_DP_MAX_BATCH] = {0};
+    struct iovec vectors[GLBX_DP_MAX_BATCH];
+    ogs_sockaddr_t peers[GLBX_DP_MAX_BATCH] = {0};
     unsigned int limit = ogs_min(upf_self()->io.receive_batch,
             UPF_SK_DRAIN_BUDGET);
     unsigned int count;
@@ -1452,7 +1452,7 @@ int upf_gtp_open(void)
     ogs_pfcp_subnet_t *subnet = NULL;
     ogs_socknode_t *node = NULL;
     ogs_sock_t *sock = NULL;
-    const upf_io_config_t *io = &upf_self()->io;
+    const glbx_dp_io_config_t *io = &upf_self()->io;
     int rc;
 
     ogs_list_for_each(&ogs_pfcp_self()->dev_list, dev)

@@ -42,8 +42,6 @@ static const struct {
     {"globex5gs_upf_native_downlink_bytes", "Inner bytes sent on N3 by worker"},
 };
 
-_Static_assert(UPF_NATIVE_MAX_WORKERS <= GLBX_DP_MAX_WORKERS,
-        "the shared pool bounds the UPF workers");
 _Static_assert(GLBX_DP_RING_SIZE_VALID(RING_SIZE),
         "ring slots wrap with the free-running indexes");
 
@@ -61,8 +59,8 @@ struct usage_delta {
 struct usage_batch {
     unsigned int direction, count, packets;
     ogs_time_t time;
-    uint16_t sizes[UPF_IO_MAX_BATCH];
-    struct usage_delta deltas[UPF_IO_MAX_BATCH];
+    uint16_t sizes[GLBX_DP_MAX_BATCH];
+    struct usage_delta deltas[GLBX_DP_MAX_BATCH];
 };
 
 struct native_worker {
@@ -80,12 +78,12 @@ struct native_worker {
     uint64_t n3_volume_exported[UPF_DP_DIRECTION_COUNT][QFI_COUNT];
     struct exception_packet exception_data[RING_SIZE];
     struct usage_batch accounting_data[RING_SIZE];
-    uint8_t packets[UPF_IO_MAX_BATCH][OGS_MAX_PKT_LEN];
+    uint8_t packets[GLBX_DP_MAX_BATCH][OGS_MAX_PKT_LEN];
 };
 
 static struct {
     glbx_dp_pool_t pool;
-    struct native_worker *workers[UPF_NATIVE_MAX_WORKERS];
+    struct native_worker *workers[GLBX_DP_MAX_WORKERS];
     ogs_metrics_spec_t *spec[N_METRICS];
     ogs_timer_t *timer;
     ogs_poll_t *poll;
@@ -287,9 +285,9 @@ static bool same_subnet(const uint8_t *addr, const uint8_t *network,
 static void receive_n3(struct native_worker *worker,
         const upf_dp_state_t *state, uint64_t count[])
 {
-    struct mmsghdr messages[UPF_IO_MAX_BATCH] = {0};
-    struct iovec iov[UPF_IO_MAX_BATCH];
-    ogs_sockaddr_t peers[UPF_IO_MAX_BATCH] = {0};
+    struct mmsghdr messages[GLBX_DP_MAX_BATCH] = {0};
+    struct iovec iov[GLBX_DP_MAX_BATCH];
+    ogs_sockaddr_t peers[GLBX_DP_MAX_BATCH] = {0};
     struct usage_batch *usage = reserve_usage(worker, UPF_DP_UPLINK, count);
     int i, received;
     bool defer = false;
@@ -411,8 +409,8 @@ static void transmit_n3(struct native_worker *worker, struct mmsghdr messages[],
 static void receive_n6(struct native_worker *worker,
         const upf_dp_state_t *state, uint64_t count[])
 {
-    struct mmsghdr messages[UPF_IO_MAX_BATCH] = {0};
-    struct iovec iov[UPF_IO_MAX_BATCH];
+    struct mmsghdr messages[GLBX_DP_MAX_BATCH] = {0};
+    struct iovec iov[GLBX_DP_MAX_BATCH];
     struct usage_batch *usage = reserve_usage(worker, UPF_DP_DOWNLINK, count);
     unsigned int i, queued = 0;
     bool defer = false;
@@ -561,7 +559,7 @@ static void drain_native_events(short when, ogs_socket_t fd, void *unused)
     for (i = 0; i < native.count; i++) {
         struct native_worker *worker = native.workers[i];
 
-        drain_worker(worker, UPF_IO_MAX_BATCH);
+        drain_worker(worker, GLBX_DP_MAX_BATCH);
         if (glbx_dp_ring_ready(&worker->exceptions))
             more = true;
     }
@@ -634,7 +632,7 @@ static void collect_native_metrics(void *unused)
 
 int upf_native_resolve_workers(void)
 {
-    upf_io_config_t *io = &upf_self()->io;
+    glbx_dp_io_config_t *io = &upf_self()->io;
 
     return glbx_dp_resolve_workers(&io->workers, io->cpu_affinity,
             io->affinity_count, "Native UPF");
@@ -711,7 +709,7 @@ void upf_native_after_update(void)
 int upf_native_start(ogs_sock_t *const sockets[], ogs_pfcp_dev_t *dev,
         upf_native_exception_cb exception)
 {
-    const upf_io_config_t *io = &upf_self()->io;
+    const glbx_dp_io_config_t *io = &upf_self()->io;
     const char *labels[] = {"worker"};
     unsigned int i, j;
 
@@ -767,7 +765,7 @@ int upf_native_start(ogs_sock_t *const sockets[], ogs_pfcp_dev_t *dev,
             goto fail;
     }
 
-    if (io->fixed_tun_steering && io->workers > 1) {
+    if (upf_self()->fixed_tun_steering && io->workers > 1) {
         if (upf_n6_attach_steering(dev->fd) != OGS_OK)
             goto fail;
         native.steering_attached = true;

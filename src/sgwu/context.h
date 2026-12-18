@@ -23,6 +23,7 @@
 #include "ogs-gtp.h"
 #include "ogs-pfcp.h"
 #include "ogs-app.h"
+#include "glbx-dataplane.h"
 
 #include "timer.h"
 #include "sgwu-sm.h"
@@ -36,31 +37,16 @@ extern int __sgwu_log_domain;
 #undef OGS_LOG_DOMAIN
 #define OGS_LOG_DOMAIN __sgwu_log_domain
 
-#define SGWU_IO_MAX_BATCH 32
-#define SGWU_IO_MAX_SOCKET_BUFFER (16U * 1024 * 1024)
-#define SGWU_NATIVE_MAX_WORKERS 32
-
-/* sgwu.performance: the native backend relays established S1-U and S5/S8-U
- * G-PDUs on Linux worker threads. The socket backend is the default. */
-typedef struct sgwu_io_config_s {
-    unsigned int receive_batch;
-    unsigned int transmit_batch;
-    unsigned int receive_buffer;
-    unsigned int transmit_buffer;
-    unsigned int workers;
-    unsigned int affinity_count;
-    unsigned int cpu_affinity[SGWU_NATIVE_MAX_WORKERS];
-    bool native;
-    bool configured;
-} sgwu_io_config_t;
-
 typedef struct sgwu_context_s {
     ogs_hash_t *sgwu_sxa_seid_hash;    /* hash table (SGWU-SXA-SEID) */
     ogs_hash_t *sgwc_sxa_f_seid_hash;  /* hash table (SGWC-SXA-F-SEID) */
 
     ogs_list_t sess_list;
 
-    sgwu_io_config_t io;
+    /* sgwu.performance: the native backend relays established S1-U and
+     * S5/S8-U G-PDUs on Linux worker threads. The socket backend, the
+     * default, relays one datagram per system call. */
+    glbx_dp_io_config_t io;
 } sgwu_context_t;
 
 #define SGWU_SESS(pfcp_sess) ogs_container_of(pfcp_sess, sgwu_sess_t, pfcp)

@@ -39,8 +39,6 @@
 #define MARKER_RECHECK_MSEC 1
 #define MARKER_HOLD_MSEC 20
 
-_Static_assert(SGWU_NATIVE_MAX_WORKERS <= GLBX_DP_MAX_WORKERS,
-        "the shared pool bounds the SGW-U workers");
 _Static_assert(GLBX_DP_RING_SIZE_VALID(RING_SIZE),
         "ring slots wrap with the free-running indexes");
 
@@ -72,7 +70,7 @@ struct relay_worker {
     glbx_dp_ring_t exceptions;
     uint64_t counts[N_COUNTS];
     struct exception_packet exception_data[RING_SIZE];
-    uint8_t packets[SGWU_IO_MAX_BATCH][PACKET_SPACE];
+    uint8_t packets[GLBX_DP_MAX_BATCH][PACKET_SPACE];
 };
 
 /*
@@ -93,7 +91,7 @@ typedef struct held_marker_s {
 
 static struct {
     glbx_dp_pool_t pool;
-    struct relay_worker *workers[SGWU_NATIVE_MAX_WORKERS];
+    struct relay_worker *workers[GLBX_DP_MAX_WORKERS];
     ogs_poll_t *poll;
     sgwu_dp_state_t *state;
     sgwu_native_exception_cb exception;
@@ -201,10 +199,10 @@ static void transmit(struct relay_worker *worker, struct mmsghdr messages[],
 static unsigned int relay_batch(struct relay_worker *worker,
         const sgwu_dp_state_t *state, uint64_t count[])
 {
-    struct mmsghdr in[SGWU_IO_MAX_BATCH] = {0}, out[SGWU_IO_MAX_BATCH] = {0};
-    struct iovec iov_in[SGWU_IO_MAX_BATCH], iov_out[SGWU_IO_MAX_BATCH];
-    ogs_sockaddr_t peers[SGWU_IO_MAX_BATCH];
-    unsigned int direction[SGWU_IO_MAX_BATCH];
+    struct mmsghdr in[GLBX_DP_MAX_BATCH] = {0}, out[GLBX_DP_MAX_BATCH] = {0};
+    struct iovec iov_in[GLBX_DP_MAX_BATCH], iov_out[GLBX_DP_MAX_BATCH];
+    ogs_sockaddr_t peers[GLBX_DP_MAX_BATCH];
+    unsigned int direction[GLBX_DP_MAX_BATCH];
     unsigned int queued = 0;
     bool defer = false;
     int i, received;
@@ -429,7 +427,7 @@ static void drain_native_events(short when, ogs_socket_t fd, void *unused)
         return;
 
     for (i = 0; i < native.count; i++) {
-        drain_worker(native.workers[i], SGWU_IO_MAX_BATCH);
+        drain_worker(native.workers[i], GLBX_DP_MAX_BATCH);
         if (glbx_dp_ring_ready(&native.workers[i]->exceptions))
             more = true;
     }
@@ -440,7 +438,7 @@ static void drain_native_events(short when, ogs_socket_t fd, void *unused)
 
 int sgwu_native_resolve_workers(void)
 {
-    sgwu_io_config_t *io = &sgwu_self()->io;
+    glbx_dp_io_config_t *io = &sgwu_self()->io;
 
     return glbx_dp_resolve_workers(&io->workers, io->cpu_affinity,
             io->affinity_count, "Native SGW-U");
@@ -528,7 +526,7 @@ void sgwu_native_hold_end_marker(ogs_pfcp_pdr_t *pdr, ogs_pkbuf_t *pkbuf)
 int sgwu_native_start(ogs_sock_t *const sockets[], ogs_sock_t *control,
         sgwu_native_exception_cb exception)
 {
-    const sgwu_io_config_t *io = &sgwu_self()->io;
+    const glbx_dp_io_config_t *io = &sgwu_self()->io;
     unsigned int i;
 
     native.exception = exception;

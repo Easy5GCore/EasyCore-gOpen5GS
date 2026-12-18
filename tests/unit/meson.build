@@ -106,7 +106,8 @@ test('upf-unit', testunit_upf_exe, is_parallel : false, suite: 'unit')
 if host_system == 'linux'
     testunit_sgwu_exe = executable('sgwu-unit',
         sources : files('sgwu-abts-main.c', 'sgwu-dataplane-state-test.c',
-                        'sgwu-relay-test.c', 'dataplane-steering-test.c'),
+                        'sgwu-relay-test.c', 'dataplane-steering-test.c',
+                        'dataplane-io-config-test.c'),
         c_args : testunit_core_cc_flags,
         include_directories : [srcinc, include_directories('../../src/sgwu')],
         dependencies : [libpfcp_dep, libsgwu_dep])

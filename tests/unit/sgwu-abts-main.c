@@ -20,6 +20,7 @@
 #include "ogs-core.h"
 #include "core/abts.h"
 
+extern int __ogs_app_domain;
 extern int __ogs_gtp_domain;
 extern int __ogs_pfcp_domain;
 extern int __sgwu_log_domain;
@@ -27,6 +28,7 @@ extern int __sgwu_log_domain;
 abts_suite *test_sgwu_dataplane_state(abts_suite *suite);
 abts_suite *test_sgwu_relay(abts_suite *suite);
 abts_suite *test_dataplane_steering(abts_suite *suite);
+abts_suite *test_dataplane_io_config(abts_suite *suite);
 
 const struct testlist {
     abts_suite *(*func)(abts_suite *suite);
@@ -34,6 +36,7 @@ const struct testlist {
     {test_sgwu_dataplane_state},
     {test_sgwu_relay},
     {test_dataplane_steering},
+    {test_dataplane_io_config},
     {NULL},
 };
 
@@ -76,6 +79,7 @@ int main(int argc, const char *const argv[])
     ogs_pkbuf_default_init(&config);
     ogs_pkbuf_default_create(&config);
 
+    ogs_log_install_domain(&__ogs_app_domain, "app", OGS_LOG_ERROR);
     ogs_log_install_domain(&__ogs_gtp_domain, "gtp", OGS_LOG_ERROR);
     ogs_log_install_domain(&__ogs_pfcp_domain, "pfcp", OGS_LOG_ERROR);
     ogs_log_install_domain(&__sgwu_log_domain, "sgwu", OGS_LOG_ERROR);

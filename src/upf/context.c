@@ -122,139 +122,48 @@ static void upf_sess_clear_ue_ip(upf_sess_t *sess)
 
 static int upf_context_prepare(void)
 {
-    upf_self()->io.receive_batch = 1;
-    upf_self()->io.transmit_batch = 1;
+    glbx_dp_io_config_init(&upf_self()->io);
+    upf_self()->fixed_tun_steering = false;
+    return OGS_OK;
+}
+
+struct n6_steering_setting {
+    bool seen;
+    bool fixed;
+};
+
+static int parse_n6_steering(const char *key, const char *value, void *data)
+{
+    struct n6_steering_setting *setting = data;
+
+    if (strcmp(key, "n6_steering") || setting->seen ||
+            (strcmp(value, "fixed") && strcmp(value, "kernel")))
+        return OGS_ERROR;
+    setting->seen = true;
+    setting->fixed = !strcmp(value, "fixed");
     return OGS_OK;
 }
 
 static int parse_io_config(ogs_yaml_iter_t *parent)
 {
-    upf_io_config_t *io = &upf_self()->io;
-    ogs_yaml_iter_t item;
-    unsigned int seen = 0;
-    const char *field = "performance";
+    struct n6_steering_setting steering = { false, false };
+    const glbx_dp_io_options_t options = {
+        .name = "UPF",
+        .socket_batches = true,
+        .own_key = parse_n6_steering,
+        .data = &steering,
+    };
+    upf_context_t *self = upf_self();
 
-    ogs_yaml_iter_recurse(parent, &item);
-    if (io->configured || ogs_yaml_iter_type(&item) != YAML_MAPPING_NODE)
-        goto invalid;
-    io->configured = true;
-
-    while (ogs_yaml_iter_next(&item)) {
-        unsigned int *target, limit, bit;
-        unsigned int minimum = 0;
-        unsigned long value;
-        const char *input;
-
-        field = ogs_yaml_iter_key(&item);
-        if (!strcmp(field, "cpu_affinity")) {
-            ogs_yaml_iter_t list;
-
-            if (seen & (1U << 6))
-                goto invalid;
-            seen |= 1U << 6;
-            ogs_yaml_iter_recurse(&item, &list);
-            if (ogs_yaml_iter_type(&list) != YAML_SEQUENCE_NODE)
-                goto invalid;
-            while (ogs_yaml_iter_next(&list)) {
-                unsigned int i;
-
-                if (!ogs_yaml_iter_has_value(&list))
-                    goto invalid;
-                input = ogs_yaml_iter_value(&list);
-                if (!*input || input[strspn(input, "0123456789")] ||
-                        io->affinity_count == UPF_NATIVE_MAX_WORKERS)
-                    goto invalid;
-                errno = 0;
-                value = strtoul(input, NULL, 10);
-                if (errno || value >= 1024)
-                    goto invalid;
-                for (i = 0; i < io->affinity_count; i++)
-                    if (io->cpu_affinity[i] == value)
-                        goto invalid;
-                io->cpu_affinity[io->affinity_count++] = value;
-            }
-            if (!io->affinity_count)
-                goto invalid;
-            continue;
-        }
-        if (!ogs_yaml_iter_has_value(&item))
-            goto invalid;
-        input = ogs_yaml_iter_value(&item);
-        if (!input)
-            goto invalid;
-        if (!strcmp(field, "backend")) {
-            if ((seen & 1U) ||
-                    (strcmp(input, "socket") && strcmp(input, "native")))
-                goto invalid;
-            io->native = !strcmp(input, "native");
-            seen |= 1U;
-            continue;
-        } else if (!strcmp(field, "n6_steering")) {
-            if ((seen & (1U << 7)) ||
-                    (strcmp(input, "fixed") && strcmp(input, "kernel")))
-                goto invalid;
-            io->fixed_tun_steering = !strcmp(input, "fixed");
-            seen |= 1U << 7;
-            continue;
-        } else if (!strcmp(field, "receive_batch")) {
-            target = &io->receive_batch;
-            limit = UPF_IO_MAX_BATCH;
-            minimum = 1;
-            bit = 1U << 1;
-        } else if (!strcmp(field, "transmit_batch")) {
-            target = &io->transmit_batch;
-            limit = UPF_IO_MAX_BATCH;
-            minimum = 1;
-            bit = 1U << 2;
-        } else if (!strcmp(field, "receive_buffer")) {
-            target = &io->receive_buffer;
-            limit = UPF_IO_MAX_SOCKET_BUFFER;
-            bit = 1U << 3;
-        } else if (!strcmp(field, "transmit_buffer")) {
-            target = &io->transmit_buffer;
-            limit = UPF_IO_MAX_SOCKET_BUFFER;
-            bit = 1U << 4;
-        } else if (!strcmp(field, "workers")) {
-            target = &io->workers;
-            limit = UPF_NATIVE_MAX_WORKERS;
-            minimum = 1;
-            bit = 1U << 5;
-        } else
-            goto invalid;
-
-        if ((seen & bit) || !*input || input[strspn(input, "0123456789")])
-            goto invalid;
-        seen |= bit;
-        errno = 0;
-        value = strtoul(input, NULL, 10);
-        if (errno || value < minimum || value > limit)
-            goto invalid;
-        *target = (unsigned int)value;
-    }
-
-    field = "workers, cpu_affinity, or n6_steering";
-    if ((!io->native && (io->workers || io->affinity_count || (seen & (1U << 7)))) ||
-            (io->workers && io->affinity_count &&
-                io->workers != io->affinity_count))
-        goto invalid;
-
-#if !defined(__linux__)
-    if (io->native || io->receive_batch != 1 || io->transmit_batch != 1) {
-        ogs_error("Native UPF forwarding and socket batches require Linux");
+    if (glbx_dp_io_config_parse(&self->io, parent, &options) != OGS_OK)
         return OGS_ERROR;
-    }
-#endif
-    if (io->native && !(seen & (1U << 1)))
-        io->receive_batch = 16;
-    if (io->native && !(seen & (1U << 2)))
-        io->transmit_batch = 16;
-    if (io->native && !(seen & (1U << 7)))
-        io->fixed_tun_steering = true;
+    if (!self->io.native && steering.seen)
+        ogs_warn("The UPF socket backend ignores the native setting "
+                "n6_steering");
+    /* Fixed steering is the native default. */
+    self->fixed_tun_steering = self->io.native &&
+        (!steering.seen || steering.fixed);
     return OGS_OK;
-
-invalid:
-    ogs_error("Invalid or duplicate UPF performance setting: %s", field);
-    return OGS_ERROR;
 }
 
 static int upf_context_validation(void)
