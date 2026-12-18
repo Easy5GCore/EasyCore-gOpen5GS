@@ -39,6 +39,14 @@ int glbx_dp_socket_group_open(ogs_socknode_t *node, unsigned int worker_count,
 void glbx_dp_socket_group_close(ogs_sock_t *worker_socks[],
         unsigned int worker_count);
 
+/*
+ * Wait until the kernel has released every datagram sent on fd, or until
+ * the monotonic deadline. sendmmsg() returns while packets still wait in a
+ * NIC transmit queue, and with transmit queues chosen per CPU (XPS) a packet
+ * sent later from another CPU can leave first. Returns false on timeout.
+ */
+bool glbx_dp_wait_transmitted(int fd, ogs_time_t deadline);
+
 #ifdef __cplusplus
 }
 #endif

@@ -15,6 +15,8 @@
 #define PACKET_SPACE OGS_MAX_PKT_LEN
 /* Bounds the owner's End Marker flush under sustained load. */
 #define FLUSH_BATCHES 1024
+/* How long End Markers wait for the workers' transmit queues. */
+#define TRANSMIT_WAIT_MSEC 10
 
 _Static_assert(SGWU_NATIVE_MAX_WORKERS <= GLBX_DP_MAX_WORKERS,
         "the shared pool bounds the SGW-U workers");
@@ -322,6 +324,26 @@ void sgwu_native_before_update(void)
     glbx_dp_pause(&native.pool);
     for (i = 0; i < native.count; i++)
         drain_worker(native.workers[i], RING_SIZE);
+}
+
+void sgwu_native_wait_transmitted(void)
+{
+    ogs_time_t deadline;
+    unsigned int i;
+
+    if (!native.count)
+        return;
+    ogs_assert(glbx_dp_paused(&native.pool));
+    deadline = ogs_get_monotonic_time() +
+        ogs_time_from_msec(TRANSMIT_WAIT_MSEC);
+    for (i = 0; i < native.count; i++) {
+        if (!glbx_dp_wait_transmitted(native.workers[i]->sock, deadline)) {
+            ogs_warn("SGW-U relay worker %u is still transmitting after "
+                    "%d ms, sending the End Marker anyway",
+                    i, TRANSMIT_WAIT_MSEC);
+            return;
+        }
+    }
 }
 
 void sgwu_native_after_update(void)

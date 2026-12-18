@@ -19,12 +19,17 @@ void sgwu_native_stop(void);
  * the owner has finished, including after a partially applied rejection. */
 void sgwu_native_before_update(void);
 void sgwu_native_after_update(void);
+/* Between the two: wait until the workers' G-PDUs have left their transmit
+ * queues, so an End Marker sent from the control thread cannot overtake
+ * them on the wire. TS 29.281 clause 7.3.2. */
+void sgwu_native_wait_transmitted(void);
 /* Relay every G-PDU already queued on the worker sockets. Call before
  * relaying an End Marker so it follows the earlier G-PDUs. */
 void sgwu_native_flush(void);
 #else
 static inline void sgwu_native_before_update(void) {}
 static inline void sgwu_native_after_update(void) {}
+static inline void sgwu_native_wait_transmitted(void) {}
 static inline void sgwu_native_flush(void) {}
 #endif
 

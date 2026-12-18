@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 
 #include "socket-group.h"
+#include "pool.h"
 
 void glbx_dp_socket_group_close(ogs_sock_t *worker_socks[],
         unsigned int worker_count)
@@ -17,6 +18,8 @@ void glbx_dp_socket_group_close(ogs_sock_t *worker_socks[],
 
 #if defined(__linux__) && defined(SO_REUSEPORT) && defined(SO_ATTACH_REUSEPORT_CBPF)
 #include <linux/filter.h>
+#include <linux/sockios.h>
+#include <sys/ioctl.h>
 #include <unistd.h>
 #include "ogs-gtp.h"
 
@@ -411,7 +414,26 @@ fail:
     return OGS_ERROR;
 }
 
+bool glbx_dp_wait_transmitted(int fd, ogs_time_t deadline)
+{
+    for (;;) {
+        int queued = 0;
+
+        /* SIOCOUTQ is the socket's unreleased send memory. */
+        if (ioctl(fd, SIOCOUTQ, &queued) < 0 || queued <= 0)
+            return true;
+        if (ogs_get_monotonic_time() >= deadline)
+            return false;
+        glbx_dp_idle();
+    }
+}
+
 #else
+
+bool glbx_dp_wait_transmitted(int fd, ogs_time_t deadline)
+{
+    return true;
+}
 
 int glbx_dp_socket_group_open(ogs_socknode_t *node, unsigned int worker_count,
         ogs_sock_t *worker_socks[], glbx_dp_unsteerable_e unsteerable,

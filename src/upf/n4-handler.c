@@ -301,6 +301,7 @@ void upf_n4_handle_session_modification_request(
     uint8_t cause_value = 0;
     uint8_t offending_ie_value = 0;
     int i, j;
+    bool workers_transmitted = false;
 
     ogs_assert(xact);
     ogs_assert(req);
@@ -403,8 +404,13 @@ void upf_n4_handle_session_modification_request(
     ogs_list_for_each(&sess->pfcp.pdr_list, pdr) {
         if (pdr->src_if == OGS_PFCP_INTERFACE_CORE) { /* Downlink */
             far = pdr->far;
-            if (far && far->smreq_flags.send_end_marker_packets)
+            if (far && far->smreq_flags.send_end_marker_packets) {
+                if (!workers_transmitted) {
+                    upf_native_wait_transmitted();
+                    workers_transmitted = true;
+                }
                 ogs_assert(OGS_ERROR != ogs_pfcp_send_end_marker(pdr));
+            }
         }
     }
     /* Clear PFCPSMReq-Flags */

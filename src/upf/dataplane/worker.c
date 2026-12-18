@@ -17,6 +17,8 @@
 #include <unistd.h>
 
 #define RING_SIZE 128
+/* How long End Markers wait for the workers' transmit queues. */
+#define TRANSMIT_WAIT_MSEC 10
 #define PACKET_SPACE (OGS_MAX_PKT_LEN - OGS_TUN_MAX_HEADROOM)
 #define ACCOUNT_INTERVAL 20
 #define QFI_COUNT 64
@@ -670,6 +672,26 @@ void upf_native_before_update(void)
     glbx_dp_pause(&native.pool);
     for (i = 0; i < native.count; i++)
         drain_worker(native.workers[i], RING_SIZE);
+}
+
+void upf_native_wait_transmitted(void)
+{
+    ogs_time_t deadline;
+    unsigned int i;
+
+    if (!native.count)
+        return;
+    ogs_assert(glbx_dp_paused(&native.pool));
+    deadline = ogs_get_monotonic_time() +
+        ogs_time_from_msec(TRANSMIT_WAIT_MSEC);
+    for (i = 0; i < native.count; i++) {
+        if (!glbx_dp_wait_transmitted(native.workers[i]->n3, deadline)) {
+            ogs_warn("Native UPF worker %u is still transmitting after "
+                    "%d ms, sending the End Marker anyway",
+                    i, TRANSMIT_WAIT_MSEC);
+            return;
+        }
+    }
 }
 
 void upf_native_after_update(void)
