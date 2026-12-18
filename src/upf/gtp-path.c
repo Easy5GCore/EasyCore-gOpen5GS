@@ -1475,7 +1475,7 @@ int upf_gtp_open(void)
             unsigned int i;
 
             if (glbx_dp_socket_group_open(node, io->workers, native_sockets,
-                        "UPF N3") != OGS_OK)
+                        GLBX_DP_INNER_CONTROL, "UPF N3") != OGS_OK)
                 return OGS_ERROR;
             native_control = node->sock;
             for (i = 0; i < io->workers; i++) {

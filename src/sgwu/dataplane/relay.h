@@ -1,0 +1,30 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+#ifndef SGWU_DATAPLANE_RELAY_H
+#define SGWU_DATAPLANE_RELAY_H
+
+#include "../context.h"
+
+/* All entry points are control-thread only after startup. The exception
+ * callback hands a packet to the reference GTP-U path in arrival order. */
+typedef void (*sgwu_native_exception_cb)(const uint8_t *packet,
+        unsigned int length, const ogs_sockaddr_t *peer);
+
+#if defined(__linux__)
+int sgwu_native_worker_count(void);
+int sgwu_native_start(ogs_sock_t *const sockets[], ogs_sock_t *control,
+        sgwu_native_exception_cb exception);
+void sgwu_native_stop(void);
+/* Drain old work before mutating PFCP state and publish the replacement once
+ * the owner has finished, including after a partially applied rejection. */
+void sgwu_native_before_update(void);
+void sgwu_native_after_update(void);
+/* Relay every G-PDU already queued on the worker sockets. Call before
+ * relaying an End Marker so it follows the earlier G-PDUs. */
+void sgwu_native_flush(void);
+#else
+static inline void sgwu_native_before_update(void) {}
+static inline void sgwu_native_after_update(void) {}
+static inline void sgwu_native_flush(void) {}
+#endif
+
+#endif

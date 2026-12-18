@@ -20,6 +20,7 @@
 #include "pfcp-path.h"
 #include "gtp-path.h"
 #include "sxa-handler.h"
+#include "dataplane/relay.h"
 
 void sgwu_sxa_handle_session_establishment_request(
         sgwu_sess_t *sess, ogs_pfcp_xact_t *xact, 
@@ -51,6 +52,7 @@ void sgwu_sxa_handle_session_establishment_request(
         return;
     }
 
+    sgwu_native_before_update();
     /* PFCPSEReq-Flags */
     memset(&sereq_flags, 0, sizeof(sereq_flags));
     if (req->pfcpsereq_flags.presence == 1) {
@@ -146,6 +148,7 @@ void sgwu_sxa_handle_session_establishment_request(
         }
     }
 
+    sgwu_native_after_update();
     if (restoration_indication == true ||
         ogs_pfcp_self()->up_function_features.ftup == 0)
         ogs_assert(OGS_OK ==
@@ -159,6 +162,7 @@ void sgwu_sxa_handle_session_establishment_request(
 
 cleanup:
     ogs_pfcp_sess_clear(&sess->pfcp);
+    sgwu_native_after_update();
     ogs_pfcp_send_error_message(xact, sess ? sess->sgwc_sxa_f_seid.seid : 0,
             OGS_PFCP_SESSION_ESTABLISHMENT_RESPONSE_TYPE,
             cause_value, offending_ie_value);
@@ -216,6 +220,12 @@ void sgwu_sxa_handle_session_modification_request(
         return;
     }
 
+    /*
+     * Relay workers stop and drain before any rule changes. An End Marker
+     * sent below therefore follows every G-PDU they already relayed on the
+     * old path. TS 29.281 clause 7.3.2.
+     */
+    sgwu_native_before_update();
     ogs_pfcp_sess_mark(&sess->pfcp, &mark);
 
     for (i = 0; i < OGS_MAX_NUM_OF_PDR; i++) {
@@ -369,6 +379,7 @@ void sgwu_sxa_handle_session_modification_request(
         }
     }
 
+    sgwu_native_after_update();
     if (ogs_pfcp_self()->up_function_features.ftup == 0)
         ogs_assert(OGS_OK ==
             sgwu_pfcp_send_session_modification_response(
@@ -404,6 +415,7 @@ cleanup:
             ogs_list_count(&sess->pfcp.far_list),
             ogs_list_count(&sess->pfcp.urr_list),
             ogs_list_count(&sess->pfcp.qer_list), sess->pfcp.bar != NULL);
+    sgwu_native_after_update();
     ogs_pfcp_send_error_message(xact, sess ? sess->sgwc_sxa_f_seid.seid : 0,
             OGS_PFCP_SESSION_MODIFICATION_RESPONSE_TYPE,
             cause_value, offending_ie_value);
@@ -428,9 +440,11 @@ void sgwu_sxa_handle_session_deletion_request(
 
     ogs_assert(sess);
 
+    sgwu_native_before_update();
     sgwu_pfcp_send_session_deletion_response(xact, sess);
 
     sgwu_sess_remove(sess);
+    sgwu_native_after_update();
 }
 
 void sgwu_sxa_handle_session_report_response(

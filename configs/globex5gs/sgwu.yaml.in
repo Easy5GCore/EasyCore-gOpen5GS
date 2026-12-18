@@ -18,6 +18,16 @@ sgwu:
   gtpu:
     server:
       - address: 127.0.0.6
+# The native relay backend is experimental and Linux only. It needs exactly
+# one GTP-U bind. See the Globex5GS native EPC user plane guide.
+#  performance:
+#    backend: socket       # socket (default) or native
+#    workers: 4            # 1–32. Omit for automatic sizing.
+#    cpu_affinity: [12, 13, 14, 15]
+#    receive_batch: 16     # Native only, maximum 32. Default 16.
+#    transmit_batch: 16
+#    receive_buffer: 0     # Socket bytes requested, 0 keeps the system default.
+#    transmit_buffer: 0
 
 ################################################################################
 # PFCP Server

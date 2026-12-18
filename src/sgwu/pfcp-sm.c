@@ -19,6 +19,7 @@
 
 #include "pfcp-path.h"
 #include "sxa-handler.h"
+#include "dataplane/relay.h"
 
 static void pfcp_restoration(ogs_pfcp_node_t *node);
 static void node_timeout(ogs_pfcp_xact_t *xact, void *data);
@@ -357,14 +358,21 @@ void sgwu_pfcp_state_exception(ogs_fsm_t *s, sgwu_event_t *e)
 static void pfcp_restoration(ogs_pfcp_node_t *node)
 {
     sgwu_sess_t *sess = NULL, *next = NULL;
+    bool changing = false;
 
     ogs_list_for_each_safe(&sgwu_self()->sess_list, next, sess) {
         if (node == sess->pfcp_node) {
+            if (!changing) {
+                sgwu_native_before_update();
+                changing = true;
+            }
             ogs_info("DELETION: F-SEID[UP:0x%lx CP:0x%lx]",
                 (long)sess->sgwu_sxa_seid, (long)sess->sgwc_sxa_f_seid.seid);
             sgwu_sess_remove(sess);
         }
     }
+    if (changing)
+        sgwu_native_after_update();
 }
 
 static void node_timeout(ogs_pfcp_xact_t *xact, void *data)

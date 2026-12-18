@@ -20,6 +20,14 @@
 #include "gtp-path.h"
 #include "pfcp-path.h"
 
+#if defined(__linux__)
+#include "glbx-dataplane.h"
+#include "dataplane/relay.h"
+
+static ogs_sock_t *native_sockets[SGWU_NATIVE_MAX_WORKERS];
+static ogs_sock_t *native_control;
+#endif
+
 #define SGWU_GTP_HANDLED     1
 
 static ogs_pkbuf_pool_t *packet_pool = NULL;
@@ -145,6 +153,11 @@ static void _gtpv1_u_recv_one(ogs_socket_t fd, ogs_sock_t *sock, ogs_pkbuf_t *pk
         }
 
         ogs_assert(pdr);
+
+#if defined(__linux__)
+        /* Relay workers may still hold earlier G-PDUs on their sockets. */
+        sgwu_native_flush();
+#endif
 
         /* Forward End-Marker Packet */
         memset(&sendhdr, 0, sizeof(header_desc));
@@ -320,6 +333,47 @@ static void _gtpv1_u_recv_cb(short when, ogs_socket_t fd, void *data)
     }
 }
 
+#if defined(__linux__)
+/* A worker's packet outside the compiled relays, in arrival order. */
+static void native_exception(const uint8_t *data, unsigned int length,
+        const ogs_sockaddr_t *peer)
+{
+    ogs_pkbuf_t *pkbuf = ogs_pkbuf_alloc(packet_pool, OGS_MAX_PKT_LEN);
+    ogs_sockaddr_t from = *peer;
+
+    if (!pkbuf) {
+        ogs_error("Cannot allocate an SGW-U exception buffer");
+        return;
+    }
+    ogs_pkbuf_put_data(pkbuf, data, length);
+    _gtpv1_u_recv_one(native_control->fd, native_control, pkbuf, &from);
+}
+#endif
+
+static int gtpu_socket_buffer(ogs_sock_t *sock, int option,
+        unsigned int requested, const char *name)
+{
+    int size = (int)requested;
+    socklen_t len = sizeof(size);
+
+    if (!requested)
+        return OGS_OK;
+    if (setsockopt(sock->fd, SOL_SOCKET, option, (const char *)&size,
+                sizeof(size)) != 0 ||
+        getsockopt(sock->fd, SOL_SOCKET, option, (char *)&size, &len) != 0) {
+        ogs_log_message(OGS_LOG_ERROR, ogs_socket_errno,
+                "Cannot set or read GTP-U %s buffer", name);
+        return OGS_ERROR;
+    }
+    ogs_info("GTP-U %s buffer requested=%u actual=%d", name, requested, size);
+#if defined(__linux__)
+    if (size < (int)(requested * 2))
+        ogs_warn("Kernel limited GTP-U %s buffer, see net.core.%s_max",
+                name, option == SO_RCVBUF ? "rmem" : "wmem");
+#endif
+    return OGS_OK;
+}
+
 int sgwu_gtp_init(void)
 {
     ogs_pkbuf_config_t config;
@@ -348,10 +402,49 @@ int sgwu_gtp_open(void)
 {
     ogs_socknode_t *node = NULL;
     ogs_sock_t *sock = NULL;
+    const sgwu_io_config_t *io = &sgwu_self()->io;
+
+#if defined(__linux__)
+    if (io->native) {
+        /* S1-U and S5/S8-U share the one bind that workers send from. */
+        if (ogs_list_count(&ogs_gtp_self()->gtpu_list) != 1) {
+            ogs_error("Native SGW-U requires one GTP-U bind");
+            return OGS_ERROR;
+        }
+        if (sgwu_native_worker_count() < 0)
+            return OGS_ERROR;
+    }
+#endif
 
     ogs_list_for_each(&ogs_gtp_self()->gtpu_list, node) {
-        sock = ogs_gtp_server(node);
+#if defined(__linux__)
+        if (io->native) {
+            unsigned int i;
+
+            /* The relay never reads the inner packet, so ICMP, ESP,
+             * fragments and other protocols stay on the TEID's worker. */
+            if (glbx_dp_socket_group_open(node, io->workers, native_sockets,
+                        GLBX_DP_INNER_TEID, "SGW-U GTP-U") != OGS_OK)
+                return OGS_ERROR;
+            native_control = node->sock;
+            for (i = 0; i < io->workers; i++) {
+                if (gtpu_socket_buffer(native_sockets[i], SO_RCVBUF,
+                            io->receive_buffer, "worker receive") != OGS_OK ||
+                    gtpu_socket_buffer(native_sockets[i], SO_SNDBUF,
+                            io->transmit_buffer, "worker transmit") != OGS_OK)
+                    return OGS_ERROR;
+            }
+            sock = native_control;
+        } else
+#endif
+            sock = ogs_gtp_server(node);
         if (!sock) return OGS_ERROR;
+
+        if (gtpu_socket_buffer(sock, SO_RCVBUF, io->receive_buffer, "receive")
+                != OGS_OK ||
+            gtpu_socket_buffer(sock, SO_SNDBUF, io->transmit_buffer, "transmit")
+                != OGS_OK)
+            return OGS_ERROR;
 
         if (sock->family == AF_INET)
             ogs_gtp_self()->gtpu_sock = sock;
@@ -365,10 +458,21 @@ int sgwu_gtp_open(void)
 
     OGS_SETUP_GTPU_SERVER;
 
+#if defined(__linux__)
+    if (io->native)
+        return sgwu_native_start(native_sockets, native_control,
+                native_exception);
+#endif
     return OGS_OK;
 }
 
 void sgwu_gtp_close(void)
 {
+#if defined(__linux__)
+    if (sgwu_self()->io.native) {
+        sgwu_native_stop();
+        glbx_dp_socket_group_close(native_sockets, sgwu_self()->io.workers);
+    }
+#endif
     ogs_socknode_remove_all(&ogs_gtp_self()->gtpu_list);
 }

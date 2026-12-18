@@ -37,6 +37,13 @@ enum {
 typedef struct glbx_dp_filter_s {
     struct sock_filter insn[GLBX_DP_MAX_INSNS];
     unsigned int count;
+
+    /* Inner-packet checks jump to a TEID-only selection instead of
+     * returning the control socket. */
+    bool teid_fallback;
+    bool inner;
+    unsigned int fallback[GLBX_DP_MAX_INSNS];
+    unsigned int fallback_count;
 } glbx_dp_filter_t;
 
 static unsigned int emit(glbx_dp_filter_t *filter, uint16_t code, uint32_t k)
@@ -58,16 +65,29 @@ static void patch_jump(glbx_dp_filter_t *filter, unsigned int from,
         filter->insn[from].jf = to - from - 1;
 }
 
+/* The verdict for a packet that fails a check: the control socket, or for
+ * an inner-packet check with the TEID fallback, an unconditional jump that
+ * build_filter() points at the TEID-only selection. */
+static void unsteered(glbx_dp_filter_t *filter)
+{
+    if (filter->inner && filter->teid_fallback) {
+        ogs_assert(filter->fallback_count < OGS_ARRAY_SIZE(filter->fallback));
+        filter->fallback[filter->fallback_count++] =
+            emit(filter, BPF_JMP | BPF_JA, 0);
+    } else
+        emit(filter, BPF_RET | BPF_K, 0);
+}
+
 static void require(glbx_dp_filter_t *filter, uint16_t code, uint32_t k)
 {
     filter->insn[emit(filter, BPF_JMP | code, k)].jt = 1;
-    emit(filter, BPF_RET | BPF_K, 0);
+    unsteered(filter);
 }
 
 static void reject(glbx_dp_filter_t *filter, uint16_t code, uint32_t k)
 {
     filter->insn[emit(filter, BPF_JMP | code, k)].jf = 1;
-    emit(filter, BPF_RET | BPF_K, 0);
+    unsteered(filter);
 }
 
 /* Leaves X pointing to the inner PDU. OOB classic BPF loads return zero,
@@ -212,11 +232,22 @@ static void finalize_hash(glbx_dp_filter_t *filter)
     fold_hash(filter, 16);
 }
 
+static void select_worker(glbx_dp_filter_t *filter, unsigned int worker_count)
+{
+    finalize_hash(filter);
+    emit(filter, BPF_ALU | BPF_MOD | BPF_K, worker_count);
+    emit(filter, BPF_ALU | BPF_ADD | BPF_K, 1);
+    emit(filter, BPF_RET | BPF_A, 0);
+}
+
 static void build_filter(glbx_dp_filter_t *filter, unsigned int worker_count)
 {
-    unsigned int ipv4, skip_ipv4;
+    unsigned int ipv4, skip_ipv4, i;
 
     emit_gtpu(filter);
+    /* Every inner check precedes the first mix(), so MEM_HASH still holds
+     * the bare TEID wherever an inner check fails. */
+    filter->inner = true;
     emit(filter, BPF_STX, MEM_INNER);
     emit(filter, BPF_LD | BPF_B | BPF_IND, 0);
     emit(filter, BPF_ALU | BPF_RSH | BPF_K, 4);
@@ -231,10 +262,17 @@ static void build_filter(glbx_dp_filter_t *filter, unsigned int worker_count)
     emit(filter, BPF_LDX | BPF_MEM, MEM_PORTS);
     emit(filter, BPF_LD | BPF_W | BPF_IND, 0);
     mix(filter);
-    finalize_hash(filter);
-    emit(filter, BPF_ALU | BPF_MOD | BPF_K, worker_count);
-    emit(filter, BPF_ALU | BPF_ADD | BPF_K, 1);
-    emit(filter, BPF_RET | BPF_A, 0);
+    select_worker(filter, worker_count);
+
+    if (!filter->fallback_count)
+        return;
+    for (i = 0; i < filter->fallback_count; i++)
+        filter->insn[filter->fallback[i]].k =
+            filter->count - filter->fallback[i] - 1;
+    emit(filter, BPF_LD | BPF_MEM, MEM_HASH);
+    emit(filter, BPF_ALU | BPF_MUL | BPF_K, HASH_MULTIPLIER);
+    emit(filter, BPF_ST, MEM_HASH);
+    select_worker(filter, worker_count);
 }
 
 static ogs_sock_t *open_member(ogs_sockaddr_t *addr, const char *device,
@@ -264,7 +302,8 @@ fail:
 }
 
 int glbx_dp_socket_group_open(ogs_socknode_t *node, unsigned int worker_count,
-        ogs_sock_t *worker_socks[], const char *label)
+        ogs_sock_t *worker_socks[], glbx_dp_inner_fallback_e fallback,
+        const char *label)
 {
     glbx_dp_filter_t filter;
     struct sock_fprog program;
@@ -299,7 +338,8 @@ int glbx_dp_socket_group_open(ogs_socknode_t *node, unsigned int worker_count,
         if (!worker_socks[i])
             goto fail;
     }
-    filter.count = 0;
+    memset(&filter, 0, sizeof(filter));
+    filter.teid_fallback = fallback == GLBX_DP_INNER_TEID;
     build_filter(&filter, worker_count);
     program.len = filter.count;
     program.filter = filter.insn;
@@ -324,7 +364,8 @@ fail:
 #else
 
 int glbx_dp_socket_group_open(ogs_socknode_t *node, unsigned int worker_count,
-        ogs_sock_t *worker_socks[], const char *label)
+        ogs_sock_t *worker_socks[], glbx_dp_inner_fallback_e fallback,
+        const char *label)
 {
     ogs_error("%s socket groups require Linux SO_REUSEPORT steering", label);
     return OGS_ERROR;
