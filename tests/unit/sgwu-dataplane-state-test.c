@@ -221,7 +221,7 @@ static void test_many_relays(abts_case *tc, void *data)
                 found++;
         }
         ABTS_TRUE(tc, found == COUNT);
-        ABTS_TRUE(tc, state->index_capacity >= 2 * COUNT);
+        ABTS_TRUE(tc, state->teid_index.capacity >= 2 * COUNT);
     }
     sgwu_dp_state_free(state);
 

@@ -47,6 +47,18 @@ void glbx_dp_socket_group_close(ogs_sock_t *worker_socks[],
  */
 bool glbx_dp_wait_transmitted(int fd, ogs_time_t deadline);
 
+struct mmsghdr;
+
+/*
+ * Send count prepared datagrams on a worker socket without blocking, at
+ * most batch per system call, counting the calls in *calls. Under a full
+ * socket buffer the rest are dropped; a datagram the kernel refuses alone
+ * is skipped. Afterwards msg_len is the bytes sent, or 0 for a datagram
+ * that was not. Returns the number sent.
+ */
+unsigned int glbx_dp_send_batch(int fd, struct mmsghdr *messages,
+        unsigned int count, unsigned int batch, uint64_t *calls);
+
 #ifdef __cplusplus
 }
 #endif

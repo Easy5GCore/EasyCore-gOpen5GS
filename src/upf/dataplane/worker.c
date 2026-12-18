@@ -375,34 +375,21 @@ exception:
 static void transmit_n3(struct native_worker *worker, struct mmsghdr messages[],
         unsigned int size, uint64_t count[])
 {
-    unsigned int offset = 0;
-    bool interrupted = false;
+    unsigned int i;
 
-    while (offset < size) {
-        int sent;
-        count[TX_BATCH]++;
-        sent = sendmmsg(worker->n3, messages + offset, size - offset, MSG_DONTWAIT);
-        if (sent > 0) {
-            int i;
+    glbx_dp_send_batch(worker->n3, messages, size, size, &count[TX_BATCH]);
+    for (i = 0; i < size; i++) {
+        const uint8_t *gtp = messages[i].msg_hdr.msg_iov->iov_base;
 
-            for (i = 0; i < sent; i++) {
-                const struct iovec *iov = messages[offset + i].msg_hdr.msg_iov;
-                const uint8_t *gtp = iov->iov_base;
-
-                count[DOWNLINK_BYTES] += iov->iov_len - (gtp[0] == 0x34 ? 16 : 8);
-            }
-            offset += sent;
-            count[DOWNLINK] += sent;
-            interrupted = false;
-        } else if (sent < 0 && errno == EINTR && !interrupted)
-            interrupted = true;
-        else if (!sent || errno == EAGAIN || errno == EINTR) {
-            count[DROP] += size - offset;
-            break;
-        } else {
+        if (!messages[i].msg_len) {
             count[DROP]++;
-            offset++;
+            continue;
         }
+        /* build_gpdu() adds the PDU Session Container for 5GC flows. */
+        count[DOWNLINK]++;
+        count[DOWNLINK_BYTES] += messages[i].msg_len -
+            ((gtp[0] & OGS_GTPU_FLAGS_E) ?
+                OGS_GTPV1U_5GC_HEADER_LEN : OGS_GTPV1U_HEADER_LEN);
     }
 }
 

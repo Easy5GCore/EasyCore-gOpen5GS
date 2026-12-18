@@ -29,6 +29,7 @@ abts_suite *test_sgwu_dataplane_state(abts_suite *suite);
 abts_suite *test_sgwu_relay(abts_suite *suite);
 abts_suite *test_dataplane_steering(abts_suite *suite);
 abts_suite *test_dataplane_io_config(abts_suite *suite);
+abts_suite *test_dataplane_helpers(abts_suite *suite);
 
 const struct testlist {
     abts_suite *(*func)(abts_suite *suite);
@@ -37,6 +38,7 @@ const struct testlist {
     {test_sgwu_relay},
     {test_dataplane_steering},
     {test_dataplane_io_config},
+    {test_dataplane_helpers},
     {NULL},
 };
 

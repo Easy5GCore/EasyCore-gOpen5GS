@@ -186,3 +186,42 @@ invalid:
             options->name, key);
     return OGS_ERROR;
 }
+
+static int request_buffer(ogs_sock_t *sock, int option, unsigned int requested,
+        const char *name, bool worker)
+{
+    int size = (int)requested;
+    socklen_t length = sizeof(size);
+
+    if (!requested)
+        return OGS_OK;
+    if (setsockopt(sock->fd, SOL_SOCKET, option, (const char *)&size,
+                sizeof(size)) != 0 ||
+        getsockopt(sock->fd, SOL_SOCKET, option, (char *)&size,
+                &length) != 0) {
+        ogs_log_message(OGS_LOG_ERROR, ogs_socket_errno,
+                "Cannot set or read GTP-U %s%s buffer",
+                worker ? "worker " : "", name);
+        return OGS_ERROR;
+    }
+    ogs_info("GTP-U %s%s buffer requested=%u actual=%d",
+            worker ? "worker " : "", name, requested, size);
+#if defined(__linux__)
+    /* Linux doubles the request for its bookkeeping, up to the limit. */
+    if (size < (int)(requested * 2))
+        ogs_warn("Kernel limited GTP-U %s buffer, see net.core.%s_max",
+                name, option == SO_RCVBUF ? "rmem" : "wmem");
+#endif
+    return OGS_OK;
+}
+
+int glbx_dp_io_config_buffers(const glbx_dp_io_config_t *io,
+        ogs_sock_t *sock, bool worker)
+{
+    if (request_buffer(sock, SO_RCVBUF, io->receive_buffer, "receive",
+                worker) != OGS_OK ||
+        request_buffer(sock, SO_SNDBUF, io->transmit_buffer, "transmit",
+                worker) != OGS_OK)
+        return OGS_ERROR;
+    return OGS_OK;
+}

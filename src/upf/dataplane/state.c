@@ -9,18 +9,6 @@ enum dp_key {
     DP_IPV6,
 };
 
-static bool far_is_owned(const ogs_pfcp_sess_t *session,
-        const ogs_pfcp_far_t *candidate)
-{
-    ogs_pfcp_far_t *far;
-
-    ogs_list_for_each(&session->far_list, far) {
-        if (far == candidate)
-            return true;
-    }
-    return false;
-}
-
 static bool copy_usage(upf_dp_session_t *entry, int direction,
         const ogs_pfcp_pdr_t *pdr)
 {
@@ -128,58 +116,24 @@ static bool uplink_source_matches(const upf_sess_t *sess,
     return true;
 }
 
-static bool incoming_tunnel(const ogs_pfcp_pdr_t *pdr)
-{
-    return pdr->f_teid_len && pdr->f_teid.teid && !pdr->f_teid.ch &&
-        (pdr->f_teid.ipv4 || pdr->f_teid.ipv6) &&
-        pdr->outer_header_removal_len == 1 &&
-        pdr->outer_header_removal.description ==
-            OGS_PFCP_OUTER_HEADER_REMOVAL_GTPU_UDP_IP;
-}
-
-static bool has_extra_outer_headers(const ogs_pfcp_outer_header_creation_t *outer)
-{
-    return outer->ip4 || outer->ip6 || outer->udp4 || outer->udp6 ||
-        outer->ctag || outer->stag || outer->n6 || outer->n19 ||
-        outer->ssm_c_teid;
-}
-
 static bool plain_n6(const ogs_pfcp_far_t *far)
 {
     const ogs_pfcp_outer_header_creation_t *outer = &far->outer_header_creation;
 
     return !outer->gtpu4 && !outer->gtpu6 && !outer->teid &&
-        !has_extra_outer_headers(outer);
+        !glbx_dp_extra_outer_headers(outer);
 }
 
 static bool copy_downlink_tunnel(upf_dp_session_t *entry,
         const ogs_pfcp_far_t *far)
 {
-    const ogs_pfcp_outer_header_creation_t *outer = &far->outer_header_creation;
-    const ogs_gtp_node_t *node = far->gnode;
+    const ogs_gtp_node_t *node = glbx_dp_far_gtpu_peer(far);
 
-    /* The decoded OHC is authoritative. The cached length is used by SMF
-     * serializers and remains zero on the UPF's PFCP receive path. */
-    if (!outer->teid || has_extra_outer_headers(outer) || !node || !node->sock ||
-            node->sock->fd == INVALID_SOCKET)
+    if (!node)
         return false;
-    switch (node->addr.ogs_sa_family) {
-    case AF_INET:
-        if (!outer->gtpu4 || node->addr.sin.sin_addr.s_addr !=
-                (outer->gtpu6 ? outer->both.addr : outer->addr))
-            return false;
-        break;
-    case AF_INET6:
-        if (!outer->gtpu6 || memcmp(&node->addr.sin6.sin6_addr,
-                outer->gtpu4 ? outer->both.addr6 : outer->addr6, OGS_IPV6_LEN))
-            return false;
-        break;
-    default:
-        return false;
-    }
     entry->n3 = node->sock;
     entry->peer.ss = node->addr.ss;
-    entry->downlink_teid = outer->teid;
+    entry->downlink_teid = far->outer_header_creation.teid;
     return true;
 }
 
@@ -219,7 +173,7 @@ static bool disjoint_control_rules(const ogs_pfcp_pdr_t *ul,
     ogs_pfcp_rule_t *rule;
 
     /* CP-to-UP can never select packets received on the ordinary UL TEID. */
-    if (cp2up && (!incoming_tunnel(cp2up) ||
+    if (cp2up && (!glbx_dp_pdr_gtpu_in(cp2up) ||
             cp2up->f_teid.teid == ul->f_teid.teid))
         return false;
     if (!up2cp)
@@ -251,7 +205,7 @@ static bool compile_session(upf_dp_session_t *entry, const upf_sess_t *sess)
     ogs_list_for_each(&sess->pfcp.pdr_list, pdr) {
         const ogs_pfcp_far_t *far = pdr->far;
 
-        if (pdr->sess != &sess->pfcp || !far_is_owned(&sess->pfcp, far) ||
+        if (pdr->sess != &sess->pfcp || !glbx_dp_far_owned(&sess->pfcp, far) ||
                 (pdr->dnn && strcmp(dnn, pdr->dnn)) ||
                 (far->dnn && strcmp(dnn, far->dnn)))
             return false;
@@ -276,7 +230,7 @@ static bool compile_session(upf_dp_session_t *entry, const upf_sess_t *sess)
     }
 
     if (!ul || !dl || !ul->dnn || !dl->dnn || !ul->far->dnn || !dl->far->dnn ||
-            !incoming_tunnel(ul) || dl->f_teid_len ||
+            !glbx_dp_pdr_gtpu_in(ul) || dl->f_teid_len ||
             (ul->ue_ip_addr_len &&
                 !uplink_source_matches(sess, &ul->ue_ip_addr)) ||
             !dl->ue_ip_addr_len || dl->ue_ip_addr.sd != OGS_PFCP_UE_IP_DST ||
@@ -315,44 +269,18 @@ static const void *session_key(const upf_dp_session_t *session, enum dp_key key)
     return NULL;
 }
 
-static size_t key_slot(const void *key, size_t size, size_t capacity)
-{
-    const uint8_t *bytes = key;
-    uint64_t hash = UINT64_C(14695981039346656037);
-    size_t i;
-
-    for (i = 0; i < size; i++) {
-        hash ^= bytes[i];
-        hash *= UINT64_C(1099511628211);
-    }
-    return (size_t)(hash ^ (hash >> 32)) & (capacity - 1);
-}
-
-static void index_session(const upf_dp_state_t *state, size_t *index,
-        size_t session_index, enum dp_key key, size_t key_size)
-{
-    size_t slot = key_slot(session_key(&state->sessions[session_index], key),
-            key_size, state->index_capacity);
-
-    while (index[slot])
-        slot = (slot + 1) & (state->index_capacity - 1);
-    index[slot] = session_index + 1;
-}
-
 static const upf_dp_session_t *lookup(const upf_dp_state_t *state,
-        const size_t *index, enum dp_key kind, const void *key, size_t size)
+        const glbx_dp_index_t *index, enum dp_key kind, const void *key,
+        size_t size)
 {
-    size_t slot;
+    size_t entry, slot;
 
-    if (!index)
-        return NULL;
-    slot = key_slot(key, size, state->index_capacity);
-    while (index[slot]) {
-        const upf_dp_session_t *session = &state->sessions[index[slot] - 1];
+    for (entry = glbx_dp_index_first(index, key, size, &slot);
+            entry != SIZE_MAX; entry = glbx_dp_index_next(index, &slot)) {
+        const upf_dp_session_t *session = &state->sessions[entry];
 
         if (!memcmp(session_key(session, kind), key, size))
             return session;
-        slot = (slot + 1) & (state->index_capacity - 1);
     }
     return NULL;
 }
@@ -362,7 +290,7 @@ upf_dp_state_t *upf_dp_state_build(void)
     upf_dp_state_t *state;
     upf_dp_session_t *sessions;
     upf_sess_t *sess;
-    size_t capacity = 1, count = (size_t)ogs_list_count(&upf_self()->sess_list);
+    size_t count = (size_t)ogs_list_count(&upf_self()->sess_list);
 
     state = calloc(1, sizeof(*state));
     if (!state)
@@ -370,22 +298,15 @@ upf_dp_state_t *upf_dp_state_build(void)
     if (!count)
         return state;
 
-    if (count > SIZE_MAX / sizeof(*sessions) || count > SIZE_MAX / 4)
+    if (count > SIZE_MAX / sizeof(*sessions))
         goto fail;
-    while (capacity < 2 * count)
-        capacity *= 2;
-    if (capacity > SIZE_MAX / sizeof(size_t))
-        goto fail;
-
     sessions = calloc(count, sizeof(*sessions));
     state->sessions = sessions;
-    state->teid_index = calloc(capacity, sizeof(*state->teid_index));
-    state->ipv4_index = calloc(capacity, sizeof(*state->ipv4_index));
-    state->ipv6_index = calloc(capacity, sizeof(*state->ipv6_index));
-    if (!sessions || !state->teid_index || !state->ipv4_index ||
-            !state->ipv6_index)
+    if (!sessions ||
+            glbx_dp_index_init(&state->teid_index, count) != OGS_OK ||
+            glbx_dp_index_init(&state->ipv4_index, count) != OGS_OK ||
+            glbx_dp_index_init(&state->ipv6_index, count) != OGS_OK)
         goto fail;
-    state->index_capacity = capacity;
 
     ogs_list_for_each(&upf_self()->sess_list, sess) {
         upf_dp_session_t *entry = &sessions[state->count];
@@ -393,14 +314,14 @@ upf_dp_state_t *upf_dp_state_build(void)
         memset(entry, 0, sizeof(*entry));
         if (!compile_session(entry, sess))
             continue;
-        index_session(state, state->teid_index, state->count,
-                DP_TEID, sizeof(entry->uplink_teid));
+        glbx_dp_index_add(&state->teid_index, &entry->uplink_teid,
+                sizeof(entry->uplink_teid), state->count);
         if (entry->dev4)
-            index_session(state, state->ipv4_index, state->count,
-                    DP_IPV4, sizeof(entry->ipv4));
+            glbx_dp_index_add(&state->ipv4_index, entry->ipv4,
+                    sizeof(entry->ipv4), state->count);
         if (entry->dev6)
-            index_session(state, state->ipv6_index, state->count,
-                    DP_IPV6, OGS_IPV6_DEFAULT_PREFIX_LEN / 8);
+            glbx_dp_index_add(&state->ipv6_index, entry->ipv6,
+                    OGS_IPV6_DEFAULT_PREFIX_LEN / 8, state->count);
         state->count++;
     }
     return state;
@@ -415,9 +336,9 @@ void upf_dp_state_free(upf_dp_state_t *state)
     if (!state)
         return;
     free((void *)state->sessions);
-    free(state->teid_index);
-    free(state->ipv4_index);
-    free(state->ipv6_index);
+    glbx_dp_index_free(&state->teid_index);
+    glbx_dp_index_free(&state->ipv4_index);
+    glbx_dp_index_free(&state->ipv6_index);
     free(state);
 }
 
@@ -426,7 +347,7 @@ const upf_dp_session_t *upf_dp_lookup_teid(const upf_dp_state_t *state,
 {
     if (!state)
         return NULL;
-    return lookup(state, state->teid_index, DP_TEID, &teid, sizeof(teid));
+    return lookup(state, &state->teid_index, DP_TEID, &teid, sizeof(teid));
 }
 
 const upf_dp_session_t *upf_dp_lookup_ip(const upf_dp_state_t *state,
@@ -435,9 +356,10 @@ const upf_dp_session_t *upf_dp_lookup_ip(const upf_dp_state_t *state,
     if (!state || !address)
         return NULL;
     if (family == AF_INET)
-        return lookup(state, state->ipv4_index, DP_IPV4, address, OGS_IPV4_LEN);
+        return lookup(state, &state->ipv4_index, DP_IPV4, address,
+                OGS_IPV4_LEN);
     if (family == AF_INET6)
-        return lookup(state, state->ipv6_index, DP_IPV6, address,
+        return lookup(state, &state->ipv6_index, DP_IPV6, address,
                 OGS_IPV6_DEFAULT_PREFIX_LEN / 8);
     return NULL;
 }

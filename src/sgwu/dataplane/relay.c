@@ -159,38 +159,20 @@ static void enqueue_exception(struct relay_worker *worker, const uint8_t *data,
 static void transmit(struct relay_worker *worker, struct mmsghdr messages[],
         const unsigned int direction[], unsigned int size, uint64_t count[])
 {
-    unsigned int offset = 0;
-    bool interrupted = false;
+    unsigned int i;
 
-    while (offset < size) {
-        int sent;
+    glbx_dp_send_batch(worker->sock, messages, size, native.transmit_batch,
+            &count[TX_BATCH]);
+    for (i = 0; i < size; i++) {
+        bool uplink = direction[i] == SGWU_DP_UPLINK;
 
-        count[TX_BATCH]++;
-        sent = sendmmsg(worker->sock, messages + offset,
-                ogs_min(size - offset, native.transmit_batch), MSG_DONTWAIT);
-        if (sent > 0) {
-            int i;
-
-            for (i = 0; i < sent; i++) {
-                unsigned int d = direction[offset + i];
-                const struct iovec *iov = messages[offset + i].msg_hdr.msg_iov;
-
-                count[d == SGWU_DP_UPLINK ? UPLINK : DOWNLINK]++;
-                count[d == SGWU_DP_UPLINK ? UPLINK_BYTES : DOWNLINK_BYTES] +=
-                    iov->iov_len - OGS_GTPV1U_HEADER_LEN;
-            }
-            offset += sent;
-            interrupted = false;
-        } else if (sent < 0 && errno == EINTR && !interrupted)
-            interrupted = true;
-        else if (!sent || errno == EAGAIN || errno == EINTR) {
-            /* Drop the unsent suffix under congestion, as the UPF does. */
-            count[DROP] += size - offset;
-            break;
-        } else {
+        if (!messages[i].msg_len) {
             count[DROP]++;
-            offset++;
+            continue;
         }
+        count[uplink ? UPLINK : DOWNLINK]++;
+        count[uplink ? UPLINK_BYTES : DOWNLINK_BYTES] +=
+            messages[i].msg_len - OGS_GTPV1U_HEADER_LEN;
     }
 }
 

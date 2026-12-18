@@ -1,7 +1,12 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
 
 #include "socket-group.h"
 #include "pool.h"
+
+#include <sys/socket.h>
 
 void glbx_dp_socket_group_close(ogs_sock_t *worker_socks[],
         unsigned int worker_count)
@@ -14,6 +19,35 @@ void glbx_dp_socket_group_close(ogs_sock_t *worker_socks[],
             worker_socks[i] = NULL;
         }
     }
+}
+
+unsigned int glbx_dp_send_batch(int fd, struct mmsghdr *messages,
+        unsigned int count, unsigned int batch, uint64_t *calls)
+{
+    unsigned int offset = 0, sent_total = 0, i;
+    bool interrupted = false;
+
+    while (offset < count) {
+        int sent;
+
+        (*calls)++;
+        sent = sendmmsg(fd, messages + offset, ogs_min(count - offset, batch),
+                MSG_DONTWAIT);
+        if (sent > 0) {
+            offset += sent;
+            sent_total += sent;
+            interrupted = false;
+        } else if (sent < 0 && errno == EINTR && !interrupted) {
+            interrupted = true;
+        } else if (!sent || errno == EAGAIN || errno == EINTR) {
+            break;
+        } else {
+            messages[offset++].msg_len = 0;
+        }
+    }
+    for (i = offset; i < count; i++)
+        messages[i].msg_len = 0;
+    return sent_total;
 }
 
 #if defined(__linux__) && defined(SO_REUSEPORT) && defined(SO_ATTACH_REUSEPORT_CBPF)

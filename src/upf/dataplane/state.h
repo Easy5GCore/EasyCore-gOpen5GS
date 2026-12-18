@@ -5,6 +5,7 @@
 
 #include "ogs-gtp.h"
 #include "ogs-pfcp.h"
+#include "glbx-dataplane.h"
 
 enum {
     UPF_DP_UPLINK = 0,
@@ -42,10 +43,9 @@ typedef struct upf_dp_state_s {
     const upf_dp_session_t *sessions;
 
     /* Built, published and retired by the control owner. Readers only look up. */
-    size_t index_capacity;
-    size_t *teid_index;
-    size_t *ipv4_index;
-    size_t *ipv6_index;
+    glbx_dp_index_t teid_index;
+    glbx_dp_index_t ipv4_index;
+    glbx_dp_index_t ipv6_index;
 } upf_dp_state_t;
 
 upf_dp_state_t *upf_dp_state_build(void);

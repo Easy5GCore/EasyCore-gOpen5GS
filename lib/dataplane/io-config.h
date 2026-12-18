@@ -49,6 +49,11 @@ void glbx_dp_io_config_init(glbx_dp_io_config_t *io);
 int glbx_dp_io_config_parse(glbx_dp_io_config_t *io, ogs_yaml_iter_t *parent,
         const glbx_dp_io_options_t *options);
 
+/* Request receive_buffer and transmit_buffer on a GTP-U socket and log
+ * what the kernel granted. worker names a worker socket in the log. */
+int glbx_dp_io_config_buffers(const glbx_dp_io_config_t *io,
+        ogs_sock_t *sock, bool worker);
+
 #ifdef __cplusplus
 }
 #endif
