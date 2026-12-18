@@ -398,16 +398,10 @@ static void release_timer(void *unused)
 static void drain_native_events(short when, ogs_socket_t fd, void *unused)
 {
     unsigned int i;
-    uint64_t wakeups;
-    ssize_t received;
     bool more = false;
 
-    do {
-        received = read(fd, &wakeups, sizeof(wakeups));
-    } while (received < 0 && errno == EINTR);
-    if (received < 0 && errno != EAGAIN)
+    if (!glbx_dp_clear_kicks(&native.pool))
         return;
-
     for (i = 0; i < native.count; i++) {
         drain_worker(native.workers[i], GLBX_DP_MAX_BATCH);
         if (glbx_dp_ring_ready(&native.workers[i]->exceptions))

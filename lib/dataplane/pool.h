@@ -42,6 +42,9 @@ typedef struct glbx_dp_pool_s {
 
 /* Worker: wake the owner's poll on pool->notify. */
 void glbx_dp_kick(glbx_dp_pool_t *pool);
+/* Owner: consume the kicks pending on pool->notify. False when reading
+ * the eventfd failed. */
+bool glbx_dp_clear_kicks(glbx_dp_pool_t *pool);
 
 static inline bool glbx_dp_stopped(glbx_dp_pool_t *pool)
 {

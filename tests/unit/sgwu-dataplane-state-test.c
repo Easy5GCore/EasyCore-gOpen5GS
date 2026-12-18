@@ -46,138 +46,204 @@ static void set_tunnel(ogs_pfcp_pdr_t *pdr, sgwu_sess_t *sess,
     ogs_list_add(&sess->pfcp.pdr_list, pdr);
 }
 
-/* SGW-C installs one relay per direction for each EPS bearer. */
-static void test_bearer_relays(abts_case *tc, void *data)
+/* An EPS bearer as the SGW-C installs it: one relay per direction. Each
+ * test changes one rule from this baseline. */
+enum { UL, DL, PDR_COUNT };
+
+static struct bearer {
+    sgwu_sess_t sess;
+    ogs_pfcp_pdr_t pdr[PDR_COUNT];
+    ogs_pfcp_far_t s5, s1;
+    ogs_gtp_node_t pgw, enb;
+    ogs_sock_t sock;
+    uint32_t teid[PDR_COUNT];
+} bearer;
+
+static void bearer_open(void)
 {
-    enum { UL, DL, PDR_COUNT };
-    sgwu_sess_t sess = {0};
-    ogs_pfcp_pdr_t pdr[PDR_COUNT] = {0};
-    ogs_pfcp_far_t s5 = {0}, s1 = {0};
-    ogs_pfcp_qer_t qer = {.id = 1};
-    ogs_pfcp_urr_t urr = {.id = 1};
-    ogs_pfcp_rule_t rule = {0};
-    ogs_gtp_node_t pgw = {0}, enb = {0};
-    ogs_sock_t sock = {.family = AF_INET, .fd = 7};
-    ogs_sock_t other = {.family = AF_INET, .fd = 8};
-    ogs_pkbuf_t *buffered = NULL;
-    sgwu_dp_state_t *state;
-    const sgwu_dp_tunnel_t *entry;
-    uint32_t teid[PDR_COUNT] = {0x101, 0x102};
     int i;
 
-    sess.pfcp.obj.type = OGS_PFCP_OBJ_SESS_TYPE;
-    s5.dst_if = OGS_PFCP_INTERFACE_CORE;
-    s1.dst_if = OGS_PFCP_INTERFACE_ACCESS;
-    set_peer(&pgw, &s5, &sock, "192.0.2.20", 0x201);
-    set_peer(&enb, &s1, &sock, "198.51.100.30", 0x202);
-    ogs_list_add(&sess.pfcp.far_list, &s5);
-    ogs_list_add(&sess.pfcp.far_list, &s1);
-    set_tunnel(&pdr[UL], &sess, OGS_PFCP_INTERFACE_ACCESS, teid[UL], &s5);
-    set_tunnel(&pdr[DL], &sess, OGS_PFCP_INTERFACE_CORE, teid[DL], &s1);
-
-    ABTS_TRUE(tc, compiled(&sock) == 0);
-    ogs_list_add(&sgwu_self()->sess_list, &sess);
+    memset(&bearer, 0, sizeof(bearer));
+    bearer.sock.family = AF_INET;
+    bearer.sock.fd = 7;
+    bearer.teid[UL] = 0x101;
+    bearer.teid[DL] = 0x102;
+    bearer.sess.pfcp.obj.type = OGS_PFCP_OBJ_SESS_TYPE;
+    bearer.s5.dst_if = OGS_PFCP_INTERFACE_CORE;
+    bearer.s1.dst_if = OGS_PFCP_INTERFACE_ACCESS;
+    set_peer(&bearer.pgw, &bearer.s5, &bearer.sock, "192.0.2.20", 0x201);
+    set_peer(&bearer.enb, &bearer.s1, &bearer.sock, "198.51.100.30", 0x202);
+    ogs_list_add(&bearer.sess.pfcp.far_list, &bearer.s5);
+    ogs_list_add(&bearer.sess.pfcp.far_list, &bearer.s1);
+    set_tunnel(&bearer.pdr[UL], &bearer.sess, OGS_PFCP_INTERFACE_ACCESS,
+            bearer.teid[UL], &bearer.s5);
+    set_tunnel(&bearer.pdr[DL], &bearer.sess, OGS_PFCP_INTERFACE_CORE,
+            bearer.teid[DL], &bearer.s1);
+    ogs_list_add(&sgwu_self()->sess_list, &bearer.sess);
     for (i = 0; i < PDR_COUNT; i++) {
-        pdr[i].obj.type = OGS_PFCP_OBJ_PDR_TYPE;
-        ogs_hash_set(ogs_pfcp_self()->object_teid_hash, &teid[i],
-                sizeof(teid[i]), &pdr[i].obj);
+        bearer.pdr[i].obj.type = OGS_PFCP_OBJ_PDR_TYPE;
+        ogs_hash_set(ogs_pfcp_self()->object_teid_hash, &bearer.teid[i],
+                sizeof(bearer.teid[i]), &bearer.pdr[i].obj);
     }
+}
 
-    state = sgwu_dp_state_build(&sock);
+static void bearer_close(void)
+{
+    int i;
+
+    for (i = 0; i < PDR_COUNT; i++)
+        ogs_hash_set(ogs_pfcp_self()->object_teid_hash, &bearer.teid[i],
+                sizeof(bearer.teid[i]), NULL);
+    ogs_list_remove(&sgwu_self()->sess_list, &bearer.sess);
+}
+
+static void test_bearer_relays(abts_case *tc, void *data)
+{
+    sgwu_dp_state_t *state;
+    const sgwu_dp_tunnel_t *entry;
+
+    ABTS_INT_EQUAL(tc, 0, compiled(&bearer.sock));
+    bearer_open();
+    state = sgwu_dp_state_build(&bearer.sock);
     ABTS_PTR_NOTNULL(tc, state);
     if (state) {
-        ABTS_TRUE(tc, state->count == 2);
-        entry = sgwu_dp_lookup_teid(state, teid[UL]);
+        ABTS_INT_EQUAL(tc, 2, state->count);
+        entry = sgwu_dp_lookup_teid(state, bearer.teid[UL]);
         ABTS_PTR_NOTNULL(tc, entry);
         if (entry) {
-            ABTS_TRUE(tc, entry->direction == SGWU_DP_UPLINK);
-            ABTS_TRUE(tc, entry->remote_teid == 0x201);
-            ABTS_TRUE(tc, ogs_sockaddr_is_equal(&entry->peer, &pgw.addr));
+            ABTS_INT_EQUAL(tc, SGWU_DP_UPLINK, entry->direction);
+            ABTS_INT_EQUAL(tc, 0x201, entry->remote_teid);
+            ABTS_TRUE(tc, ogs_sockaddr_is_equal(&entry->peer, &bearer.pgw.addr));
         }
-        entry = sgwu_dp_lookup_teid(state, teid[DL]);
+        entry = sgwu_dp_lookup_teid(state, bearer.teid[DL]);
         ABTS_PTR_NOTNULL(tc, entry);
         if (entry) {
-            ABTS_TRUE(tc, entry->direction == SGWU_DP_DOWNLINK);
-            ABTS_TRUE(tc, entry->remote_teid == 0x202);
-            ABTS_TRUE(tc, ogs_sockaddr_is_equal(&entry->peer, &enb.addr));
+            ABTS_INT_EQUAL(tc, SGWU_DP_DOWNLINK, entry->direction);
+            ABTS_INT_EQUAL(tc, 0x202, entry->remote_teid);
+            ABTS_TRUE(tc, ogs_sockaddr_is_equal(&entry->peer, &bearer.enb.addr));
             /* A published table is a snapshot of the rules. */
-            s1.outer_header_creation.teid = 0x302;
-            ABTS_TRUE(tc, entry->remote_teid == 0x202);
-            s1.outer_header_creation.teid = 0x202;
+            bearer.s1.outer_header_creation.teid = 0x302;
+            ABTS_INT_EQUAL(tc, 0x202, entry->remote_teid);
         }
         ABTS_PTR_EQUAL(tc, NULL, sgwu_dp_lookup_teid(state, 0x103));
     }
     sgwu_dp_state_free(state);
-    ABTS_PTR_EQUAL(tc, NULL, sgwu_dp_lookup_teid(NULL, teid[UL]));
-    /* Workers send only from the socket group the peers were set up on. */
-    ABTS_TRUE(tc, compiled(&other) == 0);
+    ABTS_PTR_EQUAL(tc, NULL, sgwu_dp_lookup_teid(NULL, bearer.teid[UL]));
+    bearer_close();
+}
 
-    /* Idle mode, buffering and End Marker requests keep the owner path. */
-    s1.apply_action = OGS_PFCP_APPLY_ACTION_BUFF | OGS_PFCP_APPLY_ACTION_NOCP;
-    ABTS_TRUE(tc, compiled(&sock) == 1);
-    s1.apply_action = OGS_PFCP_APPLY_ACTION_FORW;
-    s1.smreq_flags.send_end_marker_packets = 1;
-    ABTS_TRUE(tc, compiled(&sock) == 1);
-    s1.smreq_flags.value = 0;
+/* Workers send only from the socket group the peers were set up on. */
+static void test_other_socket(abts_case *tc, void *data)
+{
+    ogs_sock_t other = {.family = AF_INET, .fd = 8};
+
+    bearer_open();
+    ABTS_INT_EQUAL(tc, 0, compiled(&other));
+    bearer_close();
+}
+
+/* Idle mode, buffering and End Marker requests keep the owner path. */
+static void test_owner_actions(abts_case *tc, void *data)
+{
+    ogs_pkbuf_t *buffered;
+
+    bearer_open();
+    bearer.s1.apply_action =
+        OGS_PFCP_APPLY_ACTION_BUFF | OGS_PFCP_APPLY_ACTION_NOCP;
+    ABTS_INT_EQUAL(tc, 1, compiled(&bearer.sock));
+    bearer_close();
+
+    bearer_open();
+    bearer.s1.smreq_flags.send_end_marker_packets = 1;
+    ABTS_INT_EQUAL(tc, 1, compiled(&bearer.sock));
+    bearer_close();
+
+    bearer_open();
     buffered = ogs_pkbuf_alloc(NULL, 64);
     ogs_assert(buffered);
-    s1.buffered_gtpu[0] = buffered;
-    s1.num_of_buffered_gtpu = 1;
-    ABTS_TRUE(tc, compiled(&sock) == 1);
-    s1.num_of_buffered_gtpu = 0;
-    s1.buffered_gtpu[0] = NULL;
+    bearer.s1.buffered_gtpu[0] = buffered;
+    bearer.s1.num_of_buffered_gtpu = 1;
+    ABTS_INT_EQUAL(tc, 1, compiled(&bearer.sock));
     ogs_pkbuf_free(buffered);
+    bearer_close();
+}
 
-    /* QoS, usage and packet filters are not relayed by workers. */
-    pdr[UL].qer = &qer;
-    ABTS_TRUE(tc, compiled(&sock) == 1);
-    pdr[UL].qer = NULL;
-    pdr[UL].qfi = 5;
-    ABTS_TRUE(tc, compiled(&sock) == 1);
-    pdr[UL].qfi = 0;
-    pdr[UL].num_of_urr = 1;
-    pdr[UL].urr[0] = &urr;
-    ABTS_TRUE(tc, compiled(&sock) == 1);
-    pdr[UL].num_of_urr = 0;
-    pdr[UL].urr[0] = NULL;
-    ogs_list_add(&pdr[UL].rule_list, &rule);
-    ABTS_TRUE(tc, compiled(&sock) == 1);
-    ogs_list_remove(&pdr[UL].rule_list, &rule);
+/* QoS, usage and packet filters are not relayed by workers. */
+static void test_inspecting_rules(abts_case *tc, void *data)
+{
+    ogs_pfcp_qer_t qer = {.id = 1};
+    ogs_pfcp_urr_t urr = {.id = 1};
+    ogs_pfcp_rule_t rule = {0};
 
-    /* Indirect data forwarding is Access to Access. */
-    s5.dst_if = OGS_PFCP_INTERFACE_ACCESS;
-    ABTS_TRUE(tc, compiled(&sock) == 1);
-    s5.dst_if = OGS_PFCP_INTERFACE_CORE;
+    bearer_open();
+    bearer.pdr[UL].qer = &qer;
+    ABTS_INT_EQUAL(tc, 1, compiled(&bearer.sock));
+    bearer_close();
 
-    /* Decoded outer header creation must match the node it sends to. */
-    s5.outer_header_creation.addr ^= htobe32(1);
-    ABTS_TRUE(tc, compiled(&sock) == 1);
-    s5.outer_header_creation.addr ^= htobe32(1);
-    s5.outer_header_creation.udp4 = 1;
-    ABTS_TRUE(tc, compiled(&sock) == 1);
-    s5.outer_header_creation.udp4 = 0;
-    s5.outer_header_creation.teid = 0;
-    ABTS_TRUE(tc, compiled(&sock) == 1);
-    s5.outer_header_creation.teid = 0x201;
-    pdr[UL].outer_header_removal_len = 0;
-    ABTS_TRUE(tc, compiled(&sock) == 1);
-    pdr[UL].outer_header_removal_len = 1;
+    bearer_open();
+    bearer.pdr[UL].qfi = 5;
+    ABTS_INT_EQUAL(tc, 1, compiled(&bearer.sock));
+    bearer_close();
 
-    /* The TEID must resolve to this PDR, and the FAR must be the session's. */
-    ogs_hash_set(ogs_pfcp_self()->object_teid_hash, &teid[UL],
-            sizeof(teid[UL]), &pdr[DL].obj);
-    ABTS_TRUE(tc, compiled(&sock) == 1);
-    ogs_hash_set(ogs_pfcp_self()->object_teid_hash, &teid[UL],
-            sizeof(teid[UL]), &pdr[UL].obj);
-    ogs_list_remove(&sess.pfcp.far_list, &s5);
-    ABTS_TRUE(tc, compiled(&sock) == 1);
-    ogs_list_add(&sess.pfcp.far_list, &s5);
-    ABTS_TRUE(tc, compiled(&sock) == 2);
+    bearer_open();
+    bearer.pdr[UL].num_of_urr = 1;
+    bearer.pdr[UL].urr[0] = &urr;
+    ABTS_INT_EQUAL(tc, 1, compiled(&bearer.sock));
+    bearer_close();
 
-    for (i = 0; i < PDR_COUNT; i++)
-        ogs_hash_set(ogs_pfcp_self()->object_teid_hash, &teid[i],
-                sizeof(teid[i]), NULL);
-    ogs_list_remove(&sgwu_self()->sess_list, &sess);
+    bearer_open();
+    ogs_list_add(&bearer.pdr[UL].rule_list, &rule);
+    ABTS_INT_EQUAL(tc, 1, compiled(&bearer.sock));
+    bearer_close();
+}
+
+/* Indirect data forwarding is Access to Access. */
+static void test_indirect_forwarding(abts_case *tc, void *data)
+{
+    bearer_open();
+    bearer.s5.dst_if = OGS_PFCP_INTERFACE_ACCESS;
+    ABTS_INT_EQUAL(tc, 1, compiled(&bearer.sock));
+    bearer_close();
+}
+
+/* Decoded outer header creation must match the node it sends to, and the
+ * PDR must remove the GTP-U header. */
+static void test_outer_headers(abts_case *tc, void *data)
+{
+    bearer_open();
+    bearer.s5.outer_header_creation.addr ^= htobe32(1);
+    ABTS_INT_EQUAL(tc, 1, compiled(&bearer.sock));
+    bearer_close();
+
+    bearer_open();
+    bearer.s5.outer_header_creation.udp4 = 1;
+    ABTS_INT_EQUAL(tc, 1, compiled(&bearer.sock));
+    bearer_close();
+
+    bearer_open();
+    bearer.s5.outer_header_creation.teid = 0;
+    ABTS_INT_EQUAL(tc, 1, compiled(&bearer.sock));
+    bearer_close();
+
+    bearer_open();
+    bearer.pdr[UL].outer_header_removal_len = 0;
+    ABTS_INT_EQUAL(tc, 1, compiled(&bearer.sock));
+    bearer_close();
+}
+
+/* The TEID must resolve to this PDR, and the FAR must be the session's. */
+static void test_rule_ownership(abts_case *tc, void *data)
+{
+    bearer_open();
+    ogs_hash_set(ogs_pfcp_self()->object_teid_hash, &bearer.teid[UL],
+            sizeof(bearer.teid[UL]), &bearer.pdr[DL].obj);
+    ABTS_INT_EQUAL(tc, 1, compiled(&bearer.sock));
+    bearer_close();
+
+    bearer_open();
+    ogs_list_remove(&bearer.sess.pfcp.far_list, &bearer.s5);
+    ABTS_INT_EQUAL(tc, 1, compiled(&bearer.sock));
+    bearer_close();
 }
 
 /* Many bearers fill the open-addressed index without losing a TEID. */
@@ -212,7 +278,7 @@ static void test_many_relays(abts_case *tc, void *data)
     state = sgwu_dp_state_build(&sock);
     ABTS_PTR_NOTNULL(tc, state);
     if (state) {
-        ABTS_TRUE(tc, state->count == COUNT);
+        ABTS_INT_EQUAL(tc, COUNT, state->count);
         for (i = 0; i < COUNT; i++) {
             const sgwu_dp_tunnel_t *entry = sgwu_dp_lookup_teid(state, teid[i]);
 
@@ -220,7 +286,7 @@ static void test_many_relays(abts_case *tc, void *data)
                     entry->direction == SGWU_DP_DOWNLINK)
                 found++;
         }
-        ABTS_TRUE(tc, found == COUNT);
+        ABTS_INT_EQUAL(tc, COUNT, found);
         ABTS_TRUE(tc, state->teid_index.capacity >= 2 * COUNT);
     }
     sgwu_dp_state_free(state);
@@ -241,6 +307,12 @@ abts_suite *test_sgwu_dataplane_state(abts_suite *suite)
 
     suite = ADD_SUITE(suite)
     abts_run_test(suite, test_bearer_relays, NULL);
+    abts_run_test(suite, test_other_socket, NULL);
+    abts_run_test(suite, test_owner_actions, NULL);
+    abts_run_test(suite, test_inspecting_rules, NULL);
+    abts_run_test(suite, test_indirect_forwarding, NULL);
+    abts_run_test(suite, test_outer_headers, NULL);
+    abts_run_test(suite, test_rule_ownership, NULL);
     abts_run_test(suite, test_many_relays, NULL);
 
     sgwu_context_final();

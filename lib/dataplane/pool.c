@@ -26,6 +26,17 @@ void glbx_dp_kick(glbx_dp_pool_t *pool)
     signal_eventfd(pool->notify);
 }
 
+bool glbx_dp_clear_kicks(glbx_dp_pool_t *pool)
+{
+    uint64_t kicks;
+    ssize_t received;
+
+    do {
+        received = read(pool->notify, &kicks, sizeof(kicks));
+    } while (received < 0 && errno == EINTR);
+    return received >= 0 || errno == EAGAIN;
+}
+
 void glbx_dp_idle(void)
 {
     const struct timespec delay = {.tv_nsec = 50000};

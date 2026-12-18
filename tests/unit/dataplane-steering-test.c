@@ -78,6 +78,17 @@ static int deliver(group_t *group, const uint8_t *packet, size_t length)
     return found;
 }
 
+static bool is_worker(int receiver)
+{
+    return receiver >= 1 && receiver <= WORKERS;
+}
+
+/* More than one bit of a receiver set: traffic reached several workers. */
+static bool several(unsigned int receivers)
+{
+    return (receivers & (receivers - 1)) != 0;
+}
+
 static size_t gpdu(uint8_t *packet, uint8_t type, uint32_t teid,
         const uint8_t *inner, size_t inner_length)
 {
@@ -126,7 +137,8 @@ static void test_teid_fallback(abts_case *tc, void *data)
 {
     group_t group;
     uint8_t inner[28], packet[64];
-    int icmp, worker, used = 0;
+    int icmp, worker;
+    unsigned int used = 0;
     uint32_t teid;
     uint16_t port;
 
@@ -138,7 +150,7 @@ static void test_teid_fallback(abts_case *tc, void *data)
 
     /* Inner packets without a steerable flow stay on the TEID's worker. */
     icmp = send_ipv4(&group, 0x1001, IPPROTO_ICMP, 1, 0);
-    ABTS_TRUE(tc, icmp >= 1 && icmp <= WORKERS);
+    ABTS_TRUE(tc, is_worker(icmp));
     ABTS_INT_EQUAL(tc, icmp, send_ipv4(&group, 0x1001, IPPROTO_ICMP, 2, 0));
     ABTS_INT_EQUAL(tc, icmp, send_ipv4(&group, 0x1001, IPPROTO_ESP, 3, 0));
     ABTS_INT_EQUAL(tc, icmp,
@@ -155,21 +167,21 @@ static void test_teid_fallback(abts_case *tc, void *data)
     /* TCP/UDP flows of one bearer still spread across workers. */
     for (port = 40000; port < 40032; port++) {
         worker = send_ipv4(&group, 0x1001, IPPROTO_UDP, port, 0);
-        ABTS_TRUE(tc, worker >= 1 && worker <= WORKERS);
-        if (worker >= 1 && worker <= WORKERS)
-            used |= 1 << worker;
+        ABTS_TRUE(tc, is_worker(worker));
+        if (is_worker(worker))
+            used |= 1U << worker;
     }
-    ABTS_TRUE(tc, (used & (used - 1)) != 0);
+    ABTS_TRUE(tc, several(used));
 
     /* Different bearers spread their unsteerable traffic too. */
     used = 0;
     for (teid = 0x2000; teid < 0x2020; teid++) {
         worker = send_ipv4(&group, teid, IPPROTO_ICMP, 1, 0);
-        ABTS_TRUE(tc, worker >= 1 && worker <= WORKERS);
-        if (worker >= 1 && worker <= WORKERS)
-            used |= 1 << worker;
+        ABTS_TRUE(tc, is_worker(worker));
+        if (is_worker(worker))
+            used |= 1U << worker;
     }
-    ABTS_TRUE(tc, (used & (used - 1)) != 0);
+    ABTS_TRUE(tc, several(used));
 
     /* GTP-U signalling and TEID 0 reach the control socket. */
     ipv4(inner, IPPROTO_ICMP, 1, 0);
@@ -196,7 +208,7 @@ static void test_control_fallback(abts_case *tc, void *data)
     ABTS_INT_EQUAL(tc, 0,
             send_ipv4(&group, 0x1001, IPPROTO_UDP, 4, 0x2000));
     worker = send_ipv4(&group, 0x1001, IPPROTO_UDP, 40000, 0);
-    ABTS_TRUE(tc, worker >= 1 && worker <= WORKERS);
+    ABTS_TRUE(tc, is_worker(worker));
     ABTS_INT_EQUAL(tc, worker,
             send_ipv4(&group, 0x1001, IPPROTO_UDP, 40000, 0));
     close_group(&group);

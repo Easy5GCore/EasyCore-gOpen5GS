@@ -533,16 +533,10 @@ static void drain_worker(struct native_worker *worker, unsigned int limit)
 static void drain_native_events(short when, ogs_socket_t fd, void *unused)
 {
     unsigned int i;
-    uint64_t wakeups;
-    ssize_t received;
     bool more = false;
 
-    do {
-        received = read(fd, &wakeups, sizeof(wakeups));
-    } while (received < 0 && errno == EINTR);
-    if (received < 0 && errno != EAGAIN)
+    if (!glbx_dp_clear_kicks(&native.pool))
         return;
-
     for (i = 0; i < native.count; i++) {
         struct native_worker *worker = native.workers[i];
 
@@ -685,6 +679,7 @@ void upf_native_after_update(void)
 
     if (!native.count)
         return;
+    ogs_assert(glbx_dp_paused(&native.pool));
     next = upf_dp_state_build();
     if (!next)
         ogs_error("Native UPF snapshot allocation failed, using exception forwarding until rebuild");
