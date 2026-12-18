@@ -111,18 +111,28 @@ static unsigned int flow_port(const struct traffic *traffic, unsigned int flow)
     return FLOW_PORT_BASE + flow * traffic->port_stride;
 }
 
+/* 5G sessions carry a PDU Session Container. EPC bearers (QFI 0) use the
+ * plain 8-byte G-PDU header that an eNB sends on S1-U. */
+static unsigned int gtp_header_length(const struct traffic *traffic)
+{
+    return traffic->qfi ? 16 : 8;
+}
+
 static void build_header(const struct traffic *traffic, unsigned char *packet,
         unsigned int flow)
 {
-    unsigned char *ip = packet + 16;
-    packet[0] = 0x34;
+    unsigned int header = gtp_header_length(traffic);
+    unsigned char *ip = packet + header;
+    packet[0] = traffic->qfi ? 0x34 : 0x30;
     packet[1] = 255;
-    put16(packet + 2, traffic->inner + 8);
+    put16(packet + 2, traffic->inner + header - 8);
     put32(packet + 4, traffic->ul_teid);
-    packet[11] = 0x85;
-    packet[12] = 1;
-    packet[13] = 0x10;
-    packet[14] = traffic->qfi;
+    if (traffic->qfi) {
+        packet[11] = 0x85;
+        packet[12] = 1;
+        packet[13] = 0x10;
+        packet[14] = traffic->qfi;
+    }
     ip[0] = 0x45;
     put16(ip + 2, traffic->inner);
     ip[8] = 64;
@@ -157,8 +167,9 @@ static void *transmit(void *argument)
     struct mmsghdr messages[BURST] = {0};
     struct iovec iov[BURST] = {0};
     unsigned char packets[BURST][MAX_PACKET] = {{0}};
-    int offset = flow->gnb ? 44 : 0;
-    int length = flow->gnb ? flow->inner + 16 : flow->inner - 28;
+    int header = gtp_header_length(flow);
+    int offset = flow->gnb ? header + 28 : 0;
+    int length = flow->gnb ? flow->inner + header : flow->inner - 28;
     unsigned int sequence = 0;
 
     set_cpu(flow->tx_cpu);
@@ -186,8 +197,9 @@ static void *transmit(void *argument)
         stamp = htobe64(now());
         for (int index = 0; index < BURST; index++) {
             if (flow->gnb) {
-                packets[index][26] = 0;
-                packets[index][27] = 0;
+                /* Clear the inner IPv4 checksum before recomputing it. */
+                packets[index][header + 10] = 0;
+                packets[index][header + 11] = 0;
                 build_header(flow, packets[index], id);
             }
             put32(packets[index] + offset + 4, sequence + index);
@@ -397,7 +409,7 @@ int main(int argc, char **argv)
     }
     if ((!traffic.tx && !traffic.rx) || traffic.inner < 64 || traffic.inner > 1400 ||
             traffic.seconds < 1 || traffic.seconds > 120 || !traffic.flows ||
-            traffic.flows > MAX_FLOW || !traffic.qfi || traffic.qfi > 63 ||
+            traffic.flows > MAX_FLOW || traffic.qfi > 63 ||
             traffic.tx_cpu < 0 || traffic.rx_cpu < 0 ||
             traffic.tx_cpu >= CPU_SETSIZE || traffic.rx_cpu >= CPU_SETSIZE) {
         fprintf(stderr, "invalid traffic configuration\n");

@@ -73,11 +73,11 @@ def thread_cpu(before, after, elapsed):
     return report
 
 
-def configure_threads(pid, control_cpu, worker_count, worker_cpus):
+def configure_threads(pid, control_cpu, worker_count, worker_cpus, prefix="glbx-fwd-"):
     initial = thread_stats(pid)
     workers = {state["name"]: state for state in initial.values()
-               if state["name"].startswith("glbx-fwd-")}
-    expected = [f"glbx-fwd-{index}" for index in range(worker_count)]
+               if state["name"].startswith(prefix)}
+    expected = [f"{prefix}{index}" for index in range(worker_count)]
     if workers.keys() != set(expected):
         raise RuntimeError(f"Expected forwarding threads {expected}, found {list(workers)}")
     for name, cpu in zip(expected, worker_cpus):
@@ -269,7 +269,7 @@ def tcp_case(binary, iperf, lab, state, cpus, pid, case):
                     process.wait(timeout=4)
 
 
-def run_case(binary, lab, state, cpus, profiler, pid, case):
+def run_case(binary, lab, state, cpus, profiler, pid, case, sgwu_pid=None):
     name, mode, size, pps, seconds, flows = (case[key] for key in
                                             ("name", "mode", "inner_bytes", "pps", "seconds", "flows"))
     if not name.replace("_", "").replace("-", "").isalnum() or mode not in ("ul", "dl", "bidir"):
@@ -305,6 +305,9 @@ def run_case(binary, lab, state, cpus, profiler, pid, case):
             before_udp = udp_stats()
             before_tun = link_stats()
             upf_sample = sample_start(pid)
+            if sgwu_pid:
+                sgwu_before = process_times(sgwu_pid)
+                sgwu_threads = (time.monotonic(), thread_stats(sgwu_pid))
             gate_tmp = gate.with_suffix(".tmp")
             gate_tmp.write_text(f"{time.monotonic_ns() + 250_000_000}\n")
             gate_tmp.replace(gate)
@@ -330,6 +333,10 @@ def run_case(binary, lab, state, cpus, profiler, pid, case):
                 "upf_tun": difference(before_tun, link_stats()),
                 **upf_observed,
             }
+            if sgwu_pid:
+                elapsed = time.monotonic() - sgwu_threads[0]
+                outcome["sgwu_cpu_seconds"] = difference(sgwu_before, process_times(sgwu_pid))
+                outcome["sgwu_threads"] = thread_cpu(sgwu_threads[1], thread_stats(sgwu_pid), elapsed)
             if mode in ("ul", "bidir"):
                 outcome["uplink"] = leg(results[0], results[1], size, seconds)
             if mode in ("dl", "bidir"):
@@ -392,18 +399,30 @@ def verify_worker_coverage(record, worker_count):
 
 
 def main():
-    binary, matrix, root, pinning, profiler, iperf, workers, forwarding = sys.argv[1:]
+    (binary, matrix, root, pinning, profiler, iperf, workers, forwarding,
+     sgwu_control, sgwu_forwarding) = sys.argv[1:]
     lab = Path(root)
     cpus = list(map(int, pinning.split(",")))
     worker_count = int(workers or 0)
     worker_cpus = list(map(int, forwarding.split(","))) if forwarding else []
+    sgwu_pid = None
+    sgwu_cpus = []
+    sgwu_worker_cpus = list(map(int, sgwu_forwarding.split(","))) if sgwu_forwarding else []
+    if (lab / "sgwu.pid").exists():
+        # EPC: the SGW-U control thread gets its own CPU next to the UPF's.
+        sgwu_pid = int((lab / "sgwu.pid").read_text().strip())
+        sgwu_cpus = [int(sgwu_control)]
     if len(cpus) != 5:
         raise ValueError("specify 5 distinct allowed CPU IDs: UPF,gNB TX,gNB RX,LAN TX,LAN RX")
-    assignment = cpus + worker_cpus
+    assignment = cpus + worker_cpus + sgwu_cpus + sgwu_worker_cpus
     if len(set(assignment)) != len(assignment) or not set(assignment) <= os.sched_getaffinity(0):
-        raise ValueError("UPF, endpoint and forwarding CPUs must all be distinct and allowed")
+        raise ValueError("UPF, SGW-U, endpoint and forwarding CPUs must all be distinct and allowed")
     pid = int((lab / "upf.pid").read_text().strip())
     threads = configure_threads(pid, cpus[0], worker_count, worker_cpus)
+    sgwu_threads = {}
+    if sgwu_pid:
+        sgwu_threads = configure_threads(sgwu_pid, sgwu_cpus[0], len(sgwu_worker_cpus),
+                                         sgwu_worker_cpus, prefix="glbx-relay-")
     queues = tun_fds(pid)
     if len(queues) < worker_count:
         raise RuntimeError(f"Expected at least {worker_count} N6 descriptors, found {queues}")
@@ -419,11 +438,16 @@ def main():
         "worker_cpus": worker_cpus,
         "threads": threads,
         "tun_fds": queues,
+        "sgwu_pid": sgwu_pid,
+        "sgwu_executable": os.readlink(f"/proc/{sgwu_pid}/exe") if sgwu_pid else None,
+        "sgwu_worker_cpus": sgwu_worker_cpus,
+        "sgwu_threads": sgwu_threads,
     }, indent=2) + "\n")
     state = (lab / "state").read_text().split()
     if len(state) != 6:
         raise ValueError(f"unexpected session state {state!r}")
-    # Registration emits UE IPv4, gNB IPv4, UPF IPv4, two TEIDs, and QFI.
+    # The fixture emits UE IPv4, gNB or eNB IPv4, the UPF N3 or SGW-U S1-U
+    # IPv4, the uplink and downlink TEIDs, and the QFI (0 for an EPC bearer).
     state.insert(1, "192.0.2.2")
     with open(matrix, newline="") as stream:
         cases = list(csv.DictReader(stream))
@@ -439,7 +463,7 @@ def main():
             if case["mode"] in tcp_modes:
                 record = tcp_case(binary, iperf or shutil.which("iperf3"), lab, state, cpus, pid, case)
             else:
-                record = run_case(binary, lab, state, cpus, profiler, pid, case)
+                record = run_case(binary, lab, state, cpus, profiler, pid, case, sgwu_pid)
             text = json.dumps(record, sort_keys=True)
             print(text, flush=True)
             results.write(text + "\n")

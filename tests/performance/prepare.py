@@ -1,4 +1,4 @@
-"""Build the isolated registration adapter from an already-built Meson tree."""
+"""Build the isolated 5G registration or EPC attach adapter from a Meson tree."""
 
 import argparse
 import json
@@ -71,25 +71,81 @@ ADAPTER = """
     }
 """
 
+# The EPC hold point runs after the default bearer has carried IPv4 and IPv6
+# pings, so the SGW-U downlink FAR already points at the simulated eNB. The
+# generator replaces the eNB S1-U socket. QFI 0 selects the plain G-PDU header.
+EPC_ADAPTER = """
+    {
+        const char *ready = getenv("GLOBEX5GS_PERF_READY");
+        const char *done = getenv("GLOBEX5GS_PERF_DONE");
+        struct sockaddr_in local;
+        socklen_t length = sizeof(local);
+        char ue[INET_ADDRSTRLEN], enb[INET_ADDRSTRLEN], sgwu[INET_ADDRSTRLEN];
+        FILE *state;
 
-def prepare(build, scratch):
-    command_db = json.loads((build / "compile_commands.json").read_text())
-    multiple = next(entry for entry in command_db if entry["file"].endswith("/multi-ue-test.c"))
-    original = (build / multiple["file"]).resolve()
-    text = original.read_text().replace("#define NUM_OF_TEST_UE 3", "#define NUM_OF_TEST_UE 1")
+        ogs_assert(ready && done);
+        ogs_assert(sess->ue_ip.ipv4 && bearer->sgw_s1u_ip.ipv4);
+        ogs_assert(!getsockname(gtpu->sock->fd, (struct sockaddr *)&local, &length));
+        ogs_assert(inet_ntop(AF_INET, &sess->ue_ip.addr, ue, sizeof(ue)));
+        ogs_assert(inet_ntop(AF_INET, &local.sin_addr, enb, sizeof(enb)));
+        ogs_assert(inet_ntop(AF_INET, &bearer->sgw_s1u_ip.addr, sgwu, sizeof(sgwu)));
+        test_gtpu_close(gtpu);
+        state = fopen(ready, "wx");
+        ogs_assert(state);
+        fprintf(state, "%s %s %s %u %u 0\\n",
+                ue, enb, sgwu, bearer->sgw_s1u_teid, bearer->enb_s1u_teid);
+        ogs_assert(!fclose(state));
+        while (access(done, F_OK))
+            ogs_msleep(50);
+        gtpu = test_gtpu_server(1, AF_INET);
+        ogs_assert(gtpu);
+    }
+
+"""
+
+
+def adapt_registration(text):
+    text = text.replace("#define NUM_OF_TEST_UE 3", "#define NUM_OF_TEST_UE 1")
     if "#define NUM_OF_TEST_UE 1" not in text:
         raise SystemExit("unexpected registration fixture UE declaration")
     subscriber = "        doc = test_db_new_simple(test_ue[i]);\n"
     if text.count(subscriber) != 1:
         raise SystemExit("unexpected registration fixture subscriber AMBR source")
     text = text.replace(subscriber, subscriber + AMBR_OVERRIDE, 1)
-    text = text.replace('#include "test-common.h"', '#include "test-common.h"\n#include <unistd.h>')
     first = text.index("    for (i = 0; i < NUM_OF_TEST_UE; i++) {\n        int target")
     last = text.index("    for (i = 0; i < NUM_OF_TEST_UE; i++) {", first + 1)
+    return text[:first] + ADAPTER.replace("\\\\n", "\\n") + text[last:]
+
+
+def adapt_attach(text):
+    subscriber = "    doc = test_db_new_simple(test_ue);\n"
+    detach = "    /* Send Detach Request */\n"
+    if text.count(subscriber) != 1 or text.count(detach) != 1:
+        raise SystemExit("unexpected EPC attach fixture source")
+    text = text.replace(subscriber, subscriber + AMBR_OVERRIDE, 1)
+    return text.replace(detach, EPC_ADAPTER.replace("\\\\n", "\\n") + detach, 1)
+
+
+# Source basename, test program, adapted executable and source transform.
+FIXTURES = {
+    "5gc": ("multi-ue-test.c", "tests/registration/registration",
+            "registration-perf", adapt_registration),
+    "epc": ("simple-test.c", "tests/attach/attach", "attach-perf", adapt_attach),
+}
+
+
+def prepare(build, scratch, fixture="5gc"):
+    source, program, executable, adapt = FIXTURES[fixture]
+    command_db = json.loads((build / "compile_commands.json").read_text())
+    multiple = next(entry for entry in command_db
+                    if entry["file"].endswith("/" + Path(program).parent.name + "/" + source))
+    original = (build / multiple["file"]).resolve()
+    text = adapt(original.read_text())
+    text = text.replace('#include "test-common.h"', '#include "test-common.h"\n#include <unistd.h>')
     # ABTS derives the suite name from the C source basename.
-    path = scratch / "multi-ue-test.c"
-    path.write_text(text[:first] + ADAPTER.replace("\\\\n", "\\n") + text[last:])
-    obj = scratch / "single-ue-performance.o"
+    path = scratch / source
+    path.write_text(text)
+    obj = scratch / (Path(executable).stem + ".o")
     compile_args = shlex.split(multiple["command"])
     original_obj = compile_args[compile_args.index("-o") + 1]
     compile_args[compile_args.index("-o") + 1] = str(obj)
@@ -100,12 +156,12 @@ def prepare(build, scratch):
             compile_args[index + 1] = str(obj) + (".d" if option == "-MF" else "")
     subprocess.run(compile_args, check=True, cwd=build)
     lines = subprocess.check_output(
-        ["ninja", "-t", "commands", "tests/registration/registration"], cwd=build, text=True
+        ["ninja", "-t", "commands", program], cwd=build, text=True
     ).splitlines()
-    target = scratch / "registration-perf"
+    target = scratch / executable
     link = shlex.split(lines[-1])
-    registration_dir = build / "tests/registration"
-    link = [argument.replace("$ORIGIN", str(registration_dir)) for argument in link]
+    program_dir = build / Path(program).parent
+    link = [argument.replace("$ORIGIN", str(program_dir)) for argument in link]
     link[link.index(original_obj)] = str(obj)
     link[link.index("-o") + 1] = str(target)
     subprocess.run(link, check=True, cwd=build)
@@ -120,6 +176,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build", type=Path)
     parser.add_argument("scratch", type=Path)
+    parser.add_argument("--epc", action="store_const", const="epc", default="5gc",
+                        dest="fixture", help="adapt the EPC attach fixture instead")
     args = parser.parse_args()
     args.scratch.mkdir(mode=0o700, parents=True, exist_ok=True)
-    prepare(args.build.resolve(strict=True), args.scratch.resolve(strict=True))
+    prepare(args.build.resolve(strict=True), args.scratch.resolve(strict=True), args.fixture)

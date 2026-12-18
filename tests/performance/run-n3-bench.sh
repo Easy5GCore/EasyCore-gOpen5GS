@@ -4,20 +4,37 @@ set -euo pipefail
 launcher=$(realpath -- "$0")
 if [[ $$ != 1 ]]; then
     worker_count=
-    if [[ ${1:-} == --workers && $# -ge 2 ]]; then
-        worker_count=$2
-        if [[ ! $worker_count =~ ^[1-9][0-9]?$ || $worker_count -gt 32 ]]; then
-            echo 'Specify 1 to 32 native UPF workers.' >&2
-            exit 2
+    epc=
+    while [[ $# -ge 1 ]]; do
+        if [[ $1 == --workers && $# -ge 2 ]]; then
+            worker_count=$2
+            if [[ ! $worker_count =~ ^[1-9][0-9]?$ || $worker_count -gt 32 ]]; then
+                echo 'Specify 1 to 32 native UPF workers.' >&2
+                exit 2
+            fi
+            shift 2
+        elif [[ $1 == --epc ]]; then
+            # eNB -> SGW-U (S1-U) -> UPF as PGW-U (S5-U) -> SGi.
+            epc=epc
+            shift
+        else
+            break
         fi
-        shift 2
-    fi
+    done
     if [[ $EUID == 0 || ( $# -ne 5 && $# -ne 6 ) ]]; then
-        echo "Run as the build user: $0 [--workers COUNT] BASE_BUILD ADAPTER_DIR MONGOD LOG_DIR MATRIX [UPF_BINARY]" >&2
+        echo "Run as the build user: $0 [--workers COUNT] [--epc] BASE_BUILD ADAPTER_DIR MONGOD LOG_DIR MATRIX [UPF_BINARY]" >&2
         exit 2
     fi
     build=$(realpath -e -- "$1")
     executable=$(realpath -e -- "${6:-$build/src/upf/globex5gs-upfd}")
+    sgwu_executable=
+    if [[ -n ${GLOBEX5GS_PERF_SGWU:-} ]]; then
+        if [[ -z $epc ]]; then
+            echo 'GLOBEX5GS_PERF_SGWU requires --epc.' >&2
+            exit 2
+        fi
+        sgwu_executable=$(realpath -e -- "$GLOBEX5GS_PERF_SGWU")
+    fi
     exec sudo unshare --mount --propagation private --net --pid --fork --kill-child --mount-proc \
         bash "$launcher" "$(id -un)" "$build" "$(realpath -e -- "$2")" \
         "$(realpath -e -- "$3")" "$(realpath -e -- "$4")" "$(realpath -e -- "$5")" "$executable" \
@@ -26,10 +43,12 @@ if [[ $$ != 1 ]]; then
         "${GLOBEX5GS_PERF_RX_BUFFER:-}" "${GLOBEX5GS_PERF_TX_BUFFER:-}" \
         "${GLOBEX5GS_PERF_IPERF3:-}" "${GLOBEX5GS_PERF_TUN_QUEUE:-}" \
         "${GLOBEX5GS_PERF_WORKER_CPUS:-}" "${GLOBEX5GS_PERF_AMBR_GBPS:-}" \
-        "${GLOBEX5GS_PERF_NATIVE_STEERING:-}" "$worker_count"
+        "${GLOBEX5GS_PERF_NATIVE_STEERING:-}" "$worker_count" \
+        "$epc" "$sgwu_executable" "${GLOBEX5GS_PERF_SGWU_CPU:-}" \
+        "${GLOBEX5GS_PERF_SGWU_WORKER_CPUS:-}"
 fi
 
-[[ $EUID == 0 && $# == 19 ]]
+[[ $EUID == 0 && $# == 23 ]]
 [[ $(ip -o link show | cut -d: -f2 | xargs) == lo ]]
 user=$1
 build=$2
@@ -50,9 +69,37 @@ worker_cpus=${16}
 ambr_gbps=${17}
 n6_steering=${18}
 base_upf="$build/src/upf/globex5gs-upfd"
-registration="$adapter/registration-perf"
-if [[ ! -x $registration ]]; then
-    registration="$build/tests/registration/registration-perf"
+base_sgwu="$build/src/sgwu/globex5gs-sgwud"
+epc=${20}
+sgwu=${21:-$base_sgwu}
+sgwu_cpu=${22}
+sgwu_worker_cpus=${23}
+if [[ -n $epc ]]; then
+    registration="$adapter/attach-perf"
+    suite=simple-test
+    sgwu_cpu=${sgwu_cpu:-3}
+    [[ $sgwu_cpu =~ ^(0|[1-9][0-9]*)$ ]]
+else
+    registration="$adapter/registration-perf"
+    if [[ ! -x $registration ]]; then
+        registration="$build/tests/registration/registration-perf"
+    fi
+    suite=multi-ue-test
+    if [[ -n $sgwu_cpu$sgwu_worker_cpus ]]; then
+        echo 'SGW-U settings require --epc.' >&2
+        exit 2
+    fi
+fi
+if [[ -n $sgwu_worker_cpus ]]; then
+    if [[ ! $sgwu_worker_cpus =~ ^(0|[1-9][0-9]*)(,(0|[1-9][0-9]*))*$ ]]; then
+        echo 'GLOBEX5GS_PERF_SGWU_WORKER_CPUS requires comma-separated CPU IDs.' >&2
+        exit 2
+    fi
+    IFS=, read -ra sgwu_worker_list <<<"$sgwu_worker_cpus"
+    if [[ ${#sgwu_worker_list[@]} -gt 32 || $sgwu == "$base_sgwu" ]]; then
+        echo 'Native SGW-U settings require at most 32 CPUs and a candidate GLOBEX5GS_PERF_SGWU.' >&2
+        exit 2
+    fi
 fi
 backend=socket
 workers=${19}
@@ -94,7 +141,7 @@ if [[ -n $rx_batch$tx_batch$rx_buffer$tx_buffer$workers && $upf == "$base_upf" ]
 fi
 uid=$(id -u "$user")
 gid=$(id -g "$user")
-[[ $uid != 0 && -x $upf && -x $mongod && -x $registration &&
+[[ $uid != 0 && -x $upf && -x $sgwu && -x $mongod && -x $registration &&
    -x $adapter/n3-traffic ]]
 as_user() { runuser -u "$user" -- "$@"; }
 registration_user=(runuser -u "$user" --)
@@ -145,9 +192,15 @@ ping -qc 1 -W 1 192.0.2.2 >/dev/null
 awk -v receive_batch="$rx_batch" -v transmit_batch="$tx_batch" \
     -v receive_buffer="$rx_buffer" -v transmit_buffer="$tx_buffer" \
     -v backend="$backend" -v workers="$workers" -v worker_cpus="$worker_cpus" \
-    -v n6_steering="$n6_steering" '
+    -v n6_steering="$n6_steering" -v sgwu_worker_cpus="$sgwu_worker_cpus" '
     {
         print
+        if ($0 == "sgwu:" && sgwu_worker_cpus != "") {
+            print "  performance:"
+            print "    backend: native"
+            print "    workers: " split(sgwu_worker_cpus, sgwu_cpu_list, ",")
+            print "    cpu_affinity: [" sgwu_worker_cpus "]"
+        }
         if ($0 == "upf:" && (receive_batch transmit_batch receive_buffer transmit_buffer workers != "")) {
             print "  performance:"
             print "    backend: " backend
@@ -169,15 +222,23 @@ if [[ $upf != "$base_upf" ]]; then
     chmod 0755 /run/perf-candidate-upf
     mount --bind /run/perf-candidate-upf "$base_upf"
 fi
+if [[ $sgwu != "$base_sgwu" ]]; then
+    printf '#!/bin/bash\nexec %q "$@"\n' "$sgwu" > /run/perf-candidate-sgwu
+    chmod 0755 /run/perf-candidate-sgwu
+    mount --bind /run/perf-candidate-sgwu "$base_sgwu"
+fi
 sha256sum "$upf" "$adapter/n3-traffic" "$registration" |
     tee "$lab/binaries.sha256"
+if [[ -n $epc ]]; then
+    sha256sum "$sgwu" | tee "$lab/sgwu.sha256"
+fi
 as_user "$mongod" --bind_ip 127.0.0.1 --port 27017 --dbpath "$db" \
     --nounixsocket --logpath "$lab/mongod.log" --fork
 "${registration_user[@]}" env DB_URI=mongodb://127.0.0.1:27017/globex5gs_performance \
     GLOBEX5GS_PERF_READY="$lab/state" GLOBEX5GS_PERF_DONE="$lab/done" \
     GLOBEX5GS_PERF_AMBR_GBPS="$ambr_gbps" \
     timeout 420s stdbuf -oL -eL "$registration" \
-    -c "$lab/core.yaml" multi-ue-test >"$lab/session.log" 2>&1 &
+    -c "$lab/core.yaml" "$suite" >"$lab/session.log" 2>&1 &
 control=$!
 for _ in {1..600}; do
     [[ ! -s $lab/state ]] || break
@@ -203,10 +264,22 @@ if [[ ${loaded%% *} != "$expected" ]]; then
     echo 'Running UPF binary differs from the benchmark candidate.' >&2
     exit 1
 fi
+if [[ -n $epc ]]; then
+    sgwu_pid=$(pgrep -x globex5gs-sgwud)
+    [[ $sgwu_pid =~ ^[0-9]+$ ]]
+    printf '%s\n' "$sgwu_pid" >"$lab/sgwu.pid"
+    loaded=$(sha256sum "/proc/$sgwu_pid/exe")
+    printf '%s\n' "$loaded" >"$lab/sgwu-loaded.sha256"
+    read -r expected _ <"$lab/sgwu.sha256"
+    if [[ ${loaded%% *} != "$expected" ]]; then
+        echo 'Running SGW-U binary differs from the benchmark candidate.' >&2
+        exit 1
+    fi
+fi
 ss -aunmp 'sport = :2152' >"$lab/upf-sockets.txt"
 ip -details link show dev glbxtun >"$lab/tun-active.txt"
-printf 'UPF main,gNB send,gNB receive,LAN send,LAN receive\n%s\n' "$cpus" >"$lab/cpu-affinity.csv"
-python3 "$(dirname "$launcher")/run-series.py" "$adapter/n3-traffic" "$matrix" "$lab" "$cpus" "$profiler" "$iperf" "$workers" "$worker_cpus"
+printf 'UPF main,gNB send,gNB receive,LAN send,LAN receive,SGW-U main\n%s,%s\n' "$cpus" "$sgwu_cpu" >"$lab/cpu-affinity.csv"
+python3 "$(dirname "$launcher")/run-series.py" "$adapter/n3-traffic" "$matrix" "$lab" "$cpus" "$profiler" "$iperf" "$workers" "$worker_cpus" "$sgwu_cpu" "$sgwu_worker_cpus"
 touch "$lab/done"
 wait "$control"
 control=

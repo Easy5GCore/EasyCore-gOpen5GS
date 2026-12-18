@@ -87,6 +87,7 @@ int main(int argc, char **argv)
     struct ifreq device = {.ifr_name = "perf-ue0", .ifr_flags = IFF_TUN | IFF_NO_PI};
     unsigned char uplink[16] = {0x34, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x85, 1, 0x10, 0, 0};
     unsigned char downlink[4];
+    size_t uplink_length = sizeof(uplink);
     unsigned int buffer = 4 * 1024 * 1024;
     unsigned long long sent[2] = {0}, dropped[2] = {0};
     struct sigaction action = {.sa_handler = stop};
@@ -100,6 +101,11 @@ int main(int argc, char **argv)
     put32(uplink + 4, strtoul(argv[3], NULL, 10));
     put32(downlink, strtoul(argv[4], NULL, 10));
     uplink[14] = strtoul(argv[5], NULL, 10);
+    /* An EPC bearer (QFI 0) uses the plain 8-byte S1-U G-PDU header. */
+    if (!uplink[14]) {
+        uplink[0] = 0x30;
+        uplink_length = 8;
+    }
     n3 = socket(AF_INET, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
     if (n3 < 0 || bind(n3, (struct sockaddr*)&local, sizeof(local)) ||
             connect(n3, (struct sockaddr*)&peer, sizeof(peer)) ||
@@ -139,8 +145,8 @@ int main(int argc, char **argv)
                 if (direction == 0) {
                     if ((packet[0] >> 4) != 4)
                         continue;
-                    put16(uplink + 2, length + 8);
-                    struct iovec iov[] = {{uplink, sizeof(uplink)}, {packet, length}};
+                    put16(uplink + 2, length + uplink_length - 8);
+                    struct iovec iov[] = {{uplink, uplink_length}, {packet, length}};
                     struct msghdr message = {.msg_iov = iov, .msg_iovlen = 2};
                     forwarded = sendmsg(n3, &message, MSG_DONTWAIT);
                 } else {
