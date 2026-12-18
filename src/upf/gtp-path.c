@@ -59,7 +59,7 @@
 #include "rule-match.h"
 
 #if defined(__linux__)
-#include "dataplane/n3-socket.h"
+#include "glbx-dataplane.h"
 #include "dataplane/worker.h"
 
 static ogs_sock_t *native_sockets[UPF_NATIVE_MAX_WORKERS];
@@ -1474,7 +1474,8 @@ int upf_gtp_open(void)
         if (io->native) {
             unsigned int i;
 
-            if (upf_n3_socket_group_open(node, io->workers, native_sockets) != OGS_OK)
+            if (glbx_dp_socket_group_open(node, io->workers, native_sockets,
+                        "UPF N3") != OGS_OK)
                 return OGS_ERROR;
             native_control = node->sock;
             for (i = 0; i < io->workers; i++) {
@@ -1604,7 +1605,7 @@ void upf_gtp_close(void)
 #if defined(__linux__)
     if (upf_self()->io.native) {
         upf_native_stop();
-        upf_n3_socket_group_close(native_sockets, upf_self()->io.workers);
+        glbx_dp_socket_group_close(native_sockets, upf_self()->io.workers);
     }
 #endif
 

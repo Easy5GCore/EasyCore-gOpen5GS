@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 
-#include "n3-socket.h"
+#include "socket-group.h"
 
-void upf_n3_socket_group_close(ogs_sock_t *worker_socks[],
+void glbx_dp_socket_group_close(ogs_sock_t *worker_socks[],
         unsigned int worker_count)
 {
     unsigned int i;
@@ -17,9 +17,14 @@ void upf_n3_socket_group_close(ogs_sock_t *worker_socks[],
 
 #if defined(__linux__) && defined(SO_REUSEPORT) && defined(SO_ATTACH_REUSEPORT_CBPF)
 #include <linux/filter.h>
-#include "../context.h"
+#include "ogs-gtp.h"
 
-#define UPF_N3_MAX_INSNS 256
+/* Log with the core socket domain, which every process installs, rather
+ * than the GTP context's. */
+#undef OGS_LOG_DOMAIN
+#define OGS_LOG_DOMAIN __ogs_sock_domain
+
+#define GLBX_DP_MAX_INSNS 256
 #define HASH_MULTIPLIER 16777619U
 
 enum {
@@ -29,12 +34,12 @@ enum {
     MEM_NEXT_EXT,
 };
 
-typedef struct upf_n3_filter_s {
-    struct sock_filter insn[UPF_N3_MAX_INSNS];
+typedef struct glbx_dp_filter_s {
+    struct sock_filter insn[GLBX_DP_MAX_INSNS];
     unsigned int count;
-} upf_n3_filter_t;
+} glbx_dp_filter_t;
 
-static unsigned int emit(upf_n3_filter_t *filter, uint16_t code, uint32_t k)
+static unsigned int emit(glbx_dp_filter_t *filter, uint16_t code, uint32_t k)
 {
     unsigned int index = filter->count++;
 
@@ -43,7 +48,7 @@ static unsigned int emit(upf_n3_filter_t *filter, uint16_t code, uint32_t k)
     return index;
 }
 
-static void patch_jump(upf_n3_filter_t *filter, unsigned int from,
+static void patch_jump(glbx_dp_filter_t *filter, unsigned int from,
         unsigned int to, bool yes)
 {
     ogs_assert(to > from && to - from - 1 <= UINT8_MAX);
@@ -53,13 +58,13 @@ static void patch_jump(upf_n3_filter_t *filter, unsigned int from,
         filter->insn[from].jf = to - from - 1;
 }
 
-static void require(upf_n3_filter_t *filter, uint16_t code, uint32_t k)
+static void require(glbx_dp_filter_t *filter, uint16_t code, uint32_t k)
 {
     filter->insn[emit(filter, BPF_JMP | code, k)].jt = 1;
     emit(filter, BPF_RET | BPF_K, 0);
 }
 
-static void reject(upf_n3_filter_t *filter, uint16_t code, uint32_t k)
+static void reject(glbx_dp_filter_t *filter, uint16_t code, uint32_t k)
 {
     filter->insn[emit(filter, BPF_JMP | code, k)].jf = 1;
     emit(filter, BPF_RET | BPF_K, 0);
@@ -67,7 +72,7 @@ static void reject(upf_n3_filter_t *filter, uint16_t code, uint32_t k)
 
 /* Leaves X pointing to the inner PDU. OOB classic BPF loads return zero,
  * which is the control socket index, never a drop verdict in reuseport. */
-static void emit_gtpu(upf_n3_filter_t *filter)
+static void emit_gtpu(glbx_dp_filter_t *filter)
 {
     unsigned int bare, no_extensions;
     unsigned int end_of_chain[OGS_GTP2_NUM_OF_EXTENSION_HEADER];
@@ -120,7 +125,7 @@ static void emit_gtpu(upf_n3_filter_t *filter)
 }
 
 /* One 32-bit fold for each address word, protocol and transport port pair. */
-static void mix(upf_n3_filter_t *filter)
+static void mix(glbx_dp_filter_t *filter)
 {
     emit(filter, BPF_LDX | BPF_MEM, MEM_HASH);
     emit(filter, BPF_ALU | BPF_XOR | BPF_X, 0);
@@ -129,7 +134,7 @@ static void mix(upf_n3_filter_t *filter)
     emit(filter, BPF_LDX | BPF_MEM, MEM_INNER);
 }
 
-static void emit_ip_proto(upf_n3_filter_t *filter, uint32_t offset)
+static void emit_ip_proto(glbx_dp_filter_t *filter, uint32_t offset)
 {
     emit(filter, BPF_LD | BPF_B | BPF_IND, offset);
     filter->insn[emit(filter, BPF_JMP | BPF_JEQ | BPF_K, IPPROTO_TCP)].jt = 2;
@@ -139,7 +144,7 @@ static void emit_ip_proto(upf_n3_filter_t *filter, uint32_t offset)
 
 /* A holds the declared inner size. Trailing bytes and truncated PDUs stay on
  * the ordinary path; the main GTP handler retains validation authority. */
-static void require_inner_size(upf_n3_filter_t *filter)
+static void require_inner_size(glbx_dp_filter_t *filter)
 {
     emit(filter, BPF_ALU | BPF_ADD | BPF_X, 0);
     emit(filter, BPF_MISC | BPF_TAX, 0);
@@ -148,7 +153,7 @@ static void require_inner_size(upf_n3_filter_t *filter)
     emit(filter, BPF_LDX | BPF_MEM, MEM_INNER);
 }
 
-static void emit_ipv4(upf_n3_filter_t *filter)
+static void emit_ipv4(glbx_dp_filter_t *filter)
 {
     /* MF or a nonzero fragment offset sends the entire datagram to socket 0. */
     emit(filter, BPF_LD | BPF_H | BPF_IND, 6);
@@ -168,7 +173,7 @@ static void emit_ipv4(upf_n3_filter_t *filter)
     mix(filter);
 }
 
-static void emit_ipv6(upf_n3_filter_t *filter)
+static void emit_ipv6(glbx_dp_filter_t *filter)
 {
     unsigned int offset;
 
@@ -187,7 +192,7 @@ static void emit_ipv6(upf_n3_filter_t *filter)
     }
 }
 
-static void fold_hash(upf_n3_filter_t *filter, unsigned int bits)
+static void fold_hash(glbx_dp_filter_t *filter, unsigned int bits)
 {
     emit(filter, BPF_LDX | BPF_MEM, MEM_HASH);
     emit(filter, BPF_ALU | BPF_RSH | BPF_K, bits);
@@ -196,7 +201,7 @@ static void fold_hash(upf_n3_filter_t *filter, unsigned int bits)
 
 /* MurmurHash3's 32-bit finalizer mixes port bits into the low bucket bits.
  * A single XOR-fold can send every flow in aligned port ranges to one queue. */
-static void finalize_hash(upf_n3_filter_t *filter)
+static void finalize_hash(glbx_dp_filter_t *filter)
 {
     fold_hash(filter, 16);
     emit(filter, BPF_ALU | BPF_MUL | BPF_K, 0x85ebca6bU);
@@ -207,7 +212,7 @@ static void finalize_hash(upf_n3_filter_t *filter)
     fold_hash(filter, 16);
 }
 
-static void build_filter(upf_n3_filter_t *filter, unsigned int worker_count)
+static void build_filter(glbx_dp_filter_t *filter, unsigned int worker_count)
 {
     unsigned int ipv4, skip_ipv4;
 
@@ -232,7 +237,8 @@ static void build_filter(upf_n3_filter_t *filter, unsigned int worker_count)
     emit(filter, BPF_RET | BPF_A, 0);
 }
 
-static ogs_sock_t *open_member(ogs_sockaddr_t *addr, const char *device)
+static ogs_sock_t *open_member(ogs_sockaddr_t *addr, const char *device,
+        const char *label)
 {
     ogs_sock_t *sock;
     const int one = 1;
@@ -242,7 +248,7 @@ static ogs_sock_t *open_member(ogs_sockaddr_t *addr, const char *device)
         return NULL;
     if (setsockopt(sock->fd, SOL_SOCKET, SO_REUSEPORT, &one, sizeof(one)) < 0) {
         ogs_log_message(OGS_LOG_ERROR, ogs_socket_errno,
-                "Cannot enable SO_REUSEPORT on the UPF N3 socket");
+                "Cannot enable SO_REUSEPORT on the %s socket", label);
         goto fail;
     }
     if ((device && ogs_bind_to_device(sock->fd, device) != OGS_OK) ||
@@ -257,10 +263,10 @@ fail:
     return NULL;
 }
 
-int upf_n3_socket_group_open(ogs_socknode_t *node, unsigned int worker_count,
-        ogs_sock_t *worker_socks[])
+int glbx_dp_socket_group_open(ogs_socknode_t *node, unsigned int worker_count,
+        ogs_sock_t *worker_socks[], const char *label)
 {
-    upf_n3_filter_t filter;
+    glbx_dp_filter_t filter;
     struct sock_fprog program;
     ogs_sockaddr_t *addr;
     ogs_sock_t *control = NULL;
@@ -269,19 +275,19 @@ int upf_n3_socket_group_open(ogs_socknode_t *node, unsigned int worker_count,
     char ip[OGS_ADDRSTRLEN];
 
     ogs_assert(node && node->addr && !node->sock && worker_socks);
-    if (worker_count == 0 || worker_count > UPF_NATIVE_MAX_WORKERS) {
-        ogs_error("UPF N3 socket group requires between 1 and %d workers",
-                UPF_NATIVE_MAX_WORKERS);
+    if (worker_count == 0 || worker_count > GLBX_DP_MAX_WORKERS) {
+        ogs_error("%s socket group requires between 1 and %d workers",
+                label, GLBX_DP_MAX_WORKERS);
         return OGS_ERROR;
     }
     memset(worker_socks, 0, worker_count * sizeof(*worker_socks));
     device = node->option ? node->option->so_bindtodevice : NULL;
     for (addr = node->addr; addr; addr = addr->next) {
         if (!OGS_PORT(addr)) {
-            ogs_error("UPF N3 socket group requires a fixed UDP port");
+            ogs_error("%s socket group requires a fixed UDP port", label);
             continue;
         }
-        control = open_member(addr, device);
+        control = open_member(addr, device, label);
         if (control)
             break;
     }
@@ -289,7 +295,7 @@ int upf_n3_socket_group_open(ogs_socknode_t *node, unsigned int worker_count,
         return OGS_ERROR;
 
     for (i = 0; i < worker_count; i++) {
-        worker_socks[i] = open_member(addr, device);
+        worker_socks[i] = open_member(addr, device, label);
         if (!worker_socks[i])
             goto fail;
     }
@@ -300,27 +306,27 @@ int upf_n3_socket_group_open(ogs_socknode_t *node, unsigned int worker_count,
     if (setsockopt(control->fd, SOL_SOCKET, SO_ATTACH_REUSEPORT_CBPF,
                 &program, sizeof(program)) < 0) {
         ogs_log_message(OGS_LOG_ERROR, ogs_socket_errno,
-                "Cannot attach the UPF N3 SO_REUSEPORT steering program");
+                "Cannot attach the %s SO_REUSEPORT steering program", label);
         goto fail;
     }
 
     node->sock = control;
-    ogs_info("UPF N3 socket group [%s]:%d, one control socket and %u workers",
-            OGS_ADDR(addr, ip), OGS_PORT(addr), worker_count);
+    ogs_info("%s socket group [%s]:%d, one control socket and %u workers",
+            label, OGS_ADDR(addr, ip), OGS_PORT(addr), worker_count);
     return OGS_OK;
 
 fail:
-    upf_n3_socket_group_close(worker_socks, worker_count);
+    glbx_dp_socket_group_close(worker_socks, worker_count);
     ogs_sock_destroy(control);
     return OGS_ERROR;
 }
 
 #else
 
-int upf_n3_socket_group_open(ogs_socknode_t *node, unsigned int worker_count,
-        ogs_sock_t *worker_socks[])
+int glbx_dp_socket_group_open(ogs_socknode_t *node, unsigned int worker_count,
+        ogs_sock_t *worker_socks[], const char *label)
 {
-    ogs_error("UPF N3 socket groups require Linux SO_REUSEPORT steering");
+    ogs_error("%s socket groups require Linux SO_REUSEPORT steering", label);
     return OGS_ERROR;
 }
 
