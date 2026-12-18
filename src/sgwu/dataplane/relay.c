@@ -179,7 +179,12 @@ static int relay_batch(struct relay_worker *worker, const sgwu_dp_state_t *state
         const sgwu_dp_tunnel_t *tunnel;
         uint32_t teid, wire;
 
-        if ((in[i].msg_hdr.msg_flags & MSG_TRUNC) || length > PACKET_SPACE) {
+        /* The reference receive loop never passes on an empty datagram and
+         * its handler asserts a non-empty buffer. Steering sends one to the
+         * control socket, but a worker socket can still queue one in the
+         * moment before the steering program is attached. */
+        if ((in[i].msg_hdr.msg_flags & MSG_TRUNC) || !length ||
+                length > PACKET_SPACE) {
             count[DROP]++;
             continue;
         }
