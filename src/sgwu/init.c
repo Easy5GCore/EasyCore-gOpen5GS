@@ -79,8 +79,11 @@ void sgwu_terminate(void)
 
     ogs_thread_destroy(thread);
 
-    sgwu_pfcp_close();
+    /* Stopping the relay workers can hand queued packets to the reference
+     * path, which may send a PFCP Session Report. Close GTP-U first, as the
+     * UPF does, so PFCP is still open for it. */
     sgwu_gtp_close();
+    sgwu_pfcp_close();
 
     sgwu_context_final();
 
