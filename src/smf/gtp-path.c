@@ -785,32 +785,3 @@ static void bearer_timeout(ogs_gtp_xact_t *xact, void *data)
         break;
     }
 }
-
-/*
- * TS 23.007 clause 16/18 : the peer (SGW-C or ePDG) has restarted, so the
- * EPC sessions that depend on it are gone on its side. Release them locally,
- * without signalling towards the peer.
- */
-void smf_gtp_peer_restarted(ogs_gtp_node_t *gnode)
-{
-    smf_ue_t *smf_ue = NULL;
-    smf_sess_t *sess = NULL;
-    int count = 0;
-
-    ogs_assert(gnode);
-
-    ogs_list_for_each(&smf_self()->smf_ue_list, smf_ue) {
-        ogs_list_for_each(&smf_ue->sess_list, sess) {
-            if (!sess->epc || sess->gnode != gnode)
-                continue;
-
-            /* Handled by the session FSM : PFCP deletion and the release
-             * of Gx/Gy/S6b, with no GTP transaction to answer */
-            smf_trigger_session_release(
-                    sess, NULL, OGS_PFCP_DELETE_TRIGGER_LOCAL_INITIATED);
-            count++;
-        }
-    }
-
-    ogs_warn("Peer restarted : releasing [%d] session(s)", count);
-}

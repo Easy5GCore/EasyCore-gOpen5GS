@@ -151,8 +151,7 @@ void sgwc_state_operational(ogs_fsm_t *s, sgwc_event_t *e)
             break;
         }
 
-        if (ogs_gtp2_check_peer_restart(gnode, &gtp_message))
-            sgwc_gtp_peer_restarted(gnode);
+        ogs_gtp2_check_peer_restart(gnode, &gtp_message);
 
         if (gtp_message.h.teid_presence && gtp_message.h.teid != 0)
             /* Cause is not "Context not found" */
@@ -253,8 +252,7 @@ void sgwc_state_operational(ogs_fsm_t *s, sgwc_event_t *e)
             break;
         }
 
-        if (ogs_gtp2_check_peer_restart(gnode, &gtp_message))
-            sgwc_gtp_peer_restarted(gnode);
+        ogs_gtp2_check_peer_restart(gnode, &gtp_message);
 
         if (gtp_message.h.teid_presence && gtp_message.h.teid != 0)
             sess = sgwc_sess_find_by_teid(gtp_message.h.teid);

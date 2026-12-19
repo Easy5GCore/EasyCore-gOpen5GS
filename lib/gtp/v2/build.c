@@ -29,7 +29,7 @@ ogs_pkbuf_t *ogs_gtp2_build_echo_request(
     memset(&gtp_message, 0, sizeof(ogs_gtp2_message_t));
 
     req->recovery.presence = 1;
-    req->recovery.u8 = recovery;
+    req->recovery.u8 = ogs_gtp_restart_counter_get(recovery);
 
     req->sending_node_features.presence = 1;
     req->sending_node_features.u8 = features;
@@ -48,7 +48,7 @@ ogs_pkbuf_t *ogs_gtp2_build_echo_response(
     memset(&gtp_message, 0, sizeof(ogs_gtp2_message_t));
 
     rsp->recovery.presence = 1;
-    rsp->recovery.u8 = recovery;
+    rsp->recovery.u8 = ogs_gtp_restart_counter_get(recovery);
 
     rsp->sending_node_features.presence = 1;
     rsp->sending_node_features.u8 = features;

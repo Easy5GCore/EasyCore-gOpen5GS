@@ -193,8 +193,6 @@ void ogs_gtp2_send_echo_request(
     h.type = OGS_GTP2_ECHO_REQUEST_TYPE;
     h.teid = 0;
 
-    /* TS 23.007 Annex A: the Recovery IE carries our Restart Counter */
-    recovery = ogs_gtp_restart_counter_get(recovery);
     gnode->recovery_sent = true;
 
     pkbuf = ogs_gtp2_build_echo_request(h.type, recovery, features);
@@ -224,9 +222,6 @@ void ogs_gtp2_send_echo_response(ogs_gtp_xact_t *xact,
     h.type = OGS_GTP2_ECHO_RESPONSE_TYPE;
     h.teid = 0;
 
-    /* TS 23.007 Annex A: the Recovery IE carries our Restart Counter,
-     * not the value copied from the Echo Request */
-    recovery = ogs_gtp_restart_counter_get(recovery);
     if (xact->gnode)
         xact->gnode->recovery_sent = true;
 
@@ -291,12 +286,26 @@ void ogs_gtp1_send_error_indication(
     ogs_pkbuf_free(pkbuf);
 }
 
-bool ogs_gtp2_check_peer_restart(
+/*
+ * Learn the peer's Restart Counter (TS 23.007 Annex A) and log a change.
+ *
+ * The value is taken only from messages carrying the PEER's own counter:
+ * Echo Request and Create Session Request/Response. It is never taken from
+ * an Echo Response, because a peer that does not implement the counter
+ * echoes OUR value back, which would make the stored value flip-flop.
+ *
+ * TODO: TS 23.007 clause 16/18 restoration (release of the sessions that
+ * depend on a restarted peer) is deliberately not done: a counter seen in
+ * a message may belong to a session already re-established with the new
+ * incarnation, so releasing here risks tearing down live sessions; the SMF
+ * PFCP deletion path asserts when the session is not in the expected state;
+ * and this node never sends Echo Requests, so a restart is only noticed
+ * when the peer happens to send something.
+ */
+void ogs_gtp2_check_peer_restart(
         ogs_gtp_node_t *gnode, ogs_gtp2_message_t *msg)
 {
     ogs_tlv_uint8_t *recovery = NULL;
-    bool echo = false;
-    bool restarted;
 
     ogs_assert(gnode);
     ogs_assert(msg);
@@ -304,11 +313,6 @@ bool ogs_gtp2_check_peer_restart(
     switch (msg->h.type) {
     case OGS_GTP2_ECHO_REQUEST_TYPE:
         recovery = &msg->echo_request.recovery;
-        echo = true;
-        break;
-    case OGS_GTP2_ECHO_RESPONSE_TYPE:
-        recovery = &msg->echo_response.recovery;
-        echo = true;
         break;
     case OGS_GTP2_CREATE_SESSION_REQUEST_TYPE:
         recovery = &msg->create_session_request.recovery;
@@ -317,18 +321,11 @@ bool ogs_gtp2_check_peer_restart(
         recovery = &msg->create_session_response.recovery;
         break;
     default:
-        return false;
+        return;
     }
 
     if (!recovery->presence)
-        return false;
+        return;
 
-    restarted = ogs_gtp_node_check_peer_restart(gnode, recovery->u8);
-
-    /*
-     * A Create Session Request/Response may belong to a session that has
-     * just been (re)established with the new incarnation of the peer,
-     * so only Echo messages trigger the release of the stale sessions.
-     */
-    return echo && restarted;
+    ogs_gtp_node_check_peer_restart(gnode, recovery->u8);
 }

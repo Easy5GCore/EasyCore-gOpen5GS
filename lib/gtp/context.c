@@ -591,6 +591,16 @@ int ogs_gtp_context_parse_config(const char *local, const char *remote)
     return OGS_OK;
 }
 
+/*
+ * GTP-C restart counter state file
+ *
+ * Plain decimal text (0..255) followed by a newline, e.g. "17\n". It is
+ * read once at start and replaced atomically (temporary file, fsync, rename,
+ * directory fsync). External writers are supported: an HA controller may
+ * rewrite the file before the NF starts (e.g. peer's last value + 32, mod
+ * 256); the NF then adds its own +1, so the counter is fresh pair-wide.
+ * An unreadable, non-numeric or >255 value is treated as a missing file.
+ */
 #define OGS_GTP_RESTART_COUNTER_DIR "/var/lib/open5gs"
 
 static void restart_counter_mkdir_parents(const char *path)
@@ -612,15 +622,21 @@ static void restart_counter_mkdir_parents(const char *path)
 static int restart_counter_load(const char *path, uint8_t *value)
 {
     FILE *fp = NULL;
-    unsigned int v = 0;
+    char line[32];
+    char *end = NULL;
+    unsigned long v = 0;
     int rv = OGS_ERROR;
 
     fp = fopen(path, "r");
     if (!fp)
         return OGS_ERROR;
-    if (fscanf(fp, "%u", &v) == 1 && v <= 255) {
-        *value = (uint8_t)v;
-        rv = OGS_OK;
+    if (fgets(line, sizeof(line), fp) && line[0] >= '0' && line[0] <= '9') {
+        v = strtoul(line, &end, 10);
+        if (end != line && v <= 255 &&
+            (*end == '\0' || *end == '\n' || *end == '\r')) {
+            *value = (uint8_t)v;
+            rv = OGS_OK;
+        }
     }
     fclose(fp);
 
@@ -631,8 +647,10 @@ static int restart_counter_load(const char *path, uint8_t *value)
 static int restart_counter_store(const char *path, uint8_t value)
 {
     char tmp[OGS_MAX_FILEPATH_LEN + 8];
+    char dir[OGS_MAX_FILEPATH_LEN];
     char line[8];
-    int fd, len;
+    char *slash = NULL;
+    int fd, dfd, len;
 
     restart_counter_mkdir_parents(path);
 
@@ -651,6 +669,26 @@ static int restart_counter_store(const char *path, uint8_t value)
         unlink(tmp);
         return OGS_ERROR;
     }
+
+    /* Make the rename itself durable */
+    ogs_cpystrn(dir, path, sizeof(dir));
+    slash = strrchr(dir, '/');
+    if (slash) {
+        if (slash == dir)
+            slash[1] = '\0';
+        else
+            *slash = '\0';
+    } else {
+        ogs_cpystrn(dir, ".", sizeof(dir));
+    }
+    dfd = open(dir, O_RDONLY | O_DIRECTORY);
+    if (dfd < 0)
+        return OGS_ERROR;
+    if (fsync(dfd) != 0) {
+        close(dfd);
+        return OGS_ERROR;
+    }
+    close(dfd);
 
     return OGS_OK;
 }
@@ -676,10 +714,19 @@ void ogs_gtp_restart_counter_init(const char *local)
         loaded = true;
 
     if (loaded) {
+        uint8_t previous = value;
+
         value++; /* uint8_t : wraps modulo 256 */
-        if (restart_counter_store(self.restart_counter.path, value) != OGS_OK)
-            ogs_error("[%s] Cannot write GTP-C restart counter file [%s]",
-                    local, self.restart_counter.path);
+        if (restart_counter_store(self.restart_counter.path, value) != OGS_OK) {
+            /* Without persistence, loaded+1 would repeat at every start and
+             * the restart would be invisible : use the clock as well */
+            value = (uint8_t)((previous + 1 + (time(NULL) & 0x7f)) & 0xff);
+            if (value == previous)
+                value++;
+            ogs_error("[%s] Cannot write GTP-C restart counter file [%s], "
+                    "using [%u] derived from the start time",
+                    local, self.restart_counter.path, value);
+        }
     } else {
         /* First start or unreadable file: start from the clock so that
          * a restart is still visible to the peers if the file is lost */
@@ -690,6 +737,7 @@ void ogs_gtp_restart_counter_init(const char *local)
     }
 
     self.restart_counter.value = value;
+    self.restart_counter.ready = true;
     ogs_info("[%s] GTP-C restart counter [%u] (%s)", local, value,
             self.restart_counter.path);
 }
@@ -701,7 +749,8 @@ bool ogs_gtp_restart_counter_enabled(void)
 
 uint8_t ogs_gtp_restart_counter_get(uint8_t fallback)
 {
-    return self.restart_counter.enabled ? self.restart_counter.value : fallback;
+    return (self.restart_counter.enabled && self.restart_counter.ready) ?
+        self.restart_counter.value : fallback;
 }
 
 bool ogs_gtp_node_set_recovery_first_contact(
@@ -709,7 +758,8 @@ bool ogs_gtp_node_set_recovery_first_contact(
 {
     ogs_assert(recovery);
 
-    if (!self.restart_counter.enabled || !gnode || gnode->recovery_sent)
+    if (!self.restart_counter.enabled || !self.restart_counter.ready ||
+        !gnode || gnode->recovery_sent)
         return false;
 
     recovery->presence = 1;
@@ -736,6 +786,10 @@ bool ogs_gtp_node_check_peer_restart(ogs_gtp_node_t *gnode, uint8_t recovery)
         restarted = true;
     }
 
+    if (!gnode->recovery_known || gnode->recovery_value != recovery) {
+        /* New or restarted peer : send our counter again on next contact */
+        gnode->recovery_sent = false;
+    }
     gnode->recovery_known = true;
     gnode->recovery_value = recovery;
 

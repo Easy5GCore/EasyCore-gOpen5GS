@@ -18,7 +18,6 @@
  */
 
 #include "gtp-path.h"
-#include "pfcp-path.h"
 
 static void _gtpv2_c_recv_cb(short when, ogs_socket_t fd, void *data)
 {
@@ -263,33 +262,4 @@ int sgwc_gtp_send_downlink_data_notification(
     ogs_expect(rv == OGS_OK);
 
     return rv;
-}
-
-/*
- * TS 23.007 clause 16/18 : the peer (MME on S11 or PGW-C on S5/S8) has
- * restarted, so the sessions that depend on it are gone on its side.
- * Release them locally, without signalling towards the peer.
- */
-void sgwc_gtp_peer_restarted(ogs_gtp_node_t *gnode)
-{
-    sgwc_ue_t *sgwc_ue = NULL, *next_ue = NULL;
-    sgwc_sess_t *sess = NULL, *next_sess = NULL;
-    int count = 0;
-
-    ogs_assert(gnode);
-
-    ogs_list_for_each_safe(&sgwc_self()->sgw_ue_list, next_ue, sgwc_ue) {
-        ogs_list_for_each_safe(&sgwc_ue->sess_list, next_sess, sess) {
-            if (sgwc_ue->gnode != gnode && sess->gnode != gnode)
-                continue;
-
-            /* A NULL GTP buffer makes the PFCP response handler
-             * remove the session without answering any GTP peer */
-            if (sgwc_pfcp_send_session_deletion_request(
-                        sess, OGS_INVALID_POOL_ID, NULL) == OGS_OK)
-                count++;
-        }
-    }
-
-    ogs_warn("Peer restarted : releasing [%d] session(s)", count);
 }

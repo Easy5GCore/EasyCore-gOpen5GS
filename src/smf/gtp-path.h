@@ -43,7 +43,6 @@ int smf_gtp2_send_create_session_response(
 int smf_gtp2_send_modify_bearer_response(
         smf_sess_t *sess, ogs_gtp_xact_t *xact,
         ogs_gtp2_modify_bearer_request_t *req, bool sgw_relocation);
-void smf_gtp_peer_restarted(ogs_gtp_node_t *gnode);
 int smf_gtp2_send_delete_session_response(
         smf_sess_t *sess, ogs_gtp_xact_t *xact);
 int smf_gtp2_send_delete_bearer_request(

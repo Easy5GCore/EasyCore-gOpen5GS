@@ -55,6 +55,7 @@ typedef struct ogs_gtp_context_s {
     /* GTP-C Restart Counter (3GPP TS 23.007 Annex A / TS 29.274 8.5) */
     struct {
         bool        enabled;        /* gtpc.restart_counter, default true */
+        bool        ready;          /* value loaded (MME/SGW-C/SMF only) */
         uint8_t     value;          /* Counter sent in the Recovery IE */
         char        path[OGS_MAX_FILEPATH_LEN]; /* Persistent state file */
     } restart_counter;
@@ -108,8 +109,9 @@ int ogs_gtp_context_parse_config(const char *local, const char *remote);
  *
  * ogs_gtp_restart_counter_init() loads the counter from the state file,
  * increments it (mod 256) and stores it back before the GTP-C sockets
- * are opened. It never fails: if the file cannot be written the counter
- * is derived from the start time.
+ * are opened. It never fails: if the file is missing/corrupt the counter
+ * starts from the clock; if it is read but cannot be written back, the
+ * counter is loaded+1+(start time & 0x7f), different from the loaded one.
  */
 void ogs_gtp_restart_counter_init(const char *local);
 bool ogs_gtp_restart_counter_enabled(void);

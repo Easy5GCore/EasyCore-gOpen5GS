@@ -41,7 +41,7 @@ ogs_pkbuf_t *ogs_gtp1_build_echo_response(
     memset(&gtp1_message, 0, sizeof(ogs_gtp1_message_t));
 
     rsp->recovery.presence = 1;
-    rsp->recovery.u8 = recovery;
+    rsp->recovery.u8 = ogs_gtp_restart_counter_get(recovery);
 
     gtp1_message.h.type = type;
     return ogs_gtp1_build_msg(&gtp1_message);

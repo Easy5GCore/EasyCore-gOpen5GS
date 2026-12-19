@@ -185,8 +185,6 @@ void ogs_gtp1_send_echo_response(ogs_gtp_xact_t *xact, uint8_t recovery)
     h.type = OGS_GTP1_ECHO_RESPONSE_TYPE;
     h.teid = 0;
 
-    /* TS 23.007 Annex A: the Recovery IE carries our Restart Counter */
-    recovery = ogs_gtp_restart_counter_get(recovery);
     if (xact->gnode)
         xact->gnode->recovery_sent = true;
 
@@ -204,18 +202,4 @@ void ogs_gtp1_send_echo_response(ogs_gtp_xact_t *xact, uint8_t recovery)
 
     rv = ogs_gtp_xact_commit(xact);
     ogs_expect(rv == OGS_OK);
-}
-
-bool ogs_gtp1_check_peer_restart(
-        ogs_gtp_node_t *gnode, ogs_gtp1_message_t *msg)
-{
-    ogs_assert(gnode);
-    ogs_assert(msg);
-
-    if (msg->h.type != OGS_GTP1_ECHO_RESPONSE_TYPE ||
-        !msg->echo_response.recovery.presence)
-        return false;
-
-    return ogs_gtp_node_check_peer_restart(
-            gnode, msg->echo_response.recovery.u8);
 }

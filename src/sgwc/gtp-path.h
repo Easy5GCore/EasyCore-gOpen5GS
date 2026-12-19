@@ -27,7 +27,6 @@ extern "C" {
 #endif
 
 int sgwc_gtp_open(void);
-void sgwc_gtp_peer_restarted(ogs_gtp_node_t *gnode);
 void sgwc_gtp_close(void);
 
 int sgwc_gtp_send_create_session_response(

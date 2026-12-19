@@ -28,6 +28,13 @@ sgwc:
 #      - address: 127.0.0.3
 #      - address: fd69:f21d:873c:fa::2
 #
+#  o GTP-C Restart Counter (TS 23.007), sent in the Recovery IE
+#    restart_counter       : true(default)|false (false = stock behaviour)
+#    restart_counter_file  : default /var/lib/open5gs/sgwc-gtpc-restart-counter
+#  gtpc:
+#    restart_counter: true
+#    restart_counter_file: /var/lib/open5gs/sgwc-gtpc-restart-counter
+#
 ################################################################################
 # PFCP Server
 ################################################################################

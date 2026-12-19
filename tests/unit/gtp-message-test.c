@@ -22,6 +22,7 @@
 #include "core/abts.h"
 
 #include <unistd.h>
+#include <sys/stat.h>
 
 static void gtp_message_test1(abts_case *tc, void *data)
 {
@@ -513,83 +514,185 @@ static void gtp2_f_teid_length_test(abts_case *tc, void *data)
     ogs_log_set_domain_level(id, level);
 }
 
-static void gtp2_restart_counter_test(abts_case *tc, void *data)
+static void restart_counter_write_file(const char *path, const char *text)
 {
-    ogs_gtp_context_t *ctx = ogs_gtp_self();
-    char path[] = "/tmp/ogs-gtpc-restart-counter-XXXXXX";
-    int fd;
-    uint8_t first;
-    ogs_gtp_node_t gnode;
+    FILE *fp = fopen(path, "w");
+
+    if (fp) {
+        fputs(text, fp);
+        fclose(fp);
+    }
+}
+
+/* Returns the number stored in the state file, or -1 if it is not valid */
+static int restart_counter_read_file(const char *path)
+{
+    FILE *fp = fopen(path, "r");
+    unsigned int v = 0;
+    int rv = -1;
+
+    if (fp) {
+        if (fscanf(fp, "%u", &v) == 1 && v <= 255)
+            rv = (int)v;
+        fclose(fp);
+    }
+    return rv;
+}
+
+static uint8_t restart_counter_echo_response_value(abts_case *tc)
+{
     ogs_gtp2_message_t msg;
     ogs_pkbuf_t *pkbuf = NULL;
-    ogs_tlv_uint8_t recovery;
 
-    fd = mkstemp(path);
-    ABTS_TRUE(tc, fd >= 0);
-    close(fd);
-    unlink(path);
-
-    ctx->restart_counter.enabled = true;
-    ogs_cpystrn(ctx->restart_counter.path, path,
-            sizeof(ctx->restart_counter.path));
-
-    /* No state file : the counter is derived from the start time */
-    ogs_gtp_restart_counter_init("test");
-    first = ogs_gtp_restart_counter_get(0);
-
-    /* Every start increments the persisted counter by one (mod 256) */
-    ogs_gtp_restart_counter_init("test");
-    ABTS_INT_EQUAL(tc, (uint8_t)(first + 1), ogs_gtp_restart_counter_get(0));
-    ctx->restart_counter.value = 0;
-    ogs_gtp_restart_counter_init("test");
-    ABTS_INT_EQUAL(tc, (uint8_t)(first + 2), ogs_gtp_restart_counter_get(0));
-
-    /* The Echo Response carries our counter, not the requester's value */
+    /* The requester's value (0x55) must never be copied when enabled */
     pkbuf = ogs_gtp2_build_echo_response(
-            OGS_GTP2_ECHO_RESPONSE_TYPE,
-            ogs_gtp_restart_counter_get(0x55), 0);
+            OGS_GTP2_ECHO_RESPONSE_TYPE, 0x55, 0);
     ABTS_PTR_NOTNULL(tc, pkbuf);
     memset(&msg, 0, sizeof(msg));
     ABTS_INT_EQUAL(tc, OGS_OK, ogs_tlv_parse_msg(&msg.echo_response,
                 &ogs_gtp2_tlv_desc_echo_response, pkbuf,
                 OGS_TLV_MODE_T1_L2_I1));
     ABTS_INT_EQUAL(tc, 1, msg.echo_response.recovery.presence);
-    ABTS_INT_EQUAL(tc, (uint8_t)(first + 2), msg.echo_response.recovery.u8);
     ogs_pkbuf_free(pkbuf);
+    return msg.echo_response.recovery.u8;
+}
+
+static void gtp2_restart_counter_test(abts_case *tc, void *data)
+{
+    ogs_gtp_context_t *ctx = ogs_gtp_self();
+    char dir[] = "/tmp/ogs-gtpc-rc-XXXXXX";
+    char path[OGS_MAX_FILEPATH_LEN];
+    char ropath[512];
+    char rotmp[520];
+    char rodir[OGS_MAX_FILEPATH_LEN + 16];
+    typeof(ctx->restart_counter) saved = ctx->restart_counter;
+    ogs_gtp_node_t gnode;
+    ogs_gtp2_message_t msg;
+    ogs_tlv_uint8_t recovery;
+    int v, i;
+    const char *corrupt[] = { "abc\n", "300\n", "12abc\n", "-1\n", "" };
+
+    ABTS_PTR_NOTNULL(tc, mkdtemp(dir));
+    snprintf(path, sizeof(path), "%s/counter", dir);
+
+    ctx->restart_counter.enabled = true;
+    ctx->restart_counter.ready = false;
+    ogs_cpystrn(ctx->restart_counter.path, path,
+            sizeof(ctx->restart_counter.path));
+
+    /* Not initialised yet : the requester's value is echoed (stock) */
+    ABTS_INT_EQUAL(tc, 0x55, restart_counter_echo_response_value(tc));
+
+    /* No state file : derived from the clock, then persisted */
+    ogs_gtp_restart_counter_init("test");
+    v = restart_counter_read_file(path);
+    ABTS_TRUE(tc, v >= 0);
+    ABTS_INT_EQUAL(tc, v, ogs_gtp_restart_counter_get(0));
+
+    /* Every start increments the persisted counter by one */
+    restart_counter_write_file(path, "41\n");
+    ogs_gtp_restart_counter_init("test");
+    ABTS_INT_EQUAL(tc, 42, ogs_gtp_restart_counter_get(0));
+    ABTS_INT_EQUAL(tc, 42, restart_counter_read_file(path));
+
+    /* The Echo Response built by the real path carries our counter */
+    ABTS_INT_EQUAL(tc, 42, restart_counter_echo_response_value(tc));
+
+    /* An external writer (HA controller) sets a value, our +1 follows */
+    restart_counter_write_file(path, "113\n");
+    ogs_gtp_restart_counter_init("test");
+    ABTS_INT_EQUAL(tc, 114, ogs_gtp_restart_counter_get(0));
+
+    /* Wrap 255 -> 0 */
+    restart_counter_write_file(path, "255\n");
+    ogs_gtp_restart_counter_init("test");
+    ABTS_INT_EQUAL(tc, 0, ogs_gtp_restart_counter_get(1));
+    ABTS_INT_EQUAL(tc, 0, restart_counter_read_file(path));
+    ABTS_INT_EQUAL(tc, 0, restart_counter_echo_response_value(tc));
+
+    /* Corrupt file : treated as missing, a valid file is written back */
+    for (i = 0; i < (int)(sizeof(corrupt) / sizeof(corrupt[0])); i++) {
+        restart_counter_write_file(path, corrupt[i]);
+        ogs_gtp_restart_counter_init("test");
+        v = restart_counter_read_file(path);
+        ABTS_TRUE(tc, v >= 0);
+        ABTS_INT_EQUAL(tc, v, ogs_gtp_restart_counter_get(0));
+    }
+
+    /* Store failure : never loaded+1 again. A read-only directory (0500)
+     * does not stop root, so a directory squatting on the temporary file
+     * name is used as well; both make the write fail for any user. */
+    snprintf(rodir, sizeof(rodir), "%s/ro", dir);
+    snprintf(ropath, sizeof(ropath), "%s/counter", rodir);
+    ABTS_INT_EQUAL(tc, 0, mkdir(rodir, 0700));
+    restart_counter_write_file(ropath, "10\n");
+    snprintf(rotmp, sizeof(rotmp), "%s.tmp", ropath);
+    ABTS_INT_EQUAL(tc, 0, mkdir(rotmp, 0700));
+    if (geteuid() != 0)
+        ABTS_INT_EQUAL(tc, 0, chmod(rodir, 0500));
+    ogs_cpystrn(ctx->restart_counter.path, ropath,
+            sizeof(ctx->restart_counter.path));
+    ogs_gtp_restart_counter_init("test");
+    ABTS_TRUE(tc, ogs_gtp_restart_counter_get(10) != 10);
+    ABTS_INT_EQUAL(tc, 10, restart_counter_read_file(ropath));
+    chmod(rodir, 0700);
+    rmdir(rotmp);
+    unlink(ropath);
+    rmdir(rodir);
+    ogs_cpystrn(ctx->restart_counter.path, path,
+            sizeof(ctx->restart_counter.path));
 
     /* The first Recovery IE is due once per peer */
+    restart_counter_write_file(path, "6\n");
+    ogs_gtp_restart_counter_init("test");
     memset(&gnode, 0, sizeof(gnode));
     memset(&recovery, 0, sizeof(recovery));
     ABTS_TRUE(tc, ogs_gtp_node_set_recovery_first_contact(&gnode, &recovery));
-    ABTS_INT_EQUAL(tc, (uint8_t)(first + 2), recovery.u8);
+    ABTS_INT_EQUAL(tc, 7, recovery.u8);
     memset(&recovery, 0, sizeof(recovery));
     ABTS_TRUE(tc, !ogs_gtp_node_set_recovery_first_contact(&gnode, &recovery));
 
-    /* Peer restart detection on Echo Response */
+    /* An Echo Response never updates the stored peer value */
+    memset(&msg, 0, sizeof(msg));
     msg.h.type = OGS_GTP2_ECHO_RESPONSE_TYPE;
     msg.echo_response.recovery.presence = 1;
-    msg.echo_response.recovery.u8 = 10;
-    ABTS_TRUE(tc, !ogs_gtp2_check_peer_restart(&gnode, &msg)); /* learned */
-    ABTS_TRUE(tc, !ogs_gtp2_check_peer_restart(&gnode, &msg)); /* same */
-    msg.echo_response.recovery.u8 = 11;
-    ABTS_TRUE(tc, ogs_gtp2_check_peer_restart(&gnode, &msg)); /* restarted */
-    ABTS_TRUE(tc, !ogs_gtp2_check_peer_restart(&gnode, &msg));
+    msg.echo_response.recovery.u8 = 99;
+    ogs_gtp2_check_peer_restart(&gnode, &msg);
+    ABTS_TRUE(tc, !gnode.recovery_known);
 
-    /* A change seen in a Create Session Request is only recorded */
-    msg.h.type = OGS_GTP2_CREATE_SESSION_REQUEST_TYPE;
-    msg.create_session_request.recovery.presence = 1;
-    msg.create_session_request.recovery.u8 = 12;
-    ABTS_TRUE(tc, !ogs_gtp2_check_peer_restart(&gnode, &msg));
+    /* Echo Request stores it; a change resets recovery_sent */
+    msg.h.type = OGS_GTP2_ECHO_REQUEST_TYPE;
+    msg.echo_request.recovery.presence = 1;
+    msg.echo_request.recovery.u8 = 10;
+    ogs_gtp2_check_peer_restart(&gnode, &msg);
+    ABTS_TRUE(tc, gnode.recovery_known);
+    ABTS_INT_EQUAL(tc, 10, gnode.recovery_value);
+    gnode.recovery_sent = true;
+    ogs_gtp2_check_peer_restart(&gnode, &msg); /* same value */
+    ABTS_TRUE(tc, gnode.recovery_sent);
+    msg.echo_request.recovery.u8 = 11;
+    ogs_gtp2_check_peer_restart(&gnode, &msg); /* restarted */
+    ABTS_INT_EQUAL(tc, 11, gnode.recovery_value);
+    ABTS_TRUE(tc, !gnode.recovery_sent);
+
+    /* Create Session Request/Response are stored too */
+    memset(&msg, 0, sizeof(msg));
+    msg.h.type = OGS_GTP2_CREATE_SESSION_RESPONSE_TYPE;
+    msg.create_session_response.recovery.presence = 1;
+    msg.create_session_response.recovery.u8 = 12;
+    ogs_gtp2_check_peer_restart(&gnode, &msg);
     ABTS_INT_EQUAL(tc, 12, gnode.recovery_value);
 
-    /* Disabled : stock behaviour, the requester's value is echoed back */
+    /* Disabled : stock behaviour */
     ctx->restart_counter.enabled = false;
-    ABTS_INT_EQUAL(tc, 0x55, ogs_gtp_restart_counter_get(0x55));
+    ABTS_INT_EQUAL(tc, 0x55, restart_counter_echo_response_value(tc));
     ABTS_TRUE(tc, !ogs_gtp_node_set_recovery_first_contact(
                 &gnode, &recovery));
-    ctx->restart_counter.enabled = true;
 
+    /* Restore the global state for the other suites */
+    ctx->restart_counter = saved;
     unlink(path);
+    rmdir(dir);
 }
 
 abts_suite *test_gtp_message(abts_suite *suite)
