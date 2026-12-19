@@ -357,10 +357,13 @@ static ogs_sock_t *open_gtpu(ogs_socknode_t *node)
 
     if (!io->native)
         return ogs_gtp_server(node);
-    /* The relay never reads the inner packet, so ICMP, ESP, fragments and
-     * other protocols stay on the TEID's worker. */
+    /* One worker per tunnel: every G-PDU of a bearer, whatever it carries,
+     * leaves in arrival order as on the reference path. Some eNBs deliver
+     * far less when a bearer's packets arrive interleaved from several
+     * CPUs. Different bearers still spread across the workers. */
     if (glbx_dp_socket_group_open(node, io->workers, native_sockets,
-                GLBX_DP_UNSTEERABLE_BY_TEID, "SGW-U GTP-U") != OGS_OK)
+                GLBX_DP_STEER_BY_TEID, GLBX_DP_UNSTEERABLE_BY_TEID,
+                "SGW-U GTP-U") != OGS_OK)
         return NULL;
     native_control = node->sock;
     for (i = 0; i < io->workers; i++) {

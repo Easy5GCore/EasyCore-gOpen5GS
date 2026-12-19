@@ -10,7 +10,7 @@
 abts_suite *test_sgwu_relay(abts_suite *suite);
 
 #define WORKERS 2
-/* Small enough to stay queued on two default-sized socket buffers. */
+/* Small enough to stay queued on one default-sized socket buffer. */
 #define BURST 160
 #define DL_TEID 0x102
 #define ENB_TEID 0x202
@@ -67,7 +67,8 @@ static bool open_group(relay_lab_t *lab)
         if (!lab->node)
             return false;
         if (glbx_dp_socket_group_open(lab->node, WORKERS, lab->workers,
-                    GLBX_DP_UNSTEERABLE_BY_TEID, "Relay test") == OGS_OK)
+                    GLBX_DP_STEER_BY_TEID, GLBX_DP_UNSTEERABLE_BY_TEID,
+                    "Relay test") == OGS_OK)
             return true;
         ogs_socknode_free(lab->node);
         lab->node = NULL;
@@ -139,9 +140,10 @@ static void close_lab(relay_lab_t *lab)
     memset(&sgwu_self()->io, 0, sizeof(sgwu_self()->io));
 }
 
-/* A G-PDU carrying an IPv4 UDP datagram. The source port picks the flow,
- * and so the worker. */
-static bool send_gpdu(relay_lab_t *lab, uint16_t source_port)
+/* A G-PDU carrying an IPv4 UDP datagram. The source port picks the flow
+ * and the IP identification numbers the packet. */
+static bool send_gpdu(relay_lab_t *lab, uint16_t source_port,
+        uint16_t number)
 {
     uint8_t packet[OGS_GTPV1U_HEADER_LEN + 28] = {
         OGS_GTP2_VERSION_1 << 5 | OGS_GTPU_FLAGS_PT, OGS_GTPU_MSGTYPE_GPDU,
@@ -150,8 +152,11 @@ static bool send_gpdu(relay_lab_t *lab, uint16_t source_port)
         0x45, 0, 0, 28, 0, 0, 0, 0, 64, IPPROTO_UDP, 0, 0,
         192, 0, 2, 1, 10, 30, 100, 2,
     };
-    uint8_t *udp = packet + OGS_GTPV1U_HEADER_LEN + 20;
+    uint8_t *ip = packet + OGS_GTPV1U_HEADER_LEN;
+    uint8_t *udp = ip + 20;
 
+    ip[4] = number >> 8;
+    ip[5] = number & 0xff;
     udp[0] = source_port >> 8;
     udp[1] = source_port & 0xff;
     udp[3] = 53;
@@ -174,6 +179,9 @@ static ogs_pkbuf_t *end_marker(void)
 typedef struct arrivals_s {
     unsigned int before, after;
     bool marker;
+    /* G-PDUs that reached the eNB after one sent later. */
+    unsigned int reordered;
+    unsigned int last;
 } arrivals_t;
 
 /* Run the owner's event loop and read what reaches the eNB, until the End
@@ -192,13 +200,25 @@ static void run_owner(relay_lab_t *lab, arrivals_t *seen)
         ogs_timer_mgr_expire(ogs_app()->timer_mgr);
         while ((length = recv(lab->enb, packet, sizeof(packet),
                         MSG_DONTWAIT)) >= OGS_GTPV1U_HEADER_LEN) {
+            unsigned int number;
+
             if (packet[1] == OGS_GTPU_MSGTYPE_END_MARKER) {
                 seen->marker = true;
                 quiet = ogs_get_monotonic_time() + ogs_time_from_msec(100);
-            } else if (seen->marker)
+                continue;
+            }
+            if (seen->marker)
                 seen->after++;
             else
                 seen->before++;
+            /* The relay replaces the header with a plain 8-byte one. */
+            if (length < OGS_GTPV1U_HEADER_LEN + 6)
+                continue;
+            number = packet[OGS_GTPV1U_HEADER_LEN + 4] << 8 |
+                packet[OGS_GTPV1U_HEADER_LEN + 5];
+            if (seen->before + seen->after > 1 && number < seen->last)
+                seen->reordered++;
+            seen->last = number;
         }
         if (seen->marker && ogs_get_monotonic_time() >= quiet)
             break;
@@ -206,7 +226,8 @@ static void run_owner(relay_lab_t *lab, arrivals_t *seen)
 }
 
 /* G-PDUs still queued on the worker sockets when the End Marker arrives
- * reach the eNB before it. TS 29.281 clause 7.3.2. */
+ * reach the eNB before it. TS 29.281 clause 7.3.2. They carry many inner
+ * flows of one tunnel and arrive in the order they were sent. */
 static void test_marker_follows_queued(abts_case *tc, void *data)
 {
     relay_lab_t lab;
@@ -221,7 +242,7 @@ static void test_marker_follows_queued(abts_case *tc, void *data)
     /* Paused workers leave the burst queued on their sockets. */
     sgwu_native_before_update();
     for (i = 0; i < BURST; i++)
-        sent += send_gpdu(&lab, 40000 + i);
+        sent += send_gpdu(&lab, 40000 + i, i);
     sgwu_native_hold_end_marker(&lab.pdr, end_marker());
     sgwu_native_after_update();
 
@@ -230,6 +251,7 @@ static void test_marker_follows_queued(abts_case *tc, void *data)
     ABTS_TRUE(tc, seen.marker);
     ABTS_INT_EQUAL(tc, BURST, seen.before);
     ABTS_INT_EQUAL(tc, 0, seen.after);
+    ABTS_INT_EQUAL(tc, 0, seen.reordered);
     ABTS_INT_EQUAL(tc, 0, exceptions);
     close_lab(&lab);
 }

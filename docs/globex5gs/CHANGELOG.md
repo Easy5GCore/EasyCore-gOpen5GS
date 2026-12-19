@@ -2,6 +2,7 @@
 
 ## Unreleased · Native EPC user plane · 2026-12-18
 
+- The native SGW-U now steers G-PDUs by TEID alone, so each bearer stays on one relay worker and leaves in arrival order, as on the socket backend. With the per-flow steering it shared with the UPF, one bearer's TCP connections left from several CPUs interleaved, and an LTE eNB delivered about half the downlink throughput. The UPF keeps per-flow steering. [Steering](EPC-NATIVE-USERPLANE.md#shared-dataplane-library)
 - Added the opt-in Linux `native` SGW-U backend. Up to 32 relay workers forward established S1-U and S5/S8-U bearers, and the owner keeps idle buffering, indirect forwarding, End Markers and path management. The socket backend remains the default. [Design](EPC-NATIVE-USERPLANE.md)
 - Admitted EPC default bearers into the native UPF in its PGW-U role, including bearers without an APN-AMBR QER.
 - Moved the reuseport socket group, worker pool and rings shared by the UPF and SGW-U into `lib/dataplane` without changing UPF behaviour. The two daemons also share the `performance` parser, PFCP rule checks, table index, batch send loop and socket buffer setup there.

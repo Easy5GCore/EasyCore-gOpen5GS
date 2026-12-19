@@ -84,7 +84,7 @@ typedef struct glbx_dp_filter_s {
     bool mixed;
     /* GLBX_DP_UNSTEERABLE_BY_TEID: a failed inner check jumps to a TEID-only
      * selection, which build_filter() emits last and points these jumps at. */
-    bool steer_by_teid;
+    bool unsteerable_by_teid;
     unsigned int teid_jumps[GLBX_DP_MAX_INSNS];
     unsigned int teid_jump_count;
 } glbx_dp_filter_t;
@@ -124,7 +124,7 @@ static void patch_ja(glbx_dp_filter_t *filter, unsigned int from,
  * either. */
 static void unsteered(glbx_dp_filter_t *filter)
 {
-    if (filter->checking_inner && filter->steer_by_teid) {
+    if (filter->checking_inner && filter->unsteerable_by_teid) {
         /* The TEID-only selection reads MEM_HASH as the bare TEID. */
         ogs_assert(!filter->mixed);
         ogs_assert(filter->teid_jump_count <
@@ -298,11 +298,29 @@ static void select_worker(glbx_dp_filter_t *filter, unsigned int worker_count)
     emit(filter, BPF_RET | BPF_A, 0);
 }
 
-static void build_filter(glbx_dp_filter_t *filter, unsigned int worker_count)
+/* Fold the bare TEID in MEM_HASH as mix() folds a word, so it reaches the
+ * shared finalizer in the same form, and select its worker. */
+static void select_teid_worker(glbx_dp_filter_t *filter,
+        unsigned int worker_count)
+{
+    emit(filter, BPF_LD | BPF_MEM, MEM_HASH);
+    emit(filter, BPF_ALU | BPF_MUL | BPF_K, HASH_MULTIPLIER);
+    emit(filter, BPF_ST, MEM_HASH);
+    select_worker(filter, worker_count);
+}
+
+static void build_filter(glbx_dp_filter_t *filter,
+        glbx_dp_steering_e steering, unsigned int worker_count)
 {
     unsigned int ipv4, skip_ipv4, i;
 
     emit_gtpu(filter);
+    if (steering == GLBX_DP_STEER_BY_TEID) {
+        /* A G-PDU that passed the GTP-U checks goes to its TEID's worker,
+         * whatever the inner packet is. */
+        select_teid_worker(filter, worker_count);
+        return;
+    }
     /* Every inner check precedes the first mix(), which unsteered()
      * asserts, so MEM_HASH still holds the bare TEID where one fails. */
     filter->checking_inner = true;
@@ -326,14 +344,9 @@ static void build_filter(glbx_dp_filter_t *filter, unsigned int worker_count)
 
     if (!filter->teid_jump_count)
         return;
-    /* TEID-only selection: fold the bare TEID as mix() folds a word, so it
-     * reaches the shared finalizer in the same form. */
     for (i = 0; i < filter->teid_jump_count; i++)
         patch_ja(filter, filter->teid_jumps[i], filter->count);
-    emit(filter, BPF_LD | BPF_MEM, MEM_HASH);
-    emit(filter, BPF_ALU | BPF_MUL | BPF_K, HASH_MULTIPLIER);
-    emit(filter, BPF_ST, MEM_HASH);
-    select_worker(filter, worker_count);
+    select_teid_worker(filter, worker_count);
 }
 
 static ogs_sock_t *open_member(ogs_sockaddr_t *addr, const char *device,
@@ -384,8 +397,8 @@ static bool address_in_use(const ogs_sockaddr_t *addr, const char *device)
 }
 
 int glbx_dp_socket_group_open(ogs_socknode_t *node, unsigned int worker_count,
-        ogs_sock_t *worker_socks[], glbx_dp_unsteerable_e unsteerable,
-        const char *label)
+        ogs_sock_t *worker_socks[], glbx_dp_steering_e steering,
+        glbx_dp_unsteerable_e unsteerable, const char *label)
 {
     glbx_dp_filter_t filter;
     struct sock_fprog program;
@@ -426,8 +439,8 @@ int glbx_dp_socket_group_open(ogs_socknode_t *node, unsigned int worker_count,
             goto fail;
     }
     memset(&filter, 0, sizeof(filter));
-    filter.steer_by_teid = unsteerable == GLBX_DP_UNSTEERABLE_BY_TEID;
-    build_filter(&filter, worker_count);
+    filter.unsteerable_by_teid = unsteerable == GLBX_DP_UNSTEERABLE_BY_TEID;
+    build_filter(&filter, steering, worker_count);
     program.len = filter.count;
     program.filter = filter.insn;
     if (setsockopt(control->fd, SOL_SOCKET, SO_ATTACH_REUSEPORT_CBPF,
@@ -438,8 +451,10 @@ int glbx_dp_socket_group_open(ogs_socknode_t *node, unsigned int worker_count,
     }
 
     node->sock = control;
-    ogs_info("%s socket group [%s]:%d, one control socket and %u workers",
-            label, OGS_ADDR(addr, ip), OGS_PORT(addr), worker_count);
+    ogs_info("%s socket group [%s]:%d, one control socket and %u workers, "
+            "steering by %s", label, OGS_ADDR(addr, ip), OGS_PORT(addr),
+            worker_count, steering == GLBX_DP_STEER_BY_TEID ?
+                "TEID" : "TEID and inner flow");
     return OGS_OK;
 
 fail:
@@ -470,8 +485,8 @@ bool glbx_dp_wait_transmitted(int fd, ogs_time_t deadline)
 }
 
 int glbx_dp_socket_group_open(ogs_socknode_t *node, unsigned int worker_count,
-        ogs_sock_t *worker_socks[], glbx_dp_unsteerable_e unsteerable,
-        const char *label)
+        ogs_sock_t *worker_socks[], glbx_dp_steering_e steering,
+        glbx_dp_unsteerable_e unsteerable, const char *label)
 {
     ogs_error("%s socket groups require Linux SO_REUSEPORT steering", label);
     return OGS_ERROR;

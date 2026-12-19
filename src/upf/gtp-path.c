@@ -1432,7 +1432,8 @@ static ogs_sock_t *open_gtpu(ogs_socknode_t *node)
     if (!io->native)
         return ogs_gtp_server(node);
     if (glbx_dp_socket_group_open(node, io->workers, native_sockets,
-                GLBX_DP_UNSTEERABLE_TO_CONTROL, "UPF N3") != OGS_OK)
+                GLBX_DP_STEER_BY_FLOW, GLBX_DP_UNSTEERABLE_TO_CONTROL,
+                "UPF N3") != OGS_OK)
         return NULL;
     native_control = node->sock;
     for (i = 0; i < io->workers; i++) {
