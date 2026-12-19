@@ -30,8 +30,8 @@ static void sgwc_handle_echo_request(
     ogs_assert(req);
 
     ogs_debug("[SGW] Receiving Echo Request");
-    /* FIXME : Before implementing recovery counter correctly,
-     *         I'll re-use the recovery value in request message */
+    /* Our own Restart Counter is set by ogs_gtp2_send_echo_response();
+     * the value of the request is only used if the counter is disabled */
     ogs_gtp2_send_echo_response(xact, req->recovery.u8, 0);
 }
 
@@ -151,6 +151,9 @@ void sgwc_state_operational(ogs_fsm_t *s, sgwc_event_t *e)
             break;
         }
 
+        if (ogs_gtp2_check_peer_restart(gnode, &gtp_message))
+            sgwc_gtp_peer_restarted(gnode);
+
         if (gtp_message.h.teid_presence && gtp_message.h.teid != 0)
             /* Cause is not "Context not found" */
             sgwc_ue = sgwc_ue_find_by_teid(gtp_message.h.teid);
@@ -249,6 +252,9 @@ void sgwc_state_operational(ogs_fsm_t *s, sgwc_event_t *e)
             ogs_pkbuf_free(recvbuf);
             break;
         }
+
+        if (ogs_gtp2_check_peer_restart(gnode, &gtp_message))
+            sgwc_gtp_peer_restarted(gnode);
 
         if (gtp_message.h.teid_presence && gtp_message.h.teid != 0)
             sess = sgwc_sess_find_by_teid(gtp_message.h.teid);

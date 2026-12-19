@@ -39,6 +39,10 @@ void ogs_gtp1_send_error_message(
 void ogs_gtp1_send_echo_request(ogs_gtp_node_t *gnode);
 void ogs_gtp1_send_echo_response(ogs_gtp_xact_t *xact, uint8_t recovery);
 
+/* Returns true if the Recovery IE of the message shows a peer restart */
+bool ogs_gtp1_check_peer_restart(
+        ogs_gtp_node_t *gnode, ogs_gtp1_message_t *msg);
+
 #ifdef __cplusplus
 }
 #endif

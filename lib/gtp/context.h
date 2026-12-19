@@ -51,6 +51,13 @@ typedef struct ogs_gtp_context_s {
     ogs_list_t      gtpu_resource_list; /* UP IP Resource List */
 
     ogs_sockaddr_t *link_local_addr;
+
+    /* GTP-C Restart Counter (3GPP TS 23.007 Annex A / TS 29.274 8.5) */
+    struct {
+        bool        enabled;        /* gtpc.restart_counter, default true */
+        uint8_t     value;          /* Counter sent in the Recovery IE */
+        char        path[OGS_MAX_FILEPATH_LEN]; /* Persistent state file */
+    } restart_counter;
 } ogs_gtp_context_t;
 
 #define OGS_SETUP_GTP_NODE(__cTX, __gNODE) \
@@ -77,6 +84,10 @@ typedef struct ogs_gtp_node_s {
     uint32_t        gtpu_ref_count; /* Number of PFCP FARs/PDRs referencing
                                      * this GTP-U peer (used by lib/pfcp) */
 
+    bool            recovery_sent;  /* Recovery IE already sent to this peer */
+    bool            recovery_known; /* Peer Restart Counter has been learned */
+    uint8_t         recovery_value; /* Last Restart Counter of this peer */
+
     ogs_list_t      local_list;
     ogs_list_t      remote_list;
 } ogs_gtp_node_t;
@@ -91,6 +102,32 @@ void ogs_gtp_context_init(int num_of_gtpu_resource);
 void ogs_gtp_context_final(void);
 ogs_gtp_context_t *ogs_gtp_self(void);
 int ogs_gtp_context_parse_config(const char *local, const char *remote);
+
+/*
+ * GTP-C Restart Counter
+ *
+ * ogs_gtp_restart_counter_init() loads the counter from the state file,
+ * increments it (mod 256) and stores it back before the GTP-C sockets
+ * are opened. It never fails: if the file cannot be written the counter
+ * is derived from the start time.
+ */
+void ogs_gtp_restart_counter_init(const char *local);
+bool ogs_gtp_restart_counter_enabled(void);
+uint8_t ogs_gtp_restart_counter_get(uint8_t fallback);
+
+/*
+ * Fill a Recovery IE with our counter if it is due, i.e. we have never sent
+ * it to this peer. Returns true if the IE has been filled.
+ */
+bool ogs_gtp_node_set_recovery_first_contact(
+        ogs_gtp_node_t *gnode, ogs_tlv_uint8_t *recovery);
+
+/*
+ * Remember the Restart Counter received from a peer. Returns true if the
+ * peer has restarted, i.e. the counter differs from the one seen before.
+ */
+bool ogs_gtp_node_check_peer_restart(
+        ogs_gtp_node_t *gnode, uint8_t recovery);
 
 ogs_gtp_node_t *ogs_gtp_node_new(ogs_sockaddr_t *sa_list);
 void ogs_gtp_node_free(ogs_gtp_node_t *node);

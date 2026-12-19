@@ -865,6 +865,16 @@ cleanup:
             break;
         }
 
+        if (ogs_gtp2_check_peer_restart(gnode, &gtp_message)) {
+            /*
+             * TODO: TS 23.007 clause 16 : the MME should release the PDN
+             * connections and bearers served by the restarted SGW-C. The MME
+             * has no local path-failure procedure to reuse yet; the stale
+             * sessions are replaced when the UEs re-attach.
+             */
+            ogs_warn("S11 peer SGW-C restarted : sessions not released");
+        }
+
         /*
          * 5.5.2 in spec 29.274
          *
@@ -1036,6 +1046,11 @@ cleanup:
         if (rv != OGS_OK) {
             ogs_pkbuf_free(pkbuf);
             break;
+        }
+
+        if (ogs_gtp1_check_peer_restart(gnode, &gtp1_message)) {
+            /* TODO: Gn peer (SGSN/GGSN) restarted : sessions not released */
+            ogs_warn("Gn peer restarted : sessions not released");
         }
 
         if (gtp1_message.h.teid != 0) {

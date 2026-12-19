@@ -218,6 +218,9 @@ void smf_state_operational(ogs_fsm_t *s, smf_event_t *e)
             ogs_pkbuf_free(recvbuf);
             break;
         }
+
+        if (ogs_gtp2_check_peer_restart(smf_gnode->gnode, &gtp2_message))
+            smf_gtp_peer_restarted(smf_gnode->gnode);
         e->gtp_xact_id = gtp_xact ? gtp_xact->id : OGS_INVALID_POOL_ID;
 
         if (gtp2_message.h.teid_presence && gtp2_message.h.teid != 0)
@@ -372,6 +375,11 @@ void smf_state_operational(ogs_fsm_t *s, smf_event_t *e)
         if (rv != OGS_OK) {
             ogs_pkbuf_free(recvbuf);
             break;
+        }
+
+        if (ogs_gtp1_check_peer_restart(smf_gnode->gnode, &gtp1_message)) {
+            /* TODO: Gn peer (SGSN) restarted : PDP contexts not released */
+            ogs_warn("Gn peer restarted : PDP contexts not released");
         }
         e->gtp_xact_id = gtp_xact ? gtp_xact->id : OGS_INVALID_POOL_ID;
 

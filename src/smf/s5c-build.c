@@ -63,6 +63,10 @@ ogs_pkbuf_t *smf_s5c_build_create_session_response(
     memset(&gtp_message, 0, sizeof(ogs_gtp2_message_t));
 
     /* Set Cause */
+    /* TS 29.274 7.2.2 : Recovery is sent when contacting the peer
+     * for the first time (our Restart Counter, TS 23.007 Annex A) */
+    ogs_gtp_node_set_recovery_first_contact(sess->gnode, &rsp->recovery);
+
     memset(&cause, 0, sizeof(cause));
     rsp->cause.presence = 1;
     rsp->cause.len = sizeof(cause);

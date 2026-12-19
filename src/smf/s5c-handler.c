@@ -77,8 +77,8 @@ void smf_s5c_handle_echo_request(
     ogs_assert(req);
 
     ogs_debug("[PGW] Receiving Echo Request");
-    /* FIXME : Before implementing recovery counter correctly,
-     *         I'll re-use the recovery value in request message */
+    /* Our own Restart Counter is set by ogs_gtp2_send_echo_response();
+     * the value of the request is only used if the counter is disabled */
     ogs_gtp2_send_echo_response(xact, req->recovery.u8, 0);
 }
 

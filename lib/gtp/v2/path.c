@@ -193,6 +193,10 @@ void ogs_gtp2_send_echo_request(
     h.type = OGS_GTP2_ECHO_REQUEST_TYPE;
     h.teid = 0;
 
+    /* TS 23.007 Annex A: the Recovery IE carries our Restart Counter */
+    recovery = ogs_gtp_restart_counter_get(recovery);
+    gnode->recovery_sent = true;
+
     pkbuf = ogs_gtp2_build_echo_request(h.type, recovery, features);
     if (!pkbuf) {
         ogs_error("ogs_gtp2_build_echo_request() failed");
@@ -219,6 +223,12 @@ void ogs_gtp2_send_echo_response(ogs_gtp_xact_t *xact,
     memset(&h, 0, sizeof(ogs_gtp2_header_t));
     h.type = OGS_GTP2_ECHO_RESPONSE_TYPE;
     h.teid = 0;
+
+    /* TS 23.007 Annex A: the Recovery IE carries our Restart Counter,
+     * not the value copied from the Echo Request */
+    recovery = ogs_gtp_restart_counter_get(recovery);
+    if (xact->gnode)
+        xact->gnode->recovery_sent = true;
 
     pkbuf = ogs_gtp2_build_echo_response(h.type, recovery, features);
     if (!pkbuf) {
@@ -279,4 +289,46 @@ void ogs_gtp1_send_error_indication(
     ogs_gtp_send_with_teid(sock, pkbuf, teid, (ogs_sockaddr_t *)to);
 
     ogs_pkbuf_free(pkbuf);
+}
+
+bool ogs_gtp2_check_peer_restart(
+        ogs_gtp_node_t *gnode, ogs_gtp2_message_t *msg)
+{
+    ogs_tlv_uint8_t *recovery = NULL;
+    bool echo = false;
+    bool restarted;
+
+    ogs_assert(gnode);
+    ogs_assert(msg);
+
+    switch (msg->h.type) {
+    case OGS_GTP2_ECHO_REQUEST_TYPE:
+        recovery = &msg->echo_request.recovery;
+        echo = true;
+        break;
+    case OGS_GTP2_ECHO_RESPONSE_TYPE:
+        recovery = &msg->echo_response.recovery;
+        echo = true;
+        break;
+    case OGS_GTP2_CREATE_SESSION_REQUEST_TYPE:
+        recovery = &msg->create_session_request.recovery;
+        break;
+    case OGS_GTP2_CREATE_SESSION_RESPONSE_TYPE:
+        recovery = &msg->create_session_response.recovery;
+        break;
+    default:
+        return false;
+    }
+
+    if (!recovery->presence)
+        return false;
+
+    restarted = ogs_gtp_node_check_peer_restart(gnode, recovery->u8);
+
+    /*
+     * A Create Session Request/Response may belong to a session that has
+     * just been (re)established with the new incarnation of the peer,
+     * so only Echo messages trigger the release of the stale sessions.
+     */
+    return echo && restarted;
 }

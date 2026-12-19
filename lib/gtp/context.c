@@ -17,6 +17,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
+
 #include "ogs-gtp.h"
 
 int __ogs_gtp_domain;
@@ -32,6 +36,7 @@ void ogs_gtp_context_init(int num_of_gtpu_resource)
 
     /* Initialize GTP context */
     memset(&self, 0, sizeof(ogs_gtp_context_t));
+    self.restart_counter.enabled = true;
 
     ogs_log_install_domain(&__ogs_gtp_domain, "gtp", ogs_core()->log.level);
 
@@ -63,6 +68,9 @@ static int ogs_gtp_context_prepare(void)
 {
     self.gtpc_port = OGS_GTPV2_C_UDP_PORT;
     self.gtpu_port = OGS_GTPV1_U_UDP_PORT;
+
+    self.restart_counter.enabled = true;
+    self.restart_counter.path[0] = '\0';
 
     return OGS_OK;
 }
@@ -253,6 +261,14 @@ int ogs_gtp_context_parse_config(const char *local, const char *remote)
 
                         } else if (!strcmp(gtpc_key, "client")) {
                             /* handle config in application */
+                        } else if (!strcmp(gtpc_key, "restart_counter")) {
+                            self.restart_counter.enabled =
+                                ogs_yaml_iter_bool(&gtpc_iter);
+                        } else if (!strcmp(gtpc_key, "restart_counter_file")) {
+                            const char *v = ogs_yaml_iter_value(&gtpc_iter);
+                            if (v)
+                                ogs_cpystrn(self.restart_counter.path, v,
+                                        sizeof(self.restart_counter.path));
                         } else
                             ogs_warn("unknown key `%s`", gtpc_key);
                     }
@@ -573,6 +589,157 @@ int ogs_gtp_context_parse_config(const char *local, const char *remote)
     if (rv != OGS_OK) return rv;
 
     return OGS_OK;
+}
+
+#define OGS_GTP_RESTART_COUNTER_DIR "/var/lib/open5gs"
+
+static void restart_counter_mkdir_parents(const char *path)
+{
+    char dir[OGS_MAX_FILEPATH_LEN];
+    char *p = NULL;
+
+    ogs_cpystrn(dir, path, sizeof(dir));
+    for (p = dir + 1; *p; p++) {
+        if (*p != '/')
+            continue;
+        *p = '\0';
+        if (mkdir(dir, 0755) != 0 && errno != EEXIST)
+            return;
+        *p = '/';
+    }
+}
+
+static int restart_counter_load(const char *path, uint8_t *value)
+{
+    FILE *fp = NULL;
+    unsigned int v = 0;
+    int rv = OGS_ERROR;
+
+    fp = fopen(path, "r");
+    if (!fp)
+        return OGS_ERROR;
+    if (fscanf(fp, "%u", &v) == 1 && v <= 255) {
+        *value = (uint8_t)v;
+        rv = OGS_OK;
+    }
+    fclose(fp);
+
+    return rv;
+}
+
+/* Write to a temporary file, fsync() it and rename() over the real one */
+static int restart_counter_store(const char *path, uint8_t value)
+{
+    char tmp[OGS_MAX_FILEPATH_LEN + 8];
+    char line[8];
+    int fd, len;
+
+    restart_counter_mkdir_parents(path);
+
+    ogs_snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+    len = ogs_snprintf(line, sizeof(line), "%u\n", value);
+
+    fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd < 0)
+        return OGS_ERROR;
+    if (write(fd, line, len) != len || fsync(fd) != 0) {
+        close(fd);
+        unlink(tmp);
+        return OGS_ERROR;
+    }
+    if (close(fd) != 0 || rename(tmp, path) != 0) {
+        unlink(tmp);
+        return OGS_ERROR;
+    }
+
+    return OGS_OK;
+}
+
+void ogs_gtp_restart_counter_init(const char *local)
+{
+    uint8_t value = 0;
+    bool loaded = false;
+
+    ogs_assert(local);
+
+    if (!self.restart_counter.enabled) {
+        ogs_info("[%s] GTP-C restart counter disabled", local);
+        return;
+    }
+
+    if (!self.restart_counter.path[0])
+        ogs_snprintf(self.restart_counter.path,
+                sizeof(self.restart_counter.path),
+                OGS_GTP_RESTART_COUNTER_DIR "/%s-gtpc-restart-counter", local);
+
+    if (restart_counter_load(self.restart_counter.path, &value) == OGS_OK)
+        loaded = true;
+
+    if (loaded) {
+        value++; /* uint8_t : wraps modulo 256 */
+        if (restart_counter_store(self.restart_counter.path, value) != OGS_OK)
+            ogs_error("[%s] Cannot write GTP-C restart counter file [%s]",
+                    local, self.restart_counter.path);
+    } else {
+        /* First start or unreadable file: start from the clock so that
+         * a restart is still visible to the peers if the file is lost */
+        value = (uint8_t)(time(NULL) & 0xff);
+        if (restart_counter_store(self.restart_counter.path, value) != OGS_OK)
+            ogs_error("[%s] Cannot write GTP-C restart counter file [%s], "
+                    "using start time", local, self.restart_counter.path);
+    }
+
+    self.restart_counter.value = value;
+    ogs_info("[%s] GTP-C restart counter [%u] (%s)", local, value,
+            self.restart_counter.path);
+}
+
+bool ogs_gtp_restart_counter_enabled(void)
+{
+    return self.restart_counter.enabled;
+}
+
+uint8_t ogs_gtp_restart_counter_get(uint8_t fallback)
+{
+    return self.restart_counter.enabled ? self.restart_counter.value : fallback;
+}
+
+bool ogs_gtp_node_set_recovery_first_contact(
+        ogs_gtp_node_t *gnode, ogs_tlv_uint8_t *recovery)
+{
+    ogs_assert(recovery);
+
+    if (!self.restart_counter.enabled || !gnode || gnode->recovery_sent)
+        return false;
+
+    recovery->presence = 1;
+    recovery->u8 = self.restart_counter.value;
+    gnode->recovery_sent = true;
+
+    return true;
+}
+
+bool ogs_gtp_node_check_peer_restart(ogs_gtp_node_t *gnode, uint8_t recovery)
+{
+    char buf[OGS_ADDRSTRLEN];
+    bool restarted = false;
+
+    ogs_assert(gnode);
+
+    if (!self.restart_counter.enabled)
+        return false;
+
+    if (gnode->recovery_known && gnode->recovery_value != recovery) {
+        ogs_warn("GTP-C peer[%s] restarted : Restart Counter [%u] -> [%u]",
+                gnode->sa_list ? OGS_ADDR(gnode->sa_list, buf) : "unknown",
+                gnode->recovery_value, recovery);
+        restarted = true;
+    }
+
+    gnode->recovery_known = true;
+    gnode->recovery_value = recovery;
+
+    return restarted;
 }
 
 ogs_gtp_node_t *ogs_gtp_node_new(ogs_sockaddr_t *sa_list)

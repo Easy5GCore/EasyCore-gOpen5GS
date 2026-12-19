@@ -54,6 +54,9 @@ int sgwc_initialize(void)
     rv = ogs_gtp_context_parse_config(APP_NAME, "sgwu");
     if (rv != OGS_OK) return rv;
 
+    /* Before the GTP-C sockets are opened */
+    ogs_gtp_restart_counter_init(APP_NAME);
+
     rv = ogs_pfcp_context_parse_config(APP_NAME, "sgwu");
     if (rv != OGS_OK) return rv;
 

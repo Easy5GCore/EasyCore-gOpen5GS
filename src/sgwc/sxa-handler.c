@@ -422,6 +422,15 @@ void sgwc_sxa_handle_session_establishment_response(
         recv_message->h.type = OGS_GTP2_CREATE_SESSION_REQUEST_TYPE;
         recv_message->h.teid = sess->pgw_s5c_teid;
 
+        /* The Recovery IE of the MME is not meant for the PGW-C : send
+         * our own Restart Counter if this is the first contact (TS 29.274
+         * 7.2.1, TS 23.007 Annex A) */
+        if (ogs_gtp_restart_counter_enabled()) {
+            create_session_request->recovery.presence = 0;
+            ogs_gtp_node_set_recovery_first_contact(
+                    sess->gnode, &create_session_request->recovery);
+        }
+
         /* Send Control Plane(DL) : SGW-S5C */
         create_session_request->sender_f_teid_for_control_plane.presence = 1;
         create_session_request->sender_f_teid_for_control_plane.

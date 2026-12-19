@@ -71,6 +71,10 @@ ogs_pkbuf_t *mme_s11_build_create_session_request(
             mme_ue->mme_s11_teid, sgw_ue->sgw_s11_teid);
     memset(&gtp_message, 0, sizeof(ogs_gtp2_message_t));
 
+    /* TS 29.274 7.2.1 : Recovery is sent when contacting the peer
+     * for the first time (our Restart Counter, TS 23.007 Annex A) */
+    ogs_gtp_node_set_recovery_first_contact(sgw_ue->gnode, &req->recovery);
+
     ogs_assert(mme_ue->imsi_len);
     req->imsi.presence = 1;
     req->imsi.data = mme_ue->imsi;

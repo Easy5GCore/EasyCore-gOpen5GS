@@ -21,6 +21,8 @@
 #include "ogs-nas-eps.h"
 #include "core/abts.h"
 
+#include <unistd.h>
+
 static void gtp_message_test1(abts_case *tc, void *data)
 {
     int rv;
@@ -511,6 +513,85 @@ static void gtp2_f_teid_length_test(abts_case *tc, void *data)
     ogs_log_set_domain_level(id, level);
 }
 
+static void gtp2_restart_counter_test(abts_case *tc, void *data)
+{
+    ogs_gtp_context_t *ctx = ogs_gtp_self();
+    char path[] = "/tmp/ogs-gtpc-restart-counter-XXXXXX";
+    int fd;
+    uint8_t first;
+    ogs_gtp_node_t gnode;
+    ogs_gtp2_message_t msg;
+    ogs_pkbuf_t *pkbuf = NULL;
+    ogs_tlv_uint8_t recovery;
+
+    fd = mkstemp(path);
+    ABTS_TRUE(tc, fd >= 0);
+    close(fd);
+    unlink(path);
+
+    ctx->restart_counter.enabled = true;
+    ogs_cpystrn(ctx->restart_counter.path, path,
+            sizeof(ctx->restart_counter.path));
+
+    /* No state file : the counter is derived from the start time */
+    ogs_gtp_restart_counter_init("test");
+    first = ogs_gtp_restart_counter_get(0);
+
+    /* Every start increments the persisted counter by one (mod 256) */
+    ogs_gtp_restart_counter_init("test");
+    ABTS_INT_EQUAL(tc, (uint8_t)(first + 1), ogs_gtp_restart_counter_get(0));
+    ctx->restart_counter.value = 0;
+    ogs_gtp_restart_counter_init("test");
+    ABTS_INT_EQUAL(tc, (uint8_t)(first + 2), ogs_gtp_restart_counter_get(0));
+
+    /* The Echo Response carries our counter, not the requester's value */
+    pkbuf = ogs_gtp2_build_echo_response(
+            OGS_GTP2_ECHO_RESPONSE_TYPE,
+            ogs_gtp_restart_counter_get(0x55), 0);
+    ABTS_PTR_NOTNULL(tc, pkbuf);
+    memset(&msg, 0, sizeof(msg));
+    ABTS_INT_EQUAL(tc, OGS_OK, ogs_tlv_parse_msg(&msg.echo_response,
+                &ogs_gtp2_tlv_desc_echo_response, pkbuf,
+                OGS_TLV_MODE_T1_L2_I1));
+    ABTS_INT_EQUAL(tc, 1, msg.echo_response.recovery.presence);
+    ABTS_INT_EQUAL(tc, (uint8_t)(first + 2), msg.echo_response.recovery.u8);
+    ogs_pkbuf_free(pkbuf);
+
+    /* The first Recovery IE is due once per peer */
+    memset(&gnode, 0, sizeof(gnode));
+    memset(&recovery, 0, sizeof(recovery));
+    ABTS_TRUE(tc, ogs_gtp_node_set_recovery_first_contact(&gnode, &recovery));
+    ABTS_INT_EQUAL(tc, (uint8_t)(first + 2), recovery.u8);
+    memset(&recovery, 0, sizeof(recovery));
+    ABTS_TRUE(tc, !ogs_gtp_node_set_recovery_first_contact(&gnode, &recovery));
+
+    /* Peer restart detection on Echo Response */
+    msg.h.type = OGS_GTP2_ECHO_RESPONSE_TYPE;
+    msg.echo_response.recovery.presence = 1;
+    msg.echo_response.recovery.u8 = 10;
+    ABTS_TRUE(tc, !ogs_gtp2_check_peer_restart(&gnode, &msg)); /* learned */
+    ABTS_TRUE(tc, !ogs_gtp2_check_peer_restart(&gnode, &msg)); /* same */
+    msg.echo_response.recovery.u8 = 11;
+    ABTS_TRUE(tc, ogs_gtp2_check_peer_restart(&gnode, &msg)); /* restarted */
+    ABTS_TRUE(tc, !ogs_gtp2_check_peer_restart(&gnode, &msg));
+
+    /* A change seen in a Create Session Request is only recorded */
+    msg.h.type = OGS_GTP2_CREATE_SESSION_REQUEST_TYPE;
+    msg.create_session_request.recovery.presence = 1;
+    msg.create_session_request.recovery.u8 = 12;
+    ABTS_TRUE(tc, !ogs_gtp2_check_peer_restart(&gnode, &msg));
+    ABTS_INT_EQUAL(tc, 12, gnode.recovery_value);
+
+    /* Disabled : stock behaviour, the requester's value is echoed back */
+    ctx->restart_counter.enabled = false;
+    ABTS_INT_EQUAL(tc, 0x55, ogs_gtp_restart_counter_get(0x55));
+    ABTS_TRUE(tc, !ogs_gtp_node_set_recovery_first_contact(
+                &gnode, &recovery));
+    ctx->restart_counter.enabled = true;
+
+    unlink(path);
+}
+
 abts_suite *test_gtp_message(abts_suite *suite)
 {
     suite = ADD_SUITE(suite)
@@ -519,6 +600,7 @@ abts_suite *test_gtp_message(abts_suite *suite)
     abts_run_test(suite, gtp1_mm_context_test, NULL);
     abts_run_test(suite, gtp2_tft_ipv6_prefix_length_test, NULL);
     abts_run_test(suite, gtp2_f_teid_length_test, NULL);
+    abts_run_test(suite, gtp2_restart_counter_test, NULL);
 
     return suite;
 }

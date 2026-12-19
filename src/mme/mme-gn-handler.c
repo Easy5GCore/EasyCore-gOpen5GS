@@ -39,7 +39,7 @@ void mme_gn_handle_echo_request(
     ogs_assert(req);
 
     ogs_debug("[Gn] Receiving Echo Request");
-    /* FIXME : Implementing recovery counter correctly */
+    /* Our own Restart Counter is set by ogs_gtp1_send_echo_response() */
     ogs_gtp1_send_echo_response(xact, 0);
 }
 
