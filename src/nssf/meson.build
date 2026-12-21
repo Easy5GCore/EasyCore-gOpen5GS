@@ -17,6 +17,7 @@
 
 libnssf_sources = files('''
     context.c
+    metrics.c
     event.c
 
     nnrf-handler.c
@@ -32,12 +33,14 @@ libnssf_sources = files('''
 
 libnssf = static_library('nssf',
     sources : libnssf_sources,
-    dependencies : libsbi_dep,
+    dependencies : [libmetrics_dep,
+                    libsbi_dep],
     install : false)
 
 libnssf_dep = declare_dependency(
     link_with : libnssf,
-    dependencies : libsbi_dep)
+    dependencies : [libmetrics_dep,
+                    libsbi_dep])
 
 nssf_sources = files('''
     app.c

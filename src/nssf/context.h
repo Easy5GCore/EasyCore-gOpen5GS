@@ -22,6 +22,7 @@
 
 #include "ogs-app.h"
 #include "ogs-sbi.h"
+#include "ogs-metrics.h"
 
 #include "nssf-sm.h"
 

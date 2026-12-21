@@ -20,6 +20,7 @@
 #include "sbi-path.h"
 #include "nnrf-handler.h"
 #include "nnssf-handler.h"
+#include "metrics.h"
 
 bool nssf_nnrf_nsselection_handle_get_from_amf_or_vnssf(
         ogs_sbi_stream_t *stream, ogs_sbi_message_t *recvmsg)
@@ -34,6 +35,8 @@ bool nssf_nnrf_nsselection_handle_get_from_amf_or_vnssf(
 
     ogs_sbi_message_t sendmsg;
     ogs_sbi_response_t *response = NULL;
+
+    nssf_metrics_inst_global_inc(NSSF_METR_GLOB_NSSEL_REQ);
 
     ogs_assert(stream);
     ogs_assert(recvmsg);
@@ -168,10 +171,12 @@ bool nssf_nnrf_nsselection_handle_get_from_amf_or_vnssf(
     response = ogs_sbi_build_response(&sendmsg, OGS_SBI_HTTP_STATUS_OK);
     ogs_assert(response);
     ogs_assert(true == ogs_sbi_server_send_response(stream, response));
+    nssf_metrics_inst_global_inc(NSSF_METR_GLOB_NSSEL_SUCC);
 
     return true;
 
 cleanup:
+    nssf_metrics_inst_global_inc(NSSF_METR_GLOB_NSSEL_FAIL);
     ogs_assert(strerror);
 
     ogs_error("%s", strerror);
@@ -243,10 +248,12 @@ bool nssf_nnrf_nsselection_handle_get_from_hnssf(
     response = ogs_sbi_build_response(&sendmsg, OGS_SBI_HTTP_STATUS_OK);
     ogs_assert(response);
     ogs_assert(true == ogs_sbi_server_send_response(stream, response));
+    nssf_metrics_inst_global_inc(NSSF_METR_GLOB_NSSEL_SUCC);
 
     return true;
 
 cleanup:
+    nssf_metrics_inst_global_inc(NSSF_METR_GLOB_NSSEL_FAIL);
     ogs_assert(strerror);
 
     ogs_error("%s", strerror);

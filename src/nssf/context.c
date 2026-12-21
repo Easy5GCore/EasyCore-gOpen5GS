@@ -267,6 +267,8 @@ int nssf_context_parse_config(void)
                     }
                 } else if (!strcmp(nssf_key, "nrf")) {
                     /* handle config in sbi library */
+                } else if (!strcmp(nssf_key, "metrics")) {
+                    /* handle config in metrics library */
                 } else if (!strcmp(nssf_key, "scp")) {
                     /* handle config in sbi library */
                 } else if (!strcmp(nssf_key, "service_name")) {
