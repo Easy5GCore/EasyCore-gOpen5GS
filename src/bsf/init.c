@@ -19,6 +19,7 @@
 
 #include "context.h"
 #include "sbi-path.h"
+#include "metrics.h"
 
 static ogs_thread_t *thread;
 static void bsf_main(void *data);
@@ -33,6 +34,8 @@ int bsf_initialize(void)
     rv = ogs_app_parse_local_conf(APP_NAME);
     if (rv != OGS_OK) return rv;
 
+    bsf_metrics_init();
+
     ogs_sbi_context_init(OpenAPI_nf_type_BSF);
     bsf_context_init();
 
@@ -43,8 +46,13 @@ int bsf_initialize(void)
     rv = ogs_sbi_context_parse_config(APP_NAME, "nrf", "scp");
     if (rv != OGS_OK) return rv;
 
+    rv = ogs_metrics_context_parse_config(APP_NAME);
+    if (rv != OGS_OK) return rv;
+
     rv = bsf_context_parse_config();
     if (rv != OGS_OK) return rv;
+
+    ogs_metrics_context_open(ogs_metrics_self());
 
     rv = bsf_sbi_open();
     if (rv != 0) return OGS_ERROR;
@@ -67,9 +75,13 @@ void bsf_terminate(void)
 
     bsf_sbi_close();
 
+    ogs_metrics_context_close(ogs_metrics_self());
+
     bsf_context_final();
 
     ogs_sbi_context_final();
+
+    bsf_metrics_final();
 }
 
 static void bsf_main(void *data)

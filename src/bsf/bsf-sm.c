@@ -20,6 +20,7 @@
 #include "sbi-path.h"
 #include "nnrf-handler.h"
 #include "nbsf-handler.h"
+#include "metrics.h"
 
 void bsf_state_initial(ogs_fsm_t *s, bsf_event_t *e)
 {
@@ -208,6 +209,8 @@ void bsf_state_operational(ogs_fsm_t *s, bsf_event_t *e)
                         }
                         break;
                     CASE(OGS_SBI_HTTP_METHOD_GET)
+                        bsf_metrics_inst_global_inc(
+                                BSF_METR_GLOB_DISCOVERY_REQ);
                         if (message.param.ipv4addr) {
                             sess = bsf_sess_find_by_ipv4addr(
                                         message.param.ipv4addr, &invalid);
@@ -243,6 +246,10 @@ void bsf_state_operational(ogs_fsm_t *s, bsf_event_t *e)
                 }
 
                 if (!sess) {
+                    if (!message.h.resource.component[1] &&
+                        !strcmp(message.h.method, OGS_SBI_HTTP_METHOD_GET))
+                        bsf_metrics_inst_global_inc(
+                                BSF_METR_GLOB_DISCOVERY_NOTFOUND);
                     ogs_error("Not found [%s:%s]",
                             message.h.method, message.h.uri);
                     ogs_assert(true ==

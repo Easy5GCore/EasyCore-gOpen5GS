@@ -18,6 +18,7 @@
  */
 
 #include "context.h"
+#include "metrics.h"
 
 static bsf_context_t self;
 
@@ -107,6 +108,8 @@ int bsf_context_parse_config(void)
                     /* handle config in sbi library */
                 } else if (!strcmp(bsf_key, "nrf")) {
                     /* handle config in sbi library */
+                } else if (!strcmp(bsf_key, "metrics")) {
+                    /* handle config in metrics library */
                 } else if (!strcmp(bsf_key, "scp")) {
                     /* handle config in sbi library */
                 } else if (!strcmp(bsf_key, "service_name")) {
@@ -167,6 +170,7 @@ bsf_sess_t *bsf_sess_add_by_ip_address(
     ogs_assert(sess->binding_id);
 
     ogs_list_add(&self.sess_list, sess);
+    bsf_metrics_inst_global_inc(BSF_METR_GLOB_ACTIVE_BINDINGS);
 
     return sess;
 }
@@ -178,6 +182,7 @@ void bsf_sess_remove(bsf_sess_t *sess)
     ogs_assert(sess);
 
     ogs_list_remove(&self.sess_list, sess);
+    bsf_metrics_inst_global_dec(BSF_METR_GLOB_ACTIVE_BINDINGS);
 
     /* Free SBI object memory */
     ogs_sbi_object_free(&sess->sbi);
