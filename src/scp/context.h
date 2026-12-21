@@ -24,6 +24,7 @@
 #include "ogs-app.h"
 
 #include "scp-sm.h"
+#include "metrics.h"
 
 #ifdef __cplusplus
 extern "C" {

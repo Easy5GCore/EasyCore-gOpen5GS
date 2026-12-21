@@ -17,6 +17,7 @@
 
 libscp_sources = files('''
     context.c
+    metrics.c
     event.c
 
     sbi-path.c
@@ -28,12 +29,14 @@ libscp_sources = files('''
 libscp = static_library('scp',
     sources : libscp_sources,
     dependencies : [libcrypt_dep,
+                    libmetrics_dep,
                     libsbi_dep],
     install : false)
 
 libscp_dep = declare_dependency(
     link_with : libscp,
     dependencies : [libcrypt_dep,
+                    libmetrics_dep,
                     libsbi_dep])
 
 scp_sources = files('''

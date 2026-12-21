@@ -147,6 +147,8 @@ static int request_handler(ogs_sbi_request_t *request, void *data)
     ogs_assert(request);
     ogs_assert(request->h.uri);
 
+    scp_metrics_inst_global_inc(SCP_METR_GLOB_CTR_REQ_IN);
+
     stream_id = OGS_POINTER_TO_UINT(data);
     ogs_assert(stream_id >= OGS_MIN_POOL_ID &&
             stream_id <= OGS_MAX_POOL_ID);
@@ -808,6 +810,8 @@ static int response_handler(
     if (status != OGS_OK) {
         int res_status = OGS_SBI_HTTP_STATUS_INTERNAL_SERVER_ERROR;
         const char *title = "response_handler() failed";
+
+        scp_metrics_inst_global_inc(SCP_METR_GLOB_CTR_ERRORS);
         const char *cause = NULL;
 
         ogs_log_message(
@@ -1196,6 +1200,10 @@ static bool send_discover(
 
     rc = ogs_sbi_client_send_request(client, client_cb, request, assoc);
     ogs_expect(rc == true);
+    if (rc == true)
+        scp_metrics_inst_global_inc(SCP_METR_GLOB_CTR_DISC_SENT);
+    else
+        scp_metrics_inst_global_inc(SCP_METR_GLOB_CTR_ERRORS);
 
     ogs_sbi_request_free(request);
 
@@ -1235,6 +1243,10 @@ static bool send_request(
     /* Send the HTTP Request with New URI and HTTP Headers */
     rc = ogs_sbi_client_send_request(client, client_cb, &scp_request, assoc);
     ogs_expect(rc == true);
+    if (rc == true)
+        scp_metrics_inst_global_inc(SCP_METR_GLOB_CTR_REQ_FWD);
+    else
+        scp_metrics_inst_global_inc(SCP_METR_GLOB_CTR_ERRORS);
 
     ogs_sbi_http_hash_free(scp_request.http.headers);
     ogs_free(scp_request.h.uri);
