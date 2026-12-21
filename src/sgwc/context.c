@@ -148,6 +148,8 @@ int sgwc_context_parse_config(void)
                     /* handle config in pfcp library */
                 } else if (!strcmp(sgwc_key, "sgwu")) {
                     /* handle config in pfcp library */
+                } else if (!strcmp(sgwc_key, "metrics")) {
+                    /* handle config in metrics library */
                 } else
                     ogs_warn("unknown key `%s`", sgwc_key);
             }
@@ -267,6 +269,9 @@ sgwc_ue_t *sgwc_ue_add(uint8_t *imsi, int imsi_len)
 
     ogs_list_add(&self.sgw_ue_list, sgwc_ue);
 
+    sgwc_metrics_inst_global_set(SGWC_METR_GLOB_GAUGE_UES,
+            ogs_list_count(&self.sgw_ue_list));
+
     ogs_info("[Added] Number of SGWC-UEs is now %d",
             ogs_list_count(&self.sgw_ue_list));
 
@@ -288,6 +293,9 @@ int sgwc_ue_remove(sgwc_ue_t *sgwc_ue)
 
     ogs_pool_free(&sgwc_s11_teid_pool, sgwc_ue->sgw_s11_teid_node);
     ogs_pool_id_free(&sgwc_ue_pool, sgwc_ue);
+
+    sgwc_metrics_inst_global_set(SGWC_METR_GLOB_GAUGE_UES,
+            ogs_list_count(&self.sgw_ue_list));
 
     ogs_info("[Removed] Number of SGWC-UEs is now %d",
             ogs_list_count(&self.sgw_ue_list));
@@ -601,6 +609,7 @@ sgwc_bearer_t *sgwc_bearer_add(sgwc_sess_t *sess)
     }
 
     ogs_list_add(&sess->bearer_list, bearer);
+    sgwc_metrics_inst_global_inc(SGWC_METR_GLOB_GAUGE_BEARERS);
 
     bearer->sgwc_ue_id = sgwc_ue->id;
     bearer->sess_id = sess->id;
@@ -633,6 +642,7 @@ int sgwc_bearer_remove(sgwc_bearer_t *bearer)
     ogs_assert(sess);
 
     ogs_list_remove(&sess->bearer_list, bearer);
+    sgwc_metrics_inst_global_dec(SGWC_METR_GLOB_GAUGE_BEARERS);
 
     sgwc_tunnel_remove_all(bearer);
 
@@ -973,11 +983,13 @@ sgwc_tunnel_t *sgwc_ul_tunnel_in_bearer(sgwc_bearer_t *bearer)
 static void stats_add_sgwc_session(void)
 {
     num_of_sgwc_sess = num_of_sgwc_sess + 1;
+    sgwc_metrics_inst_global_set(SGWC_METR_GLOB_GAUGE_SESS, num_of_sgwc_sess);
     ogs_info("[Added] Number of SGWC-Sessions is now %d", num_of_sgwc_sess);
 }
 
 static void stats_remove_sgwc_session(void)
 {
     num_of_sgwc_sess = num_of_sgwc_sess - 1;
+    sgwc_metrics_inst_global_set(SGWC_METR_GLOB_GAUGE_SESS, num_of_sgwc_sess);
     ogs_info("[Removed] Number of SGWC-Sessions is now %d", num_of_sgwc_sess);
 }

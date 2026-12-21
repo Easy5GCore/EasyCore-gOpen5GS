@@ -25,6 +25,7 @@
 #include "ogs-pfcp.h"
 
 #include "timer.h"
+#include "metrics.h"
 #include "sgwc-sm.h"
 
 #ifdef __cplusplus

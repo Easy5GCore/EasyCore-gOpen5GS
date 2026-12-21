@@ -189,6 +189,7 @@ void sgwc_s11_handle_create_session_request(
     ogs_assert(req);
 
     ogs_info("Create Session Request");
+    sgwc_metrics_inst_global_inc(SGWC_METR_GLOB_CTR_S11_CS_REQ);
 
     /************************
      * Check SGWC-UE Context
@@ -453,6 +454,7 @@ void sgwc_s11_handle_create_session_request(
 
 cleanup:
     ogs_assert(cause_value != OGS_GTP2_CAUSE_REQUEST_ACCEPTED);
+    sgwc_metrics_inst_global_inc(SGWC_METR_GLOB_CTR_S11_CS_FAIL);
     if (sess)
         sgwc_sess_remove(sess);
 

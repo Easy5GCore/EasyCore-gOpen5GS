@@ -35,6 +35,8 @@ int sgwc_initialize(void)
     rv = ogs_app_parse_local_conf(APP_NAME);
     if (rv != OGS_OK) return rv;
 
+    sgwc_metrics_init();
+
     ogs_gtp_context_init(ogs_app()->pool.nf * OGS_MAX_NUM_OF_GTPU_RESOURCE);
     ogs_pfcp_context_init();
 
@@ -60,8 +62,13 @@ int sgwc_initialize(void)
     rv = ogs_pfcp_context_parse_config(APP_NAME, "sgwu");
     if (rv != OGS_OK) return rv;
 
+    rv = ogs_metrics_context_parse_config(APP_NAME);
+    if (rv != OGS_OK) return rv;
+
     rv = sgwc_context_parse_config();
     if (rv != OGS_OK) return rv;
+
+    ogs_metrics_context_open(ogs_metrics_self());
 
     rv = sgwc_gtp_open();
     if (rv != OGS_OK) return rv;
@@ -88,6 +95,8 @@ void sgwc_terminate(void)
     sgwc_gtp_close();
     sgwc_pfcp_close();
 
+    ogs_metrics_context_close(ogs_metrics_self());
+
     sgwc_context_final();
 
     ogs_pfcp_context_final();
@@ -97,6 +106,8 @@ void sgwc_terminate(void)
     ogs_gtp_xact_final();
 
     sgwc_event_final();
+
+    sgwc_metrics_final();
 }
 
 static void sgwc_main(void *data)
