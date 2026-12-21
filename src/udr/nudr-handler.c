@@ -105,6 +105,7 @@ bool udr_nudr_dr_handle_subscription_authentication(
 
     rv = ogs_dbi_auth_info(supi, &auth_info);
     if (rv != OGS_OK) {
+        udr_metrics_inst_global_inc(UDR_METR_CTR_DB_NOTFOUND);
         ogs_warn("[%s] Cannot find SUPI in DB", supi);
         ogs_assert(true ==
             ogs_sbi_server_send_error(stream, OGS_SBI_HTTP_STATUS_NOT_FOUND,
@@ -564,6 +565,7 @@ bool udr_nudr_dr_handle_subscription_provisioned(
 
     rv = ogs_dbi_subscription_data(supi, &subscription_data);
     if (rv != OGS_OK) {
+        udr_metrics_inst_global_inc(UDR_METR_CTR_DB_NOTFOUND);
         strerror = ogs_msprintf("[%s] Cannot find SUPI in DB", supi);
         status = OGS_SBI_HTTP_STATUS_NOT_FOUND;
         goto cleanup;
@@ -1362,6 +1364,7 @@ bool udr_nudr_dr_handle_policy_data(
 
             rv = ogs_dbi_subscription_data(supi, &subscription_data);
             if (rv != OGS_OK) {
+                udr_metrics_inst_global_inc(UDR_METR_CTR_DB_NOTFOUND);
                 strerror = ogs_msprintf("[%s] Cannot find SUPI in DB", supi);
                 status = OGS_SBI_HTTP_STATUS_NOT_FOUND;
                 goto cleanup;

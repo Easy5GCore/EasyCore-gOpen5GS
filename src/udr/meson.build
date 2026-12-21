@@ -17,6 +17,7 @@
 
 libudr_sources = files('''
     context.c
+    metrics.c
     event.c
 
     nudr-handler.c
@@ -30,12 +31,14 @@ libudr_sources = files('''
 libudr = static_library('udr',
     sources : libudr_sources,
     dependencies : [libdbi_dep,
+                    libmetrics_dep,
                     libsbi_dep],
     install : false)
 
 libudr_dep = declare_dependency(
     link_with : libudr,
     dependencies : [libdbi_dep,
+                    libmetrics_dep,
                     libsbi_dep])
 
 udr_sources = files('''

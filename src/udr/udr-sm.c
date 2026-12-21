@@ -135,11 +135,13 @@ void udr_state_operational(ogs_fsm_t *s, udr_event_t *e)
             CASE(OGS_SBI_RESOURCE_NAME_SUBSCRIPTION_DATA)
                 SWITCH(message.h.resource.component[2])
                 CASE(OGS_SBI_RESOURCE_NAME_AUTHENTICATION_DATA)
+                    udr_metrics_inst_global_inc(UDR_METR_CTR_AUTH_DATA_REQ);
                     udr_nudr_dr_handle_subscription_authentication(
                             stream, &message);
                     break;
 
                 CASE(OGS_SBI_RESOURCE_NAME_CONTEXT_DATA)
+                    udr_metrics_inst_global_inc(UDR_METR_CTR_CONTEXT_DATA_REQ);
                     udr_nudr_dr_handle_subscription_context(stream, &message);
                     break;
 
@@ -148,6 +150,7 @@ void udr_state_operational(ogs_fsm_t *s, udr_event_t *e)
                     CASE(OGS_SBI_RESOURCE_NAME_PROVISIONED_DATA)
                         SWITCH(message.h.method)
                         CASE(OGS_SBI_HTTP_METHOD_GET)
+                            udr_metrics_inst_global_inc(UDR_METR_CTR_SUBS_DATA_REQ);
                             udr_nudr_dr_handle_subscription_provisioned(
                                     stream, &message);
                             break;
@@ -174,6 +177,7 @@ void udr_state_operational(ogs_fsm_t *s, udr_event_t *e)
                 break;
 
             CASE(OGS_SBI_RESOURCE_NAME_POLICY_DATA)
+                udr_metrics_inst_global_inc(UDR_METR_CTR_POLICY_DATA_REQ);
                 udr_nudr_dr_handle_policy_data(stream, &message);
                 break;
 
