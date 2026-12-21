@@ -31,6 +31,8 @@ int nrf_initialize(void)
     rv = ogs_app_parse_local_conf(APP_NAME);
     if (rv != OGS_OK) return rv;
 
+    nrf_metrics_init();
+
     ogs_sbi_context_init(OpenAPI_nf_type_NRF);
     nrf_context_init();
 
@@ -41,8 +43,13 @@ int nrf_initialize(void)
     rv = ogs_sbi_context_parse_config(APP_NAME, NULL, NULL);
     if (rv != OGS_OK) return rv;
 
+    rv = ogs_metrics_context_parse_config(APP_NAME);
+    if (rv != OGS_OK) return rv;
+
     rv = nrf_context_parse_config();
     if (rv != OGS_OK) return rv;
+
+    ogs_metrics_context_open(ogs_metrics_self());
 
     rv = nrf_sbi_open();
     if (rv != OGS_OK) return rv;
@@ -65,8 +72,12 @@ void nrf_terminate(void)
 
     nrf_sbi_close();
 
+    ogs_metrics_context_close(ogs_metrics_self());
+
     nrf_context_final();
     ogs_sbi_context_final();
+
+    nrf_metrics_final();
 }
 
 static void nrf_main(void *data)

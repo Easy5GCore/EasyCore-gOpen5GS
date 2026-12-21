@@ -162,6 +162,7 @@ void nrf_state_operational(ogs_fsm_t *s, nrf_event_t *e)
                              * in nrf_context_final().
                              */
                             nrf_nf_fsm_init(nf_instance);
+                            nrf_metrics_nf_instances_refresh();
                             break;
                         DEFAULT
                             ogs_warn("Not found [%s]",
@@ -193,8 +194,11 @@ void nrf_state_operational(ogs_fsm_t *s, nrf_event_t *e)
                         if (OGS_FSM_CHECK(&nf_instance->sm,
                                     nrf_nf_state_de_registered)) {
                             ogs_info("[%s] NF de-registered", nf_instance->id);
+                            nrf_metrics_inst_global_inc(
+                                    NRF_METR_GLOB_CTR_NF_DEREGISTER);
                             nrf_nf_fsm_fini(nf_instance);
                             ogs_sbi_nf_instance_remove(nf_instance);
+                            nrf_metrics_nf_instances_refresh();
                         } else if (OGS_FSM_CHECK(&nf_instance->sm,
                                     nrf_nf_state_exception)) {
                             ogs_error("[%s] State machine exception",
@@ -210,6 +214,7 @@ void nrf_state_operational(ogs_fsm_t *s, nrf_event_t *e)
                              */
                             nrf_nf_fsm_fini(nf_instance);
                             ogs_sbi_nf_instance_remove(nf_instance);
+                            nrf_metrics_nf_instances_refresh();
                         }
                     }
                 END
@@ -218,6 +223,8 @@ void nrf_state_operational(ogs_fsm_t *s, nrf_event_t *e)
             CASE(OGS_SBI_RESOURCE_NAME_SUBSCRIPTIONS)
                 SWITCH(message.h.method)
                 CASE(OGS_SBI_HTTP_METHOD_POST)
+                    nrf_metrics_inst_global_inc(
+                            NRF_METR_GLOB_CTR_NF_SUBSCRIBE);
                     nrf_nnrf_handle_nf_status_subscribe(stream, &message);
                     break;
 
@@ -226,6 +233,8 @@ void nrf_state_operational(ogs_fsm_t *s, nrf_event_t *e)
                     break;
 
                 CASE(OGS_SBI_HTTP_METHOD_DELETE)
+                    nrf_metrics_inst_global_inc(
+                            NRF_METR_GLOB_CTR_NF_UNSUBSCRIBE);
                     nrf_nnrf_handle_nf_status_unsubscribe(stream, &message);
                     break;
 
@@ -257,6 +266,8 @@ void nrf_state_operational(ogs_fsm_t *s, nrf_event_t *e)
 
                 SWITCH(message.h.method)
                 CASE(OGS_SBI_HTTP_METHOD_GET)
+                    nrf_metrics_inst_global_inc(
+                            NRF_METR_GLOB_CTR_NF_DISCOVER);
                     nrf_nnrf_handle_nf_discover(stream, &message);
                     break;
 
@@ -312,6 +323,7 @@ void nrf_state_operational(ogs_fsm_t *s, nrf_event_t *e)
 
             nrf_nf_fsm_fini(nf_instance);
             ogs_sbi_nf_instance_remove(nf_instance);
+            nrf_metrics_nf_instances_refresh();
 
             /* FIXME : Remove unnecessary Client */
             break;

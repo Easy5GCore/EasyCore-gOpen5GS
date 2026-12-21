@@ -132,9 +132,11 @@ void nrf_nf_state_will_register(ogs_fsm_t *s, nrf_event_t *e)
 
                     handled = nrf_nnrf_handle_nf_register(
                             nf_instance, stream, message);
-                    if (handled == true)
+                    if (handled == true) {
+                        nrf_metrics_inst_global_inc(
+                                NRF_METR_GLOB_CTR_NF_REGISTER);
                         OGS_FSM_TRAN(s, nrf_nf_state_registered);
-                    else
+                    } else
                         OGS_FSM_TRAN(s, nrf_nf_state_exception);
                     break;
 

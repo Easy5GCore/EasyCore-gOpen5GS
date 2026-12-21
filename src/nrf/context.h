@@ -25,6 +25,7 @@
 
 #include "nrf-sm.h"
 #include "timer.h"
+#include "metrics.h"
 
 #ifdef __cplusplus
 extern "C" {

@@ -1353,6 +1353,7 @@ bool nrf_nnrf_handle_nf_discover(
                             discovery_option->hnrf_uri);
 
                     ogs_sbi_nf_instance_remove(nf_instance);
+                    nrf_metrics_nf_instances_refresh();
 
                     ogs_assert(true == ogs_sbi_server_send_error(
                             stream, OGS_SBI_HTTP_STATUS_BAD_REQUEST,
@@ -1407,8 +1408,10 @@ bool nrf_nnrf_handle_nf_discover(
              * Only remove a placeholder created by this request. */
             ogs_error("No SBI client available for Home NRF [%s]",
                     nf_instance->fqdn ? nf_instance->fqdn : "NULL");
-            if (nf_instance_created)
+            if (nf_instance_created) {
                 ogs_sbi_nf_instance_remove(nf_instance);
+                nrf_metrics_nf_instances_refresh();
+            }
             ogs_assert(true ==
                 ogs_sbi_server_send_error(
                     stream, OGS_SBI_HTTP_STATUS_INTERNAL_SERVER_ERROR,
@@ -1674,8 +1677,10 @@ static void handle_nf_discover_search_result(
                  * never calls nrf_nf_fsm_init() for newly added entries
                  * per the comment at line 1517-1522, so sm is NULL.)
                  */
-                if (nf_instance_created)
+                if (nf_instance_created) {
                     ogs_sbi_nf_instance_remove(nf_instance);
+                    nrf_metrics_nf_instances_refresh();
+                }
                 continue;
             }
 

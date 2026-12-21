@@ -17,6 +17,7 @@
 
 libnrf_sources = files('''
     context.c
+    metrics.c
     event.c
     timer.c
 
@@ -32,12 +33,14 @@ libnrf_sources = files('''
 
 libnrf = static_library('nrf',
     sources : libnrf_sources,
-    dependencies : libsbi_dep,
+    dependencies : [libmetrics_dep,
+                    libsbi_dep],
     install : false)
 
 libnrf_dep = declare_dependency(
     link_with : libnrf,
-    dependencies : libsbi_dep)
+    dependencies : [libmetrics_dep,
+                    libsbi_dep])
 
 nrf_sources = files('''
     app.c
