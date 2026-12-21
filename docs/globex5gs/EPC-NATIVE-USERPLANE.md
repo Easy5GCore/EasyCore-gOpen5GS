@@ -88,6 +88,7 @@ sgwu:
     transmit_batch: 16
     receive_buffer: 0
     transmit_buffer: 0
+    transmit_wait_us: 2000
 ~~~
 
 | Setting | Behaviour |
@@ -97,10 +98,49 @@ sgwu:
 | `cpu_affinity` | Optional list of distinct CPU IDs, one per worker when the count is explicit. |
 | `receive_batch`, `transmit_batch` | 1–32, default 16. Native only. |
 | `receive_buffer`, `transmit_buffer` | Requested bytes per GTP-U socket, up to 16 MiB. Zero keeps the Linux default. Applies to the control socket and each worker socket. |
+| `transmit_wait_us` | 0–100000, default 2000. Native only. How long one worker transmit call waits for send buffer space before it drops the rest of its batch. 0 drops at once, as before. |
 
-With `backend: socket`, the SGW-U ignores `workers`, `cpu_affinity`, `receive_batch` and `transmit_batch` and logs one warning. They are still checked for valid values. To compare backends, change only the `backend` line.
+With `backend: socket`, the SGW-U ignores `workers`, `cpu_affinity`, `transmit_wait_us`, `receive_batch` and `transmit_batch` and logs one warning. They are still checked for valid values. To compare backends, change only the `backend` line.
 
-A successful start logs `SGW-U GTP-U socket group` with `steering by TEID`, and `SGW-U native relay backend` with the worker count and batch sizes. Worker threads are named `glbx-relay-0` and up. Each worker logs its relayed packets and bytes by direction, exceptions, drops and batch calls at shutdown. The SGW-U has no metrics endpoint, so these counters are not exported. To roll back, select `backend: socket`. Removing the native settings silences the startup warning.
+A successful start logs `SGW-U GTP-U socket group` with `steering by TEID`, and `SGW-U native relay backend` with the worker count, batch sizes and transmit wait. Worker threads are named `glbx-relay-0` and up. To roll back, select `backend: socket`. Removing the native settings silences the startup warning.
+
+### Transmit backpressure
+
+A worker owns its GTP-U socket and sends a batch with `sendmmsg()`. When the socket's send buffer is full, because the datagrams already sent still wait in the qdisc or the NIC ring, the kernel refuses the call with `EAGAIN`. The worker then waits until Linux reports the socket writable again, which is when half the send buffer is free, and sends the rest of the batch in its original order. One transmit call waits at most `transmit_wait_us` in total. Whatever is still unsent then is dropped and counted, and the socket counts as congested: until a datagram leaves, a full buffer drops at once instead of waiting again, so a stuck interface costs one wait. A signal that interrupts a call is retried. A datagram the kernel refuses on its own, such as one over the path MTU, is skipped.
+
+The worker keeps no queue of its own. While it waits, new G-PDUs stay in its receive socket's buffer, which `receive_buffer` bounds, so packet order within a bearer is kept and memory stays bounded. Under sustained overload of the egress link, the queue moves from the send buffer to the receive buffer: the added delay is at most the receive buffer divided by the egress rate, and the kernel drops what does not fit there (`UdpRcvbufErrors`). Before this change a worker dropped the rest of the batch on the first `EAGAIN`, which turned a sub-millisecond burst at the NIC into a burst of lost G-PDUs.
+
+### Counters
+
+Each worker logs its counters at shutdown, and once every 10 seconds the SGW-U warns about a worker that had to drop datagrams it could not send, with how often the buffer was full and how many waits ran out. With a `metrics` server in the `sgwu` section, the counters are exported per worker, labelled `worker`:
+
+~~~yaml
+sgwu:
+  metrics:
+    server:
+      - address: 127.0.0.6
+        port: 9090
+~~~
+
+| Metric | Meaning |
+| --- | --- |
+| `globex5gs_sgwu_relay_uplink_packets`, `_downlink_packets`, `_uplink_bytes`, `_downlink_bytes` | Relayed G-PDUs and payload bytes by direction. |
+| `globex5gs_sgwu_relay_exception_packets` | Packets handed to the reference path. |
+| `globex5gs_sgwu_relay_drops` | Every packet a worker lost, transmit drops included. |
+| `globex5gs_sgwu_relay_receive_batches`, `_transmit_batches` | Receive and `sendmmsg()` calls. |
+| `globex5gs_sgwu_relay_transmit_attempts` | Datagrams offered for sending. |
+| `globex5gs_sgwu_relay_transmit_sent` | Datagrams the kernel accepted. |
+| `globex5gs_sgwu_relay_transmit_eagain` | Calls that found the send buffer full. |
+| `globex5gs_sgwu_relay_transmit_eintr` | Calls or waits a signal interrupted. |
+| `globex5gs_sgwu_relay_transmit_waits`, `_wait_timeouts` | Waits for buffer space, and those that ran out. |
+| `globex5gs_sgwu_relay_transmit_errors` | Datagrams the kernel refused on their own. |
+| `globex5gs_sgwu_relay_transmit_drops` | Datagrams not sent, errors included. |
+
+~~~bash
+curl -fsS http://127.0.0.6:9090/metrics | grep '^globex5gs_sgwu_relay_transmit'
+~~~
+
+`transmit_eagain` with no `transmit_drops` is backpressure that the wait absorbed. Rising `transmit_wait_timeouts` and `transmit_drops` mean the egress stayed full for longer than `transmit_wait_us`; check the qdisc and NIC with `tc -s qdisc` and `ethtool -S`. Without a metrics server the shutdown log and the warnings still report them.
 
 ## Remaining limits
 

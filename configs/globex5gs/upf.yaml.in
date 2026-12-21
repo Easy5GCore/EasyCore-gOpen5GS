@@ -48,6 +48,7 @@ upf:
 #    workers: 4          # 1–32. Omit for automatic sizing.
 #    cpu_affinity: [2, 8, 9, 10]
 #    n6_steering: fixed   # Multiple workers require CAP_BPF for fixed steering.
+#    transmit_wait_us: 2000 # Wait for N3 send buffer space, 0 drops at once.
   metrics:
     server:
       - address: 127.0.0.7

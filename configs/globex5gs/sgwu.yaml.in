@@ -30,6 +30,13 @@ sgwu:
 #    transmit_batch: 16
 #    receive_buffer: 0     # Socket bytes requested, 0 keeps the system default.
 #    transmit_buffer: 0
+#    transmit_wait_us: 2000 # Native only. Wait for send buffer space, 0 drops.
+#
+#  o Export the native relay worker counters (globex5gs_sgwu_relay_*)
+#  metrics:
+#    server:
+#      - address: 127.0.0.6
+#        port: 9090
 
 ################################################################################
 # PFCP Server
