@@ -282,6 +282,9 @@ static void test_marker_idle(abts_case *tc, void *data)
 abts_suite *test_sgwu_relay(abts_suite *suite)
 {
     ogs_app_context_init();
+    /* The relay's per-worker counters, as the daemon's defaults allow */
+    ogs_app()->metrics.max_specs = 64;
+    ogs_metrics_context_init();
     ogs_app()->pool.nf = 8;
     ogs_app()->pool.sess = 8;
     ogs_app()->timer_mgr = ogs_timer_mgr_create(16);
@@ -295,6 +298,7 @@ abts_suite *test_sgwu_relay(abts_suite *suite)
 
     sgwu_context_final();
     ogs_pfcp_context_final();
+    ogs_metrics_context_final();
     ogs_app_context_final();
     return suite;
 }

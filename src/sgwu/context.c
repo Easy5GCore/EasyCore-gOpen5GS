@@ -130,6 +130,8 @@ int sgwu_context_parse_config(void)
                     /* handle config in pfcp library */
                 } else if (!strcmp(sgwu_key, "sgwc")) {
                     /* handle config in pfcp library */
+                } else if (!strcmp(sgwu_key, "metrics")) {
+                    /* handle config in metrics library */
                 } else if (!strcmp(sgwu_key, "performance")) {
                     rv = parse_io_config(&sgwu_iter);
                     if (rv != OGS_OK) return rv;

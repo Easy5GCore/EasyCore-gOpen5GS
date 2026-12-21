@@ -23,9 +23,12 @@
 #define ACCOUNT_INTERVAL 20
 #define QFI_COUNT 64
 
+/* DROP counts every packet a worker lost, TX_DROPS those it could not
+ * send on N3. TX_ATTEMPTS to TX_DROPS mirror glbx_dp_tx_stats_t. */
 enum native_metric {
     UPLINK, DOWNLINK, FALLBACK, DROP, RX_BATCH, TX_BATCH, ACCOUNT_STALL,
-    UPLINK_BYTES, DOWNLINK_BYTES, N_METRICS
+    UPLINK_BYTES, DOWNLINK_BYTES, TX_ATTEMPTS, TX_SENT, TX_EAGAIN, TX_EINTR,
+    TX_WAITS, TX_WAIT_TIMEOUTS, TX_ERRORS, TX_DROPS, N_METRICS
 };
 
 static const struct {
@@ -40,6 +43,14 @@ static const struct {
     {"globex5gs_upf_native_accounting_stalls", "Worker accounting queue backpressure events"},
     {"globex5gs_upf_native_uplink_bytes", "Inner bytes written to N6 by worker"},
     {"globex5gs_upf_native_downlink_bytes", "Inner bytes sent on N3 by worker"},
+    {"globex5gs_upf_native_transmit_attempts", "Datagrams a worker offered for sending on N3"},
+    {"globex5gs_upf_native_transmit_sent", "Datagrams the kernel accepted from a worker on N3"},
+    {"globex5gs_upf_native_transmit_eagain", "Worker N3 transmit calls that found the send buffer full"},
+    {"globex5gs_upf_native_transmit_eintr", "Worker N3 transmit calls or waits a signal interrupted"},
+    {"globex5gs_upf_native_transmit_waits", "Worker waits for N3 send buffer space"},
+    {"globex5gs_upf_native_transmit_wait_timeouts", "Worker waits for N3 send buffer space that ran out"},
+    {"globex5gs_upf_native_transmit_errors", "Datagrams the kernel refused on their own"},
+    {"globex5gs_upf_native_transmit_drops", "Datagrams a worker could not send on N3"},
 };
 
 _Static_assert(GLBX_DP_RING_SIZE_VALID(RING_SIZE),
@@ -67,7 +78,10 @@ struct native_worker {
     unsigned int id;
     int n3, tun;
     glbx_dp_ring_t exceptions, accounting;
+    glbx_dp_tx_t tx;
     uint64_t counts[N_METRICS], exported[N_METRICS];
+    /* Control thread only: transmit counters at the last drop report. */
+    uint64_t reported[N_METRICS];
     ogs_metrics_inst_t *metrics[N_METRICS];
     /* The standard N3 counters (fivegs_ep_n3_gtp_*) for the packets this
      * worker forwards; exception packets are counted by gtp-path.c. The
@@ -90,7 +104,7 @@ static struct {
     upf_dp_state_t *state;
     upf_native_exception_cb exception;
     ogs_pfcp_dev_t *dev;
-    unsigned int count, ticks, receive_batch, transmit_batch;
+    unsigned int count, ticks, exports, receive_batch, transmit_batch;
     bool steering_attached;
 } native = {.pool = GLBX_DP_POOL_INITIALIZER};
 
@@ -375,9 +389,21 @@ exception:
 static void transmit_n3(struct native_worker *worker, struct mmsghdr messages[],
         unsigned int size, uint64_t count[])
 {
+    glbx_dp_tx_stats_t tx = {0};
     unsigned int i;
 
-    glbx_dp_send_batch(worker->n3, messages, size, size, &count[TX_BATCH]);
+    if (!size)
+        return;
+    glbx_dp_send_batch(&worker->tx, messages, size, &tx);
+    count[TX_BATCH] += tx.calls;
+    count[TX_ATTEMPTS] += tx.attempts;
+    count[TX_SENT] += tx.sent;
+    count[TX_EAGAIN] += tx.eagain;
+    count[TX_EINTR] += tx.eintr;
+    count[TX_WAITS] += tx.waits;
+    count[TX_WAIT_TIMEOUTS] += tx.wait_timeouts;
+    count[TX_ERRORS] += tx.errors;
+    count[TX_DROPS] += tx.dropped;
     for (i = 0; i < size; i++) {
         const uint8_t *gtp = messages[i].msg_hdr.msg_iov->iov_base;
 
@@ -584,10 +610,43 @@ static void export_n3(struct native_worker *worker)
     }
 }
 
+/* Name a worker that had to drop packets it could not send on N3, with
+ * what its transmit side saw since the last report. */
+static void report_transmit_drops(struct native_worker *worker)
+{
+    uint64_t now[N_METRICS];
+    unsigned int i;
+
+    for (i = TX_ATTEMPTS; i <= TX_DROPS; i++)
+        now[i] = __atomic_load_n(&worker->counts[i], __ATOMIC_RELAXED);
+    if (now[TX_DROPS] != worker->reported[TX_DROPS])
+        ogs_warn("UPF native worker %u could not send %llu of %llu N3 "
+                "datagrams: send buffer full %llu times, %llu of %llu "
+                "waits ran out, %llu refused, transmit_wait_us %u",
+                worker->id,
+                (unsigned long long)(now[TX_DROPS] -
+                    worker->reported[TX_DROPS]),
+                (unsigned long long)(now[TX_ATTEMPTS] -
+                    worker->reported[TX_ATTEMPTS]),
+                (unsigned long long)(now[TX_EAGAIN] -
+                    worker->reported[TX_EAGAIN]),
+                (unsigned long long)(now[TX_WAIT_TIMEOUTS] -
+                    worker->reported[TX_WAIT_TIMEOUTS]),
+                (unsigned long long)(now[TX_WAITS] -
+                    worker->reported[TX_WAITS]),
+                (unsigned long long)(now[TX_ERRORS] -
+                    worker->reported[TX_ERRORS]),
+                worker->tx.wait_usec);
+    for (i = TX_ATTEMPTS; i <= TX_DROPS; i++)
+        worker->reported[i] = now[i];
+}
+
 static void collect_native_metrics(void *unused)
 {
     unsigned int i, j;
     bool export = ++native.ticks >= 1000 / ACCOUNT_INTERVAL;
+    /* Drop reports follow every tenth export. */
+    bool report = export && ++native.exports >= 10;
 
     for (i = 0; i < native.count; i++) {
         struct native_worker *worker = native.workers[i];
@@ -605,9 +664,13 @@ static void collect_native_metrics(void *unused)
                 worker->exported[j] += delta;
             }
         }
+        if (report)
+            report_transmit_drops(worker);
     }
     if (export)
         native.ticks = 0;
+    if (report)
+        native.exports = 0;
     ogs_timer_start(native.timer, ogs_time_from_msec(ACCOUNT_INTERVAL));
 }
 
@@ -698,6 +761,7 @@ int upf_native_start(ogs_sock_t *const sockets[], ogs_pfcp_dev_t *dev,
     native.dev = dev;
     native.exception = exception;
     native.ticks = 0;
+    native.exports = 0;
     native.receive_batch = io->receive_batch;
     native.transmit_batch = io->transmit_batch;
     if (glbx_dp_pool_open(&native.pool) != OGS_OK)
@@ -733,6 +797,9 @@ int upf_native_start(ogs_sock_t *const sockets[], ogs_pfcp_dev_t *dev,
         native.count++;
         worker->id = i;
         worker->n3 = sockets[i]->fd;
+        worker->tx.fd = worker->n3;
+        worker->tx.batch = io->transmit_batch;
+        worker->tx.wait_usec = io->transmit_wait_us;
         worker->tun = i ? upf_native_tun_open(dev->ifname) : dev->fd;
         if (worker->tun < 0)
             goto fail;
@@ -758,10 +825,11 @@ int upf_native_start(ogs_sock_t *const sockets[], ogs_pfcp_dev_t *dev,
     ogs_timer_start(native.timer, ogs_time_from_msec(ACCOUNT_INTERVAL));
     glbx_dp_resume(&native.pool);
     ogs_info("UPF native socket backend, workers %u, N3 reuseport sockets %u, "
-            "N6 queues %u on %s, steering %s, receive batch %u, transmit batch %u",
+            "N6 queues %u on %s, steering %s, receive batch %u, transmit batch %u, "
+            "transmit wait %u us",
             io->workers, io->workers + 1, io->workers, dev->ifname,
             native.steering_attached ? "fixed" : io->workers == 1 ? "single-queue" : "kernel",
-            io->receive_batch, io->transmit_batch);
+            io->receive_batch, io->transmit_batch, io->transmit_wait_us);
     if (io->workers > 1 && !native.steering_attached)
         ogs_warn("Native UPF kernel TUN queue selection can reorder a flow");
     return OGS_OK;

@@ -13,6 +13,7 @@ enum {
     SEEN_TRANSMIT_BUFFER = 1U << 4,
     SEEN_WORKERS = 1U << 5,
     SEEN_CPU_AFFINITY = 1U << 6,
+    SEEN_TRANSMIT_WAIT = 1U << 7,
 };
 
 static const struct number_setting {
@@ -31,6 +32,9 @@ static const struct number_setting {
         offsetof(glbx_dp_io_config_t, transmit_buffer) },
     { "workers", SEEN_WORKERS, 1, GLBX_DP_MAX_WORKERS,
         offsetof(glbx_dp_io_config_t, workers) },
+    { "transmit_wait_us", SEEN_TRANSMIT_WAIT, 0,
+        GLBX_DP_MAX_TRANSMIT_WAIT_USEC,
+        offsetof(glbx_dp_io_config_t, transmit_wait_us) },
 };
 
 void glbx_dp_io_config_init(glbx_dp_io_config_t *io)
@@ -96,7 +100,8 @@ static const struct number_setting *find_number_setting(const char *key)
 static int settle(glbx_dp_io_config_t *io, unsigned int seen,
         const glbx_dp_io_options_t *options)
 {
-    unsigned int native_only = SEEN_WORKERS | SEEN_CPU_AFFINITY;
+    unsigned int native_only =
+        SEEN_WORKERS | SEEN_CPU_AFFINITY | SEEN_TRANSMIT_WAIT;
 
     if (!options->socket_batches)
         native_only |= SEEN_RECEIVE_BATCH | SEEN_TRANSMIT_BATCH;
@@ -104,10 +109,12 @@ static int settle(glbx_dp_io_config_t *io, unsigned int seen,
         if (seen & native_only)
             ogs_warn("The %s socket backend ignores the native settings %s",
                     options->name, options->socket_batches ?
-                    "workers and cpu_affinity" :
-                    "workers, cpu_affinity, receive_batch and transmit_batch");
+                    "workers, cpu_affinity and transmit_wait_us" :
+                    "workers, cpu_affinity, transmit_wait_us, receive_batch "
+                    "and transmit_batch");
         io->workers = 0;
         io->affinity_count = 0;
+        io->transmit_wait_us = 0;
         if (!options->socket_batches) {
             io->receive_batch = 1;
             io->transmit_batch = 1;
@@ -130,6 +137,8 @@ static int settle(glbx_dp_io_config_t *io, unsigned int seen,
         io->receive_batch = GLBX_DP_NATIVE_BATCH;
     if (io->native && !(seen & SEEN_TRANSMIT_BATCH))
         io->transmit_batch = GLBX_DP_NATIVE_BATCH;
+    if (io->native && !(seen & SEEN_TRANSMIT_WAIT))
+        io->transmit_wait_us = GLBX_DP_TRANSMIT_WAIT_USEC;
     return OGS_OK;
 }
 

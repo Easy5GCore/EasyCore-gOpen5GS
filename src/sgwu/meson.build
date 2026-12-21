@@ -37,7 +37,7 @@ libsgwu_sources = files('''
     sgwu-sm.c
 '''.split())
 
-libsgwu_deps = [libpfcp_dep, libdataplane_dep]
+libsgwu_deps = [libpfcp_dep, libdataplane_dep, libmetrics_dep]
 if host_system == 'linux'
     libsgwu_sources += files(
         'dataplane/relay.h',

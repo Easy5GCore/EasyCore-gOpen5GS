@@ -68,14 +68,48 @@ bool glbx_dp_wait_transmitted(int fd, ogs_time_t deadline);
 struct mmsghdr;
 
 /*
- * Send count prepared datagrams on a worker socket without blocking, at
- * most batch per system call, counting the calls in *calls. Under a full
- * socket buffer the rest are dropped; a datagram the kernel refuses alone
- * is skipped. Afterwards msg_len is the bytes sent, or 0 for a datagram
- * that was not. Returns the number sent.
+ * Transmit counters for one worker socket. glbx_dp_send_batch() adds to
+ * them; the caller publishes them to readers on other threads.
  */
-unsigned int glbx_dp_send_batch(int fd, struct mmsghdr *messages,
-        unsigned int count, unsigned int batch, uint64_t *calls);
+typedef struct glbx_dp_tx_stats_s {
+    uint64_t calls;         /* sendmmsg() system calls */
+    uint64_t attempts;      /* datagrams offered for sending */
+    uint64_t sent;          /* datagrams the kernel accepted */
+    uint64_t eagain;        /* calls refused because the socket buffer was full */
+    uint64_t eintr;         /* calls or waits a signal interrupted */
+    uint64_t waits;         /* waits for socket buffer space */
+    uint64_t wait_timeouts; /* waits that ended without space */
+    uint64_t errors;        /* datagrams the kernel refused on their own */
+    uint64_t dropped;       /* datagrams not sent, errors included */
+} glbx_dp_tx_stats_t;
+
+/* The transmit side of one worker socket, used by its worker alone. */
+typedef struct glbx_dp_tx_s {
+    int fd;
+    unsigned int batch;     /* most datagrams per system call */
+    /* The longest time one glbx_dp_send_batch() call waits for socket
+     * buffer space, in microseconds. 0 never waits. */
+    unsigned int wait_usec;
+    /* A wait ran out and no datagram has been sent since: the next full
+     * buffer drops at once instead of waiting again. */
+    bool congested;
+} glbx_dp_tx_t;
+
+/*
+ * Send count prepared datagrams on a worker socket in order, at most
+ * tx->batch per system call. A full socket buffer (EAGAIN) is transient
+ * backpressure from the transmit queue below the socket: the call waits
+ * until the kernel reports buffer space and sends the rest, in the same
+ * order, for at most tx->wait_usec in total. Whatever is still unsent then
+ * is dropped, and the socket counts as congested until a datagram leaves,
+ * so a stuck interface costs one wait rather than one per call. The caller
+ * keeps no queue: while it waits, new packets stay in its receive socket's
+ * bounded buffer. A datagram the kernel refuses on its own is skipped.
+ * Afterwards msg_len is the bytes sent, or 0 for a datagram that was not.
+ * Adds to *stats and returns the number sent.
+ */
+unsigned int glbx_dp_send_batch(glbx_dp_tx_t *tx, struct mmsghdr *messages,
+        unsigned int count, glbx_dp_tx_stats_t *stats);
 
 #ifdef __cplusplus
 }

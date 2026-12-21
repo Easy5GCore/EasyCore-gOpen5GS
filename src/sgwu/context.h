@@ -23,6 +23,7 @@
 #include "ogs-gtp.h"
 #include "ogs-pfcp.h"
 #include "ogs-app.h"
+#include "ogs-metrics.h"
 #include "glbx-dataplane.h"
 
 #include "timer.h"

@@ -6,6 +6,7 @@
 #include "socket-group.h"
 #include "pool.h"
 
+#include <poll.h>
 #include <sys/socket.h>
 
 void glbx_dp_socket_group_close(ogs_sock_t *worker_socks[],
@@ -21,32 +22,87 @@ void glbx_dp_socket_group_close(ogs_sock_t *worker_socks[],
     }
 }
 
-unsigned int glbx_dp_send_batch(int fd, struct mmsghdr *messages,
-        unsigned int count, unsigned int batch, uint64_t *calls)
-{
-    unsigned int offset = 0, sent_total = 0, i;
-    bool interrupted = false;
+/* Consecutive interrupted calls retried before the rest is dropped. */
+#define MAX_INTERRUPTS 4
 
+/*
+ * Wait until the socket buffer has room again, or until *deadline, which
+ * the first wait of a glbx_dp_send_batch() call sets. Linux reports a UDP
+ * socket writable once half its send buffer is free again, so a successful
+ * wait is always followed by a send that makes progress.
+ */
+static bool wait_for_space(glbx_dp_tx_t *tx, ogs_time_t *deadline,
+        glbx_dp_tx_stats_t *stats)
+{
+    struct pollfd socket_space = {tx->fd, POLLOUT, 0};
+    ogs_time_t now;
+
+    if (!tx->wait_usec || tx->congested)
+        return false;
+    now = ogs_get_monotonic_time();
+    if (!*deadline)
+        *deadline = now + tx->wait_usec;
+    stats->waits++;
+    while (now < *deadline) {
+        ogs_time_t left = *deadline - now;
+        struct timespec timeout = {
+            .tv_sec = left / OGS_USEC_PER_SEC,
+            .tv_nsec = (left % OGS_USEC_PER_SEC) * 1000,
+        };
+        int ready = ppoll(&socket_space, 1, &timeout, NULL);
+
+        if (ready > 0)
+            return (socket_space.revents & POLLOUT) != 0;
+        if (ready < 0) {
+            if (errno != EINTR)
+                return false;
+            stats->eintr++;
+        }
+        now = ogs_get_monotonic_time();
+    }
+    stats->wait_timeouts++;
+    tx->congested = true;
+    return false;
+}
+
+unsigned int glbx_dp_send_batch(glbx_dp_tx_t *tx, struct mmsghdr *messages,
+        unsigned int count, glbx_dp_tx_stats_t *stats)
+{
+    unsigned int offset = 0, sent_total = 0, interrupts = 0, i;
+    ogs_time_t deadline = 0;
+
+    stats->attempts += count;
     while (offset < count) {
         int sent;
 
-        (*calls)++;
-        sent = sendmmsg(fd, messages + offset, ogs_min(count - offset, batch),
-                MSG_DONTWAIT);
+        stats->calls++;
+        sent = sendmmsg(tx->fd, messages + offset,
+                ogs_min(count - offset, tx->batch), MSG_DONTWAIT);
         if (sent > 0) {
             offset += sent;
             sent_total += sent;
-            interrupted = false;
-        } else if (sent < 0 && errno == EINTR && !interrupted) {
-            interrupted = true;
-        } else if (!sent || errno == EAGAIN || errno == EINTR) {
+            interrupts = 0;
+            tx->congested = false;
+        } else if (sent == 0) {
             break;
+        } else if (errno == EINTR) {
+            stats->eintr++;
+            if (++interrupts > MAX_INTERRUPTS)
+                break;
+        } else if (errno == EAGAIN) {
+            stats->eagain++;
+            if (!wait_for_space(tx, &deadline, stats))
+                break;
         } else {
+            /* Refused on its own, such as EMSGSIZE: the rest can go. */
+            stats->errors++;
             messages[offset++].msg_len = 0;
         }
     }
     for (i = offset; i < count; i++)
         messages[i].msg_len = 0;
+    stats->sent += sent_total;
+    stats->dropped += count - sent_total;
     return sent_total;
 }
 

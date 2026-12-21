@@ -19,6 +19,9 @@ typedef struct glbx_dp_io_config_s {
     unsigned int transmit_batch;
     unsigned int receive_buffer;    /* Bytes requested, 0 keeps the default */
     unsigned int transmit_buffer;
+    /* Native only: microseconds a worker waits per transmit call for
+     * send buffer space before it drops, 0 drops at once */
+    unsigned int transmit_wait_us;
     unsigned int workers;           /* Native only, 0 sizes automatically */
     unsigned int affinity_count;    /* Native only */
     unsigned int cpu_affinity[GLBX_DP_MAX_WORKERS];

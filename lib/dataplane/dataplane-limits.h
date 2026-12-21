@@ -20,6 +20,11 @@
 /* The largest socket buffer a configuration may request, in bytes. */
 #define GLBX_DP_MAX_SOCKET_BUFFER (16U * 1024 * 1024)
 
+/* How long, in microseconds, a native worker waits for send buffer space
+ * per transmit call by default, and the most a configuration may set. */
+#define GLBX_DP_TRANSMIT_WAIT_USEC 2000
+#define GLBX_DP_MAX_TRANSMIT_WAIT_USEC 100000
+
 /* The highest CPU number cpu_affinity accepts: glibc's CPU_SETSIZE - 1. */
 #define GLBX_DP_MAX_CPU 1023
 

@@ -51,14 +51,36 @@ static void test_defaults(abts_case *tc, void *data)
     ABTS_INT_EQUAL(tc, 1, io.receive_batch);
     ABTS_INT_EQUAL(tc, 1, io.transmit_batch);
     ABTS_INT_EQUAL(tc, 0, io.workers);
+    ABTS_INT_EQUAL(tc, 0, io.transmit_wait_us);
 
     ABTS_INT_EQUAL(tc, OGS_OK, parse(tc, "performance: {backend: native}",
                 &sgwu_options, &io));
     ABTS_TRUE(tc, io.native);
     ABTS_INT_EQUAL(tc, GLBX_DP_NATIVE_BATCH, io.receive_batch);
     ABTS_INT_EQUAL(tc, GLBX_DP_NATIVE_BATCH, io.transmit_batch);
+    ABTS_INT_EQUAL(tc, GLBX_DP_TRANSMIT_WAIT_USEC, io.transmit_wait_us);
     ABTS_INT_EQUAL(tc, 0, io.workers);
     ABTS_INT_EQUAL(tc, 0, io.affinity_count);
+}
+
+/* Native workers wait for send buffer space unless told not to. */
+static void test_transmit_wait(abts_case *tc, void *data)
+{
+    glbx_dp_io_config_t io;
+
+    ABTS_INT_EQUAL(tc, OGS_OK, parse(tc,
+                "performance: {backend: native, transmit_wait_us: 0}",
+                &sgwu_options, &io));
+    ABTS_INT_EQUAL(tc, 0, io.transmit_wait_us);
+    ABTS_INT_EQUAL(tc, OGS_OK, parse(tc,
+                "performance: {backend: native, transmit_wait_us: 100000}",
+                &upf_options, &io));
+    ABTS_INT_EQUAL(tc, GLBX_DP_MAX_TRANSMIT_WAIT_USEC, io.transmit_wait_us);
+    /* The socket backend never waits. */
+    ABTS_INT_EQUAL(tc, OGS_OK, parse(tc,
+                "performance: {backend: socket, transmit_wait_us: 500}",
+                &upf_options, &io));
+    ABTS_INT_EQUAL(tc, 0, io.transmit_wait_us);
 }
 
 static void test_native(abts_case *tc, void *data)
@@ -126,6 +148,8 @@ static void test_invalid(abts_case *tc, void *data)
         "performance: {receive_batch: 8, receive_batch: 8}",
         "performance: {receive_batch: 0}",
         "performance: {transmit_batch: 33}",
+        "performance: {transmit_wait_us: 100001}",
+        "performance: {transmit_wait_us: 1, transmit_wait_us: 1}",
         "performance: {receive_buffer: 16777217}",
         "performance: {workers: 33}",
         "performance: {workers: -1}",
@@ -190,6 +214,7 @@ abts_suite *test_dataplane_io_config(abts_suite *suite)
 
     abts_run_test(suite, test_defaults, NULL);
     abts_run_test(suite, test_native, NULL);
+    abts_run_test(suite, test_transmit_wait, NULL);
     abts_run_test(suite, test_socket_ignores_native, NULL);
     abts_run_test(suite, test_invalid, NULL);
     abts_run_test(suite, test_own_key, NULL);

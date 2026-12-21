@@ -7,6 +7,7 @@
 #include "state.h"
 #include "glbx-dataplane.h"
 
+#include <limits.h>
 #include <poll.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -38,19 +39,58 @@
  * before it is sent anyway. */
 #define MARKER_RECHECK_MSEC 1
 #define MARKER_HOLD_MSEC 20
+/* How often the worker counters reach the metrics, and how often a worker
+ * that dropped packets it could not send is reported in the log. */
+#define EXPORT_MSEC 1000
+#define REPORT_EXPORTS 10
 
 _Static_assert(GLBX_DP_RING_SIZE_VALID(RING_SIZE),
         "ring slots wrap with the free-running indexes");
 
-/* EXCEPTION counts packets handed to the owner's reference path. */
+/* EXCEPTION counts packets handed to the owner's reference path. DROP
+ * counts every packet a worker lost, TX_DROPS those it could not send.
+ * TX_BATCH to TX_DROPS mirror glbx_dp_tx_stats_t. */
 enum relay_count {
     UPLINK, DOWNLINK, UPLINK_BYTES, DOWNLINK_BYTES, EXCEPTION, DROP,
-    RX_BATCH, TX_BATCH, N_COUNTS
+    RX_BATCH, TX_BATCH, TX_ATTEMPTS, TX_SENT, TX_EAGAIN, TX_EINTR, TX_WAITS,
+    TX_WAIT_TIMEOUTS, TX_ERRORS, TX_DROPS, N_COUNTS
 };
 
-static const char *const count_name[N_COUNTS] = {
-    "uplink", "downlink", "uplink_bytes", "downlink_bytes", "exceptions",
-    "drops", "receive_batches", "transmit_batches",
+static const struct {
+    const char *name, *metric, *description;
+} count_info[N_COUNTS] = {
+    {"uplink", "globex5gs_sgwu_relay_uplink_packets",
+        "G-PDUs relayed toward the PGW-U by worker"},
+    {"downlink", "globex5gs_sgwu_relay_downlink_packets",
+        "G-PDUs relayed toward the eNB by worker"},
+    {"uplink_bytes", "globex5gs_sgwu_relay_uplink_bytes",
+        "Payload bytes relayed toward the PGW-U by worker"},
+    {"downlink_bytes", "globex5gs_sgwu_relay_downlink_bytes",
+        "Payload bytes relayed toward the eNB by worker"},
+    {"exceptions", "globex5gs_sgwu_relay_exception_packets",
+        "Packets handed to the reference path by worker"},
+    {"drops", "globex5gs_sgwu_relay_drops",
+        "Packets lost by worker, transmit drops included"},
+    {"receive_batches", "globex5gs_sgwu_relay_receive_batches",
+        "Worker GTP-U receive calls"},
+    {"transmit_batches", "globex5gs_sgwu_relay_transmit_batches",
+        "Worker GTP-U transmit calls"},
+    {"transmit_attempts", "globex5gs_sgwu_relay_transmit_attempts",
+        "Datagrams a worker offered for sending"},
+    {"transmit_sent", "globex5gs_sgwu_relay_transmit_sent",
+        "Datagrams the kernel accepted from a worker"},
+    {"transmit_eagain", "globex5gs_sgwu_relay_transmit_eagain",
+        "Worker transmit calls that found the send buffer full"},
+    {"transmit_eintr", "globex5gs_sgwu_relay_transmit_eintr",
+        "Worker transmit calls or waits a signal interrupted"},
+    {"transmit_waits", "globex5gs_sgwu_relay_transmit_waits",
+        "Worker waits for send buffer space"},
+    {"transmit_wait_timeouts", "globex5gs_sgwu_relay_transmit_wait_timeouts",
+        "Worker waits for send buffer space that ran out"},
+    {"transmit_errors", "globex5gs_sgwu_relay_transmit_errors",
+        "Datagrams the kernel refused on their own"},
+    {"transmit_drops", "globex5gs_sgwu_relay_transmit_drops",
+        "Datagrams a worker could not send"},
 };
 
 struct exception_packet {
@@ -68,7 +108,11 @@ struct relay_worker {
     /* Owner only: the newest epoch this worker is known to have passed. */
     uint64_t passed_epoch;
     glbx_dp_ring_t exceptions;
+    glbx_dp_tx_t tx;
     uint64_t counts[N_COUNTS];
+    /* Owner only: what the metrics and the drop report have seen. */
+    uint64_t exported[N_COUNTS], reported[N_COUNTS];
+    ogs_metrics_inst_t *metrics[N_COUNTS];
     struct exception_packet exception_data[RING_SIZE];
     uint8_t packets[GLBX_DP_MAX_BATCH][PACKET_SPACE];
 };
@@ -102,7 +146,44 @@ static struct {
     uint64_t marker_epoch;
     ogs_list_t held_markers;
     ogs_timer_t *marker_timer;
+
+    ogs_timer_t *export_timer;
+    unsigned int exports;
 } native = {.pool = GLBX_DP_POOL_INITIALIZER};
+
+/* A Prometheus metric cannot be unregistered, so the metrics outlive a
+ * stopped relay and its next start adds to them. The metrics context
+ * frees them. */
+static struct {
+    bool created;
+    ogs_metrics_spec_t *spec[N_COUNTS];
+    ogs_metrics_inst_t *inst[GLBX_DP_MAX_WORKERS][N_COUNTS];
+} metrics;
+
+static void create_metrics(unsigned int workers)
+{
+    const char *labels[] = {"worker"};
+    unsigned int i, j;
+
+    if (!metrics.created) {
+        for (j = 0; j < N_COUNTS; j++)
+            metrics.spec[j] = ogs_metrics_spec_new(ogs_metrics_self(),
+                    OGS_METRICS_METRIC_TYPE_COUNTER, count_info[j].metric,
+                    count_info[j].description, 0, 1, labels, NULL);
+        metrics.created = true;
+    }
+    for (i = 0; i < workers; i++) {
+        char label[12];
+        const char *values[] = {label};
+
+        snprintf(label, sizeof(label), "%u", i);
+        for (j = 0; j < N_COUNTS; j++) {
+            if (metrics.spec[j] && !metrics.inst[i][j])
+                metrics.inst[i][j] =
+                    ogs_metrics_inst_new(metrics.spec[j], 1, values);
+        }
+    }
+}
 
 static unsigned int read_be16(const uint8_t *data)
 {
@@ -159,10 +240,21 @@ static void enqueue_exception(struct relay_worker *worker, const uint8_t *data,
 static void transmit(struct relay_worker *worker, struct mmsghdr messages[],
         const unsigned int direction[], unsigned int size, uint64_t count[])
 {
+    glbx_dp_tx_stats_t tx = {0};
     unsigned int i;
 
-    glbx_dp_send_batch(worker->sock, messages, size, native.transmit_batch,
-            &count[TX_BATCH]);
+    if (!size)
+        return;
+    glbx_dp_send_batch(&worker->tx, messages, size, &tx);
+    count[TX_BATCH] += tx.calls;
+    count[TX_ATTEMPTS] += tx.attempts;
+    count[TX_SENT] += tx.sent;
+    count[TX_EAGAIN] += tx.eagain;
+    count[TX_EINTR] += tx.eintr;
+    count[TX_WAITS] += tx.waits;
+    count[TX_WAIT_TIMEOUTS] += tx.wait_timeouts;
+    count[TX_ERRORS] += tx.errors;
+    count[TX_DROPS] += tx.dropped;
     for (i = 0; i < size; i++) {
         bool uplink = direction[i] == SGWU_DP_UPLINK;
 
@@ -417,6 +509,71 @@ static void drain_native_events(short when, ogs_socket_t fd, void *unused)
     release_markers();
 }
 
+static uint64_t load_count(struct relay_worker *worker, unsigned int i)
+{
+    return __atomic_load_n(&worker->counts[i], __ATOMIC_RELAXED);
+}
+
+/* Name a worker that had to drop packets it could not send, at most once
+ * per report interval, with what its transmit side saw meanwhile. */
+static void report_transmit_drops(struct relay_worker *worker)
+{
+    uint64_t now[N_COUNTS];
+    unsigned int i;
+
+    for (i = TX_BATCH; i <= TX_DROPS; i++)
+        now[i] = load_count(worker, i);
+    if (now[TX_DROPS] != worker->reported[TX_DROPS])
+        ogs_warn("SGW-U relay worker %u could not send %llu of %llu "
+                "datagrams in %d s: send buffer full %llu times, "
+                "%llu of %llu waits ran out, %llu refused, "
+                "transmit_wait_us %u",
+                worker->id,
+                (unsigned long long)(now[TX_DROPS] -
+                    worker->reported[TX_DROPS]),
+                (unsigned long long)(now[TX_ATTEMPTS] -
+                    worker->reported[TX_ATTEMPTS]),
+                EXPORT_MSEC * REPORT_EXPORTS / 1000,
+                (unsigned long long)(now[TX_EAGAIN] -
+                    worker->reported[TX_EAGAIN]),
+                (unsigned long long)(now[TX_WAIT_TIMEOUTS] -
+                    worker->reported[TX_WAIT_TIMEOUTS]),
+                (unsigned long long)(now[TX_WAITS] -
+                    worker->reported[TX_WAITS]),
+                (unsigned long long)(now[TX_ERRORS] -
+                    worker->reported[TX_ERRORS]),
+                worker->tx.wait_usec);
+    for (i = TX_BATCH; i <= TX_DROPS; i++)
+        worker->reported[i] = now[i];
+}
+
+static void export_counts(void *unused)
+{
+    bool report = ++native.exports >= REPORT_EXPORTS;
+    unsigned int i, j;
+
+    for (i = 0; i < native.count; i++) {
+        struct relay_worker *worker = native.workers[i];
+
+        for (j = 0; j < N_COUNTS; j++) {
+            uint64_t total = load_count(worker, j);
+
+            while (worker->metrics[j] && total != worker->exported[j]) {
+                int delta = ogs_min(total - worker->exported[j],
+                        (uint64_t)INT_MAX);
+
+                ogs_metrics_inst_add(worker->metrics[j], delta);
+                worker->exported[j] += delta;
+            }
+        }
+        if (report)
+            report_transmit_drops(worker);
+    }
+    if (report)
+        native.exports = 0;
+    ogs_timer_start(native.export_timer, ogs_time_from_msec(EXPORT_MSEC));
+}
+
 int sgwu_native_resolve_workers(void)
 {
     glbx_dp_io_config_t *io = &sgwu_self()->io;
@@ -520,8 +677,11 @@ int sgwu_native_start(ogs_sock_t *const sockets[], ogs_sock_t *control,
             native.pool.notify, drain_native_events, NULL);
     native.marker_timer = ogs_timer_add(ogs_app()->timer_mgr,
             release_timer, NULL);
-    if (!native.poll || !native.marker_timer)
+    native.export_timer = ogs_timer_add(ogs_app()->timer_mgr,
+            export_counts, NULL);
+    if (!native.poll || !native.marker_timer || !native.export_timer)
         goto fail;
+    create_metrics(io->workers);
 
     for (i = 0; i < io->workers; i++) {
         struct relay_worker *worker = NULL;
@@ -539,6 +699,10 @@ int sgwu_native_start(ogs_sock_t *const sockets[], ogs_sock_t *control,
         native.count++;
         worker->id = i;
         worker->sock = sockets[i]->fd;
+        worker->tx.fd = worker->sock;
+        worker->tx.batch = io->transmit_batch;
+        worker->tx.wait_usec = io->transmit_wait_us;
+        memcpy(worker->metrics, metrics.inst[i], sizeof(worker->metrics));
         if (glbx_dp_pool_spawn(&native.pool, i, "glbx-relay",
                     io->affinity_count ? (int)io->cpu_affinity[i] : -1,
                     relay_main, worker) != OGS_OK)
@@ -549,9 +713,12 @@ int sgwu_native_start(ogs_sock_t *const sockets[], ogs_sock_t *control,
     if (!native.state)
         goto fail;
     glbx_dp_resume(&native.pool);
+    ogs_timer_start(native.export_timer, ogs_time_from_msec(EXPORT_MSEC));
     ogs_info("SGW-U native relay backend, workers %u, GTP-U reuseport "
-            "sockets %u, receive batch %u, transmit batch %u",
-            io->workers, io->workers + 1, io->receive_batch, io->transmit_batch);
+            "sockets %u, receive batch %u, transmit batch %u, "
+            "transmit wait %u us",
+            io->workers, io->workers + 1, io->receive_batch,
+            io->transmit_batch, io->transmit_wait_us);
     return OGS_OK;
 
 fail:
@@ -575,14 +742,19 @@ void sgwu_native_stop(void)
         ogs_timer_delete(native.marker_timer);
         native.marker_timer = NULL;
     }
+    if (native.export_timer) {
+        ogs_timer_delete(native.export_timer);
+        native.export_timer = NULL;
+    }
+    native.exports = 0;
     for (i = 0; i < native.count; i++) {
         struct relay_worker *worker = native.workers[i];
-        char summary[256];
+        char summary[512];
         int used = 0;
 
         for (j = 0; j < N_COUNTS && used < (int)sizeof(summary); j++)
             used += snprintf(summary + used, sizeof(summary) - used, " %s %llu",
-                    count_name[j], (unsigned long long)worker->counts[j]);
+                    count_info[j].name, (unsigned long long)worker->counts[j]);
         ogs_info("SGW-U relay worker %u:%s", i, summary);
         free(worker);
         native.workers[i] = NULL;
