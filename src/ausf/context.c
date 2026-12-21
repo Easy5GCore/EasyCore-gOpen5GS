@@ -114,6 +114,8 @@ int ausf_context_parse_config(void)
                     /* handle config in sbi library */
                 } else if (!strcmp(ausf_key, "discovery")) {
                     /* handle config in sbi library */
+                } else if (!strcmp(ausf_key, "metrics")) {
+                    /* handle config in metrics library */
                 } else
                     ogs_warn("unknown key `%s`", ausf_key);
             }
@@ -152,6 +154,7 @@ ausf_ue_t *ausf_ue_add(char *suci)
     ogs_fsm_init(&ausf_ue->sm, ausf_ue_state_initial, ausf_ue_state_final, &e);
 
     ogs_list_add(&self.ausf_ue_list, ausf_ue);
+    ausf_metrics_inst_global_inc(AUSF_METR_GAUGE_UE_CONTEXTS);
 
     return ausf_ue;
 }
@@ -163,6 +166,7 @@ void ausf_ue_remove(ausf_ue_t *ausf_ue)
     ogs_assert(ausf_ue);
 
     ogs_list_remove(&self.ausf_ue_list, ausf_ue);
+    ausf_metrics_inst_global_dec(AUSF_METR_GAUGE_UE_CONTEXTS);
 
     memset(&e, 0, sizeof(e));
     e.ausf_ue_id = ausf_ue->id;

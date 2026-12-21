@@ -341,6 +341,7 @@ bool ausf_nudm_ueau_handle_result_confirmation_inform(ausf_ue_t *ausf_ue,
         /* A failed confirmation has no key or auth-event URI to retain. */
         ConfirmationDataResponse.auth_result =
             OpenAPI_auth_result_AUTHENTICATION_FAILURE;
+        ausf_metrics_inst_global_inc(AUSF_METR_CTR_UE_AUTH_FAIL);
         goto send_response;
     }
 
@@ -374,6 +375,7 @@ bool ausf_nudm_ueau_handle_result_confirmation_inform(ausf_ue_t *ausf_ue,
 
     ConfirmationDataResponse.auth_result =
         OpenAPI_auth_result_AUTHENTICATION_SUCCESS;
+    ausf_metrics_inst_global_inc(AUSF_METR_CTR_UE_AUTH_SUCC);
     /* TS 33.501 6.1.3.2.0: disclose SUPI and Kseaf only after RES*
      * matches XRES*. */
     ConfirmationDataResponse.supi = ausf_ue->supi;

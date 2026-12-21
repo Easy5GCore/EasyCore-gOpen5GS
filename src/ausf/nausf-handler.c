@@ -32,6 +32,8 @@ bool ausf_nausf_auth_handle_authenticate(ausf_ue_t *ausf_ue,
     ogs_assert(stream);
     ogs_assert(recvmsg);
 
+    ausf_metrics_inst_global_inc(AUSF_METR_CTR_UE_AUTH_REQ);
+
     AuthenticationInfo = recvmsg->AuthenticationInfo;
     if (!AuthenticationInfo) {
         ogs_error("[%s] No AuthenticationInfo", ausf_ue->suci);
