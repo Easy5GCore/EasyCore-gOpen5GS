@@ -18,6 +18,7 @@
  */
 
 #include "sbi-path.h"
+#include "metrics.h"
 
 static ogs_thread_t *thread;
 static void udm_main(void *data);
@@ -31,6 +32,8 @@ int udm_initialize(void)
     rv = ogs_app_parse_local_conf(APP_NAME);
     if (rv != OGS_OK) return rv;
 
+    udm_metrics_init();
+
     ogs_sbi_context_init(OpenAPI_nf_type_UDM);
     udm_context_init();
 
@@ -41,8 +44,13 @@ int udm_initialize(void)
     rv = ogs_sbi_context_parse_config(APP_NAME, "nrf", "scp");
     if (rv != OGS_OK) return rv;
 
+    rv = ogs_metrics_context_parse_config(APP_NAME);
+    if (rv != OGS_OK) return rv;
+
     rv = udm_context_parse_config();
     if (rv != OGS_OK) return rv;
+
+    ogs_metrics_context_open(ogs_metrics_self());
 
     rv = udm_sbi_open();
     if (rv != OGS_OK) return rv;
@@ -65,8 +73,12 @@ void udm_terminate(void)
 
     udm_sbi_close();
 
+    ogs_metrics_context_close(ogs_metrics_self());
+
     udm_context_final();
     ogs_sbi_context_final();
+
+    udm_metrics_final();
 }
 
 static void udm_main(void *data)

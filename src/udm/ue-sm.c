@@ -80,7 +80,10 @@ void udm_ue_state_operational(ogs_fsm_t *s, udm_event_t *e)
             CASE(OGS_SBI_HTTP_METHOD_POST)
                 SWITCH(message->h.resource.component[1])
                 CASE(OGS_SBI_RESOURCE_NAME_SECURITY_INFORMATION)
-                    udm_nudm_ueau_handle_get(udm_ue, stream, message);
+                    udm_metrics_inst_global_inc(UDM_METR_CTR_UEAU_GET_REQ);
+                    if (!udm_nudm_ueau_handle_get(udm_ue, stream, message))
+                        udm_metrics_inst_global_inc(
+                                UDM_METR_CTR_UEAU_GET_FAIL);
                     break;
                 CASE(OGS_SBI_RESOURCE_NAME_AUTH_EVENTS)
                     udm_nudm_ueau_handle_result_confirmation_inform(
@@ -127,8 +130,12 @@ void udm_ue_state_operational(ogs_fsm_t *s, udm_event_t *e)
             CASE(OGS_SBI_HTTP_METHOD_PUT)
                 SWITCH(message->h.resource.component[1])
                 CASE(OGS_SBI_RESOURCE_NAME_REGISTRATIONS)
-                    udm_nudm_uecm_handle_amf_registration(
-                            udm_ue, stream, message);
+                    udm_metrics_inst_global_inc(
+                            UDM_METR_CTR_UECM_AMF_REG_REQ);
+                    if (!udm_nudm_uecm_handle_amf_registration(
+                            udm_ue, stream, message))
+                        udm_metrics_inst_global_inc(
+                                UDM_METR_CTR_UECM_AMF_REG_FAIL);
                     break;
 
                 DEFAULT
@@ -252,6 +259,7 @@ void udm_ue_state_operational(ogs_fsm_t *s, udm_event_t *e)
                     break;
 
                 CASE(OGS_SBI_RESOURCE_NAME_UE_CONTEXT_IN_SMF_DATA)
+                    udm_metrics_inst_global_inc(UDM_METR_CTR_SDM_GET_REQ);
                     udm_nudm_sdm_handle_subscription_provisioned(
                             udm_ue, stream, message);
                     break;

@@ -131,6 +131,8 @@ int udm_context_parse_config(void)
                     /* handle config in sbi library */
                 } else if (!strcmp(udm_key, "discovery")) {
                     /* handle config in sbi library */
+                } else if (!strcmp(udm_key, "metrics")) {
+                    /* handle config in metrics library */
                 } else if (!strcmp(udm_key, "hnet")) {
                     rv = ogs_sbi_context_parse_hnet_config(&udm_iter);
                     if (rv != OGS_OK) return rv;
@@ -195,6 +197,7 @@ udm_ue_t *udm_ue_add(char *suci)
     ogs_fsm_init(&udm_ue->sm, udm_ue_state_initial, udm_ue_state_final, &e);
 
     ogs_list_add(&self.udm_ue_list, udm_ue);
+    udm_metrics_inst_global_inc(UDM_METR_GAUGE_UE_CONTEXTS);
 
     return udm_ue;
 }
@@ -206,6 +209,7 @@ void udm_ue_remove(udm_ue_t *udm_ue)
     ogs_assert(udm_ue);
 
     ogs_list_remove(&self.udm_ue_list, udm_ue);
+    udm_metrics_inst_global_dec(UDM_METR_GAUGE_UE_CONTEXTS);
 
     memset(&e, 0, sizeof(e));
     e.udm_ue_id = udm_ue->id;
@@ -344,6 +348,7 @@ udm_sess_t *udm_sess_add(udm_ue_t *udm_ue, uint8_t psi)
     ogs_fsm_init(&sess->sm, udm_sess_state_initial, udm_sess_state_final, &e);
 
     ogs_list_add(&udm_ue->sess_list, sess);
+    udm_metrics_inst_global_inc(UDM_METR_GAUGE_SESSIONS);
 
     return sess;
 }
@@ -358,6 +363,7 @@ void udm_sess_remove(udm_sess_t *sess)
     ogs_assert(udm_ue);
 
     ogs_list_remove(&udm_ue->sess_list, sess);
+    udm_metrics_inst_global_dec(UDM_METR_GAUGE_SESSIONS);
 
     memset(&e, 0, sizeof(e));
     e.sess_id = sess->id;
