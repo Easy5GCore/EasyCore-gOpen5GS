@@ -1430,6 +1430,9 @@ ogs_session_t *mme_session_find_by_apn(mme_ue_t *mme_ue, const char *apn);
 ogs_session_t *mme_default_session(mme_ue_t *mme_ue);
 
 int mme_find_served_tai(ogs_eps_tai_t *tai);
+#define MME_MAX_NUM_OF_UE_TAI           256
+int mme_ue_registered_tai_list(
+        mme_ue_t *mme_ue, ogs_eps_tai_t *tais, int max);
 
 mme_m_tmsi_t *mme_m_tmsi_alloc(void);
 int mme_m_tmsi_free(mme_m_tmsi_t *tmsi);

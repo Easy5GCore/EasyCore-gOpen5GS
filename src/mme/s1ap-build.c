@@ -1929,6 +1929,8 @@ ogs_pkbuf_t *s1ap_build_paging(
     S1AP_TAIItemIEs_t *item = NULL;
     S1AP_TAIItem_t *tai_item = NULL;
 
+    ogs_eps_tai_t tai_list[MME_MAX_NUM_OF_UE_TAI];
+    int num_of_tai = 0;
     uint16_t index_value;
     uint64_t ue_imsi_value = 0;
     int i = 0;
@@ -2042,24 +2044,31 @@ ogs_pkbuf_t *s1ap_build_paging(
 
     *CNDomain = cn_domain;
 
-    item = CALLOC(1, sizeof(*item));
-    ogs_assert(item);
-    ASN_SEQUENCE_ADD(TAIList, item);
+    /* TS 23.401 5.3.4.3: TAIs in which the UE is registered */
+    num_of_tai = mme_ue_registered_tai_list(
+            mme_ue, tai_list, MME_MAX_NUM_OF_UE_TAI);
+    ogs_assert(num_of_tai > 0);
 
-    item->id = S1AP_ProtocolIE_ID_id_TAIItem;
-    item->criticality = S1AP_Criticality_ignore;
-    item->value.present = S1AP_TAIItemIEs__value_PR_TAIItem;
+    for (i = 0; i < num_of_tai; i++) {
+        item = CALLOC(1, sizeof(*item));
+        ogs_assert(item);
+        ASN_SEQUENCE_ADD(TAIList, item);
 
-    item->value.choice.TAIItem =
-        CALLOC(1, sizeof(*tai_item));
-    tai_item = item->value.choice.TAIItem;
-    ogs_assert(tai_item);
-    tai_item->tAI = CALLOC(1, sizeof(*tai_item->tAI));
-    ogs_assert(tai_item->tAI);
+        item->id = S1AP_ProtocolIE_ID_id_TAIItem;
+        item->criticality = S1AP_Criticality_ignore;
+        item->value.present = S1AP_TAIItemIEs__value_PR_TAIItem;
 
-    ogs_s1ap_buffer_to_OCTET_STRING(&mme_ue->tai.plmn_id, sizeof(ogs_plmn_id_t),
-            &tai_item->tAI->pLMNidentity);
-    ogs_asn_uint16_to_OCTET_STRING(mme_ue->tai.tac, &tai_item->tAI->tAC);
+        item->value.choice.TAIItem =
+            CALLOC(1, sizeof(*tai_item));
+        tai_item = item->value.choice.TAIItem;
+        ogs_assert(tai_item);
+        tai_item->tAI = CALLOC(1, sizeof(*tai_item->tAI));
+        ogs_assert(tai_item->tAI);
+
+        ogs_s1ap_buffer_to_OCTET_STRING(&tai_list[i].plmn_id,
+                sizeof(ogs_plmn_id_t), &tai_item->tAI->pLMNidentity);
+        ogs_asn_uint16_to_OCTET_STRING(tai_list[i].tac, &tai_item->tAI->tAC);
+    }
 
     return ogs_s1ap_encode(&pdu);
 }

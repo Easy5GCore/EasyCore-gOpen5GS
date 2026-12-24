@@ -5584,6 +5584,59 @@ ogs_session_t *mme_default_session(mme_ue_t *mme_ue)
     return NULL;
 }
 
+/*
+ * Collect the TAIs of the TAI list that is sent to the UE in
+ * Attach/TAU Accept (served_tai[] list0/list1/list2 that contains
+ * the UE's current TAI). The UE's current TAI is always the first entry.
+ * Returns the number of TAIs stored in 'tais'.
+ */
+int mme_ue_registered_tai_list(
+        mme_ue_t *mme_ue, ogs_eps_tai_t *tais, int max)
+{
+    int i = 0, j = 0, k = 0, n = 0, index = 0;
+
+    ogs_assert(mme_ue);
+    ogs_assert(tais);
+    ogs_assert(max > 0);
+
+#define ADD_TAI(__plmn, __tac) do { \
+    ogs_eps_tai_t __t; \
+    memset(&__t, 0, sizeof(__t)); \
+    memcpy(&__t.plmn_id, (__plmn), OGS_PLMN_ID_LEN); \
+    __t.tac = (__tac); \
+    for (k = 0; k < n; k++) \
+        if (memcmp(&tais[k], &__t, sizeof(__t)) == 0) break; \
+    if (k == n && n < max) tais[n++] = __t; \
+} while (0)
+
+    ADD_TAI(&mme_ue->tai.plmn_id, mme_ue->tai.tac);
+
+    index = mme_find_served_tai(&mme_ue->tai);
+    if (index < 0)
+        return n;
+
+    for (i = 0; self.served_tai[index].list0.tai[i].num; i++) {
+        ogs_eps_tai0_list_t *list0 = &self.served_tai[index].list0;
+        for (j = 0; j < list0->tai[i].num; j++)
+            ADD_TAI(&list0->tai[i].plmn_id, list0->tai[i].tac[j]);
+    }
+
+    for (i = 0; self.served_tai[index].list1.tai[i].num; i++) {
+        ogs_eps_tai1_list_t *list1 = &self.served_tai[index].list1;
+        for (j = 0; j < list1->tai[i].num; j++)
+            ADD_TAI(&list1->tai[i].plmn_id, list1->tai[i].tac + j);
+    }
+
+    for (j = 0; j < self.served_tai[index].list2.num; j++) {
+        ogs_eps_tai2_list_t *list2 = &self.served_tai[index].list2;
+        ADD_TAI(&list2->tai[j].plmn_id, list2->tai[j].tac);
+    }
+
+#undef ADD_TAI
+
+    return n;
+}
+
 int mme_find_served_tai(ogs_eps_tai_t *tai)
 {
     int i = 0, j = 0, k = 0;
