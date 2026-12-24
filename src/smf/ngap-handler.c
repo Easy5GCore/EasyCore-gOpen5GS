@@ -634,6 +634,20 @@ int ngap_handle_pdu_session_resource_modify_unsuccessful_transfer(
     }
 
     /*
+     * TS23.502 4.13.6.1: with this cause the NG-RAN is moving the UE to
+     * EPS for IMS voice, and the SMF maintains the PCC rules and QoS
+     * flows so that the voice bearer follows the UE. Nothing to undo.
+     */
+    if (Cause->present == NGAP_Cause_PR_radioNetwork &&
+        Cause->choice.radioNetwork ==
+            NGAP_CauseRadioNetwork_ims_voice_eps_fallback_or_rat_fallback_triggered) {
+        ogs_info("[%s:%d] IMS voice EPS fallback triggered: "
+                "keeping the QoS flows", smf_ue->supi, sess->psi);
+        ogs_assert(true == ogs_sbi_send_http_status_no_content(stream));
+        goto cleanup;
+    }
+
+    /*
      * The N2 transfer carries no QFI. Roll back the QoS flows that the
      * NG-RAN never activated (DL FAR not forwarding): they were added by
      * the failed modification. Flows that were already active, and the
