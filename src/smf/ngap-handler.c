@@ -634,18 +634,26 @@ int ngap_handle_pdu_session_resource_modify_unsuccessful_transfer(
     }
 
     /*
-     * The N2 transfer carries no QFI. The QoS flows of the pending
-     * modification are those left in qos_flow_to_modify_list; the ones
-     * that the NG-RAN never activated (DL FAR not forwarding) were
-     * added by that modification, so roll them back. Flows that were
-     * already active stay as they are.
+     * The N2 transfer carries no QFI. Roll back the QoS flows that the
+     * NG-RAN never activated (DL FAR not forwarding): they were added by
+     * the failed modification. Flows that were already active, and the
+     * default QoS flow, stay as they are.
+     *
+     * The list is rebuilt from the session's live flows rather than
+     * reusing qos_flow_to_modify_list: a previous removal frees its
+     * flows without unlinking them from that list, and a NG-RAN that
+     * refuses the release of a flow it never set up answers with
+     * another failure.
      */
-    ogs_list_for_each_entry_safe(&sess->qos_flow_to_modify_list,
-            next, qos_flow, to_modify_node) {
-        if (qos_flow->dl_far &&
+    ogs_list_init(&sess->qos_flow_to_modify_list);
+    ogs_list_for_each_safe(&sess->bearer_list, next, qos_flow) {
+        if (qos_flow == smf_default_bearer_in_sess(sess))
+            continue;
+        if (!qos_flow->dl_far ||
             (qos_flow->dl_far->apply_action & OGS_PFCP_APPLY_ACTION_FORW))
-            ogs_list_remove(&sess->qos_flow_to_modify_list,
-                    &qos_flow->to_modify_node);
+            continue;
+        ogs_list_add(&sess->qos_flow_to_modify_list,
+                &qos_flow->to_modify_node);
     }
 
     if (ogs_list_count(&sess->qos_flow_to_modify_list) == 0) {
