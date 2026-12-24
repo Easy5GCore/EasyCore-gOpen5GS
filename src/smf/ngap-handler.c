@@ -580,6 +580,94 @@ cleanup:
     return rv;
 }
 
+int ngap_handle_pdu_session_resource_modify_unsuccessful_transfer(
+        smf_sess_t *sess, ogs_sbi_stream_t *stream, ogs_pkbuf_t *pkbuf)
+{
+    smf_ue_t *smf_ue = NULL;
+    smf_bearer_t *qos_flow = NULL, *next = NULL;
+    int rv;
+
+    NGAP_PDUSessionResourceModifyUnsuccessfulTransfer_t message;
+    NGAP_Cause_t *Cause = NULL;
+
+    ogs_assert(pkbuf);
+    ogs_assert(stream);
+
+    ogs_assert(sess);
+    smf_ue = smf_ue_find_by_id(sess->smf_ue_id);
+    ogs_assert(smf_ue);
+
+    ogs_debug("PDUSessionResourceModifyUnsuccessfulTransfer");
+
+    rv = ogs_asn_decode(
+            &asn_DEF_NGAP_PDUSessionResourceModifyUnsuccessfulTransfer,
+            &message, sizeof(message), pkbuf);
+    if (rv != OGS_OK) {
+        ogs_error("[%s:%d] Cannot decode NGAP message",
+                smf_ue->supi, sess->psi);
+        smf_sbi_send_sm_context_update_error_log(
+                stream, OGS_SBI_HTTP_STATUS_BAD_REQUEST,
+                "No N2 SM Info Type", smf_ue->supi);
+        goto cleanup;
+    }
+
+    rv = OGS_ERROR;
+
+    Cause = message.cause;
+    if (!Cause) {
+        ogs_error("[%s:%d] No Cause", smf_ue->supi, sess->psi);
+        smf_sbi_send_sm_context_update_error_log(
+                stream, OGS_SBI_HTTP_STATUS_BAD_REQUEST,
+                "No Cause", smf_ue->supi);
+        goto cleanup;
+    }
+
+    ogs_error("[%s:%d] PDU Session Resource Modify failed "
+            "Cause[Group:%d Cause:%d]", smf_ue->supi, sess->psi,
+            Cause->present, (int)Cause->choice.radioNetwork);
+
+    rv = OGS_OK;
+
+    if (HOME_ROUTED_ROAMING_IN_VSMF(sess)) {
+        ogs_assert(true == ogs_sbi_send_http_status_no_content(stream));
+        goto cleanup;
+    }
+
+    /*
+     * The N2 transfer carries no QFI. The QoS flows of the pending
+     * modification are those left in qos_flow_to_modify_list; the ones
+     * that the NG-RAN never activated (DL FAR not forwarding) were
+     * added by that modification, so roll them back. Flows that were
+     * already active stay as they are.
+     */
+    ogs_list_for_each_entry_safe(&sess->qos_flow_to_modify_list,
+            next, qos_flow, to_modify_node) {
+        if (qos_flow->dl_far &&
+            (qos_flow->dl_far->apply_action & OGS_PFCP_APPLY_ACTION_FORW))
+            ogs_list_remove(&sess->qos_flow_to_modify_list,
+                    &qos_flow->to_modify_node);
+    }
+
+    if (ogs_list_count(&sess->qos_flow_to_modify_list) == 0) {
+        ogs_assert(true == ogs_sbi_send_http_status_no_content(stream));
+        goto cleanup;
+    }
+
+    /* Complete the SBI transaction, then remove the flows from the UPF */
+    ogs_assert(true == ogs_sbi_send_http_status_no_content(stream));
+
+    ogs_assert(OGS_OK ==
+            smf_5gc_pfcp_send_qos_flow_list_modification_request(
+                sess, NULL,
+                OGS_PFCP_MODIFY_NETWORK_REQUESTED|OGS_PFCP_MODIFY_REMOVE, 0));
+
+cleanup:
+    ogs_asn_free(
+            &asn_DEF_NGAP_PDUSessionResourceModifyUnsuccessfulTransfer,
+            &message);
+    return rv;
+}
+
 int ngap_handle_path_switch_request_transfer(
         smf_sess_t *sess, ogs_sbi_stream_t *stream, ogs_pkbuf_t *pkbuf)
 {
