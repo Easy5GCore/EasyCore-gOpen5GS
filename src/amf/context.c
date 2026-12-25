@@ -2840,15 +2840,78 @@ bool amf_downlink_signalling_pending(amf_ue_t *amf_ue)
 }
 
 /*
+ * The TAI list sent to the UE in Registration Accept: the served TAI list
+ * (served_tai[] list0/list1/list2) that holds the UE's TAI, keeping only
+ * the TAIs of the UE's PLMN, the PLMN of its serving TAI.
+ *
+ * A UE takes a TAI of its registration area as registered only if the
+ * TAI's PLMN is its registered PLMN or an equivalent PLMN (TS 23.501
+ * 5.4.11.6, TS 24.501 4.6.1). The AMF sends no equivalent PLMNs, so the
+ * TAIs of the other served PLMNs stay out.
+ *
+ * Returns OGS_ERROR if no served TAI list holds the UE's TAI.
+ */
+int amf_ue_served_tai_list(amf_ue_t *amf_ue,
+        ogs_5gs_tai0_list_t *list0, ogs_5gs_tai1_list_t *list1,
+        ogs_5gs_tai2_list_t *list2)
+{
+    ogs_5gs_tai0_list_t *src0 = NULL;
+    ogs_5gs_tai1_list_t *src1 = NULL;
+    ogs_5gs_tai2_list_t *src2 = NULL;
+    int i = 0, n = 0, index = 0;
+
+    ogs_assert(amf_ue);
+    ogs_assert(list0);
+    ogs_assert(list1);
+    ogs_assert(list2);
+
+    memset(list0, 0, sizeof(*list0));
+    memset(list1, 0, sizeof(*list1));
+    memset(list2, 0, sizeof(*list2));
+
+    index = amf_find_served_tai(&amf_ue->nr_tai);
+    if (index < 0)
+        return OGS_ERROR;
+
+    src0 = &self.served_tai[index].list0;
+    src1 = &self.served_tai[index].list1;
+    src2 = &self.served_tai[index].list2;
+
+#define SAME_PLMN(__plmn) \
+    (memcmp((__plmn), &amf_ue->nr_tai.plmn_id, OGS_PLMN_ID_LEN) == 0)
+
+    for (i = 0, n = 0; i < OGS_MAX_NUM_OF_TAI && src0->tai[i].num; i++)
+        if (SAME_PLMN(&src0->tai[i].plmn_id))
+            memcpy(&list0->tai[n++], &src0->tai[i], sizeof(src0->tai[i]));
+
+    for (i = 0, n = 0; i < OGS_MAX_NUM_OF_TAI && src1->tai[i].num; i++)
+        if (SAME_PLMN(&src1->tai[i].plmn_id))
+            memcpy(&list1->tai[n++], &src1->tai[i], sizeof(src1->tai[i]));
+
+    for (i = 0; i < src2->num; i++) {
+        if (SAME_PLMN(&src2->tai[i].plmn_id)) {
+            list2->type = src2->type;
+            list2->tai[list2->num++] = src2->tai[i];
+        }
+    }
+
+#undef SAME_PLMN
+
+    return OGS_OK;
+}
+
+/*
  * Collect the TAIs of the TAI list that is sent to the UE in
- * Registration Accept (served_tai[] list0/list1/list2 that contains
- * the UE's current TAI). The UE's current TAI is always the first entry.
- * Returns the number of TAIs stored in 'tais'.
+ * Registration Accept (amf_ue_served_tai_list()). The UE's current TAI
+ * is always the first entry. Returns the number of TAIs stored in 'tais'.
  */
 int amf_ue_registered_tai_list(
         amf_ue_t *amf_ue, ogs_5gs_tai_t *tais, int max)
 {
-    int i = 0, j = 0, k = 0, n = 0, index = 0;
+    ogs_5gs_tai0_list_t list0;
+    ogs_5gs_tai1_list_t list1;
+    ogs_5gs_tai2_list_t list2;
+    int i = 0, j = 0, k = 0, n = 0;
 
     ogs_assert(amf_ue);
     ogs_assert(tais);
@@ -2867,26 +2930,21 @@ int amf_ue_registered_tai_list(
 
     ADD_TAI(&amf_ue->nr_tai.plmn_id, amf_ue->nr_tai.tac.v);
 
-    index = amf_find_served_tai(&amf_ue->nr_tai);
-    if (index < 0)
+    if (amf_ue_served_tai_list(amf_ue, &list0, &list1, &list2) != OGS_OK)
         return n;
 
-    for (i = 0; self.served_tai[index].list0.tai[i].num; i++) {
-        ogs_5gs_tai0_list_t *list0 = &self.served_tai[index].list0;
-        for (j = 0; j < list0->tai[i].num; j++)
-            ADD_TAI(&list0->tai[i].plmn_id, list0->tai[i].tac[j].v);
+    for (i = 0; i < OGS_MAX_NUM_OF_TAI && list0.tai[i].num; i++) {
+        for (j = 0; j < list0.tai[i].num; j++)
+            ADD_TAI(&list0.tai[i].plmn_id, list0.tai[i].tac[j].v);
     }
 
-    for (i = 0; self.served_tai[index].list1.tai[i].num; i++) {
-        ogs_5gs_tai1_list_t *list1 = &self.served_tai[index].list1;
-        for (j = 0; j < list1->tai[i].num; j++)
-            ADD_TAI(&list1->tai[i].plmn_id, list1->tai[i].tac.v + j);
+    for (i = 0; i < OGS_MAX_NUM_OF_TAI && list1.tai[i].num; i++) {
+        for (j = 0; j < list1.tai[i].num; j++)
+            ADD_TAI(&list1.tai[i].plmn_id, list1.tai[i].tac.v + j);
     }
 
-    for (j = 0; j < self.served_tai[index].list2.num; j++) {
-        ogs_5gs_tai2_list_t *list2 = &self.served_tai[index].list2;
-        ADD_TAI(&list2->tai[j].plmn_id, list2->tai[j].tac.v);
-    }
+    for (j = 0; j < list2.num; j++)
+        ADD_TAI(&list2.tai[j].plmn_id, list2.tai[j].tac.v);
 
 #undef ADD_TAI
 

@@ -36,6 +36,9 @@ ogs_pkbuf_t *emm_build_attach_accept(
     ogs_nas_gprs_timer_t *t3402_value = &attach_accept->t3402_value;
     ogs_nas_gprs_timer_t *t3423_value = &attach_accept->t3423_value;
     int rv, served_tai_index = 0;
+    ogs_eps_tai0_list_t list0;
+    ogs_eps_tai1_list_t list1;
+    ogs_eps_tai2_list_t list2;
     ogs_nas_eps_mobile_identity_t *nas_guti = &attach_accept->guti;
     ogs_nas_eps_network_feature_support_t *eps_network_feature_support =
         &attach_accept->eps_network_feature_support;
@@ -157,11 +160,12 @@ ogs_pkbuf_t *emm_build_attach_accept(
     ogs_debug("    SERVED_TAI_INDEX[%d]", served_tai_index);
     ogs_assert(served_tai_index >= 0 &&
             served_tai_index < OGS_MAX_NUM_OF_SUPPORTED_TA);
+    /* Only the TAIs of the UE's PLMN: see mme_ue_served_tai_list() */
+    ogs_assert(OGS_OK ==
+        mme_ue_served_tai_list(mme_ue, &list0, &list1, &list2));
     ogs_assert(OGS_OK ==
         ogs_nas_tai_list_build(&attach_accept->tai_list,
-            &mme_self()->served_tai[served_tai_index].list0,
-            &mme_self()->served_tai[served_tai_index].list1,
-            &mme_self()->served_tai[served_tai_index].list2));
+            &list0, &list1, &list2));
 
     attach_accept->esm_message_container.buffer = esmbuf->data;
     attach_accept->esm_message_container.length = esmbuf->len;
@@ -540,6 +544,9 @@ ogs_pkbuf_t *emm_build_tau_accept(mme_ue_t *mme_ue)
     ogs_nas_gprs_timer_t *t3402_value = &tau_accept->t3402_value;
     ogs_nas_gprs_timer_t *t3423_value = &tau_accept->t3423_value;
     int rv, served_tai_index = 0;
+    ogs_eps_tai0_list_t list0;
+    ogs_eps_tai1_list_t list1;
+    ogs_eps_tai2_list_t list2;
 
     mme_sess_t *sess = NULL;
 
@@ -599,11 +606,12 @@ ogs_pkbuf_t *emm_build_tau_accept(mme_ue_t *mme_ue)
     ogs_debug("    SERVED_TAI_INDEX[%d]", served_tai_index);
     ogs_assert(served_tai_index >= 0 &&
             served_tai_index < OGS_MAX_NUM_OF_SUPPORTED_TA);
+    /* Only the TAIs of the UE's PLMN: see mme_ue_served_tai_list() */
+    ogs_assert(OGS_OK ==
+        mme_ue_served_tai_list(mme_ue, &list0, &list1, &list2));
     ogs_assert(OGS_OK ==
         ogs_nas_tai_list_build(&tau_accept->tai_list,
-            &mme_self()->served_tai[served_tai_index].list0,
-            &mme_self()->served_tai[served_tai_index].list1,
-            &mme_self()->served_tai[served_tai_index].list2));
+            &list0, &list1, &list2));
 
     /* Set EPS bearer context status */
     tau_accept->presencemask |=

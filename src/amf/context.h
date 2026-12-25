@@ -1267,6 +1267,9 @@ bool amf_downlink_signalling_pending(amf_ue_t *amf_ue);
 int amf_find_served_tai(ogs_5gs_tai_t *nr_tai);
 ogs_guami_t *amf_find_served_guami_by_plmn_id(const ogs_plmn_id_t *plmn_id);
 #define AMF_MAX_NUM_OF_UE_TAI           256
+int amf_ue_served_tai_list(amf_ue_t *amf_ue,
+        ogs_5gs_tai0_list_t *list0, ogs_5gs_tai1_list_t *list1,
+        ogs_5gs_tai2_list_t *list2);
 int amf_ue_registered_tai_list(
         amf_ue_t *amf_ue, ogs_5gs_tai_t *tais, int max);
 bool amf_gnb_is_paging_target(amf_gnb_t *gnb, amf_ue_t *amf_ue,

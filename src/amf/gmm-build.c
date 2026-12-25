@@ -30,6 +30,9 @@ static uint16_t get_pdu_session_reactivation_result(amf_ue_t *amf_ue);
 ogs_pkbuf_t *gmm_build_registration_accept(amf_ue_t *amf_ue)
 {
     int rv, served_tai_index = 0;
+    ogs_5gs_tai0_list_t list0;
+    ogs_5gs_tai1_list_t list1;
+    ogs_5gs_tai2_list_t list2;
     ogs_pkbuf_t *pkbuf = NULL;
 
     ogs_nas_5gs_message_t message;
@@ -93,11 +96,12 @@ ogs_pkbuf_t *gmm_build_registration_accept(amf_ue_t *amf_ue)
     ogs_assert(served_tai_index >= 0 &&
             served_tai_index < OGS_MAX_NUM_OF_SUPPORTED_TA);
 
+    /* Only the TAIs of the UE's PLMN: see amf_ue_served_tai_list() */
+    ogs_assert(OGS_OK ==
+        amf_ue_served_tai_list(amf_ue, &list0, &list1, &list2));
     ogs_assert(OGS_OK ==
         ogs_nas_5gs_tai_list_build(&registration_accept->tai_list,
-            &amf_self()->served_tai[served_tai_index].list0,
-            &amf_self()->served_tai[served_tai_index].list1,
-            &amf_self()->served_tai[served_tai_index].list2));
+            &list0, &list1, &list2));
 
     /* Set Allowed NSSAI */
     ogs_assert(amf_ue->allowed_nssai.num_of_s_nssai);
