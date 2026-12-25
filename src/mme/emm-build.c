@@ -76,9 +76,16 @@ ogs_pkbuf_t *emm_build_attach_accept(
      *   request COMBINED_EPS_IMSI_ATTACH[2]
      *       > serve COMBINED_EPS_IMSI_ATTACH[2]
      *
+     *   request COMBINED_EPS_IMSI_ATTACH[2] && no SGsAP for the TAI &&
+     *   combined_attach_without_sgsap: eps_only
+     *       > serve EPS_ONLY_ATTACH[1]
+     *
      * EXCEPTIONS:
      *   request EPS_EMERGENCY_ATTACH[3] > serve EPS_EMERGENCY_ATTACH[3]
      *   HSS IMSI[x] Network-Access-Mode[invalid] > serve as requested
+     *
+     * Serving EPS_ONLY_ATTACH[1] for COMBINED_EPS_IMSI_ATTACH[2] adds
+     * EMM cause #18 CS domain not available (below).
      */
 
     if (mme_ue->network_access_mode == OGS_NETWORK_ACCESS_MODE_ONLY_PACKET) {
@@ -89,6 +96,15 @@ ogs_pkbuf_t *emm_build_attach_accept(
                 OGS_NAS_ATTACH_TYPE_COMBINED_EPS_IMSI_ATTACH;
         else
             eps_attach_result->result = OGS_NAS_ATTACH_TYPE_EPS_ATTACH;
+    } else if (mme_self()->combined_attach_eps_only && !mme_ue->csmap &&
+            mme_ue->nas_eps.attach.value ==
+                OGS_NAS_ATTACH_TYPE_COMBINED_EPS_IMSI_ATTACH) {
+        /*
+         * No SGsAP (VLR/MSC) serves the UE's TAI: there is no CS domain
+         * behind this MME. Accept for EPS services only, EMM cause #18
+         * (TS 24.301 5.5.1.3.4.3), so the UE stops trying CS fallback.
+         */
+        eps_attach_result->result = OGS_NAS_ATTACH_TYPE_EPS_ATTACH;
     } else {
         eps_attach_result->result = mme_ue->nas_eps.attach.value;
     }
@@ -556,7 +572,22 @@ ogs_pkbuf_t *emm_build_tau_accept(mme_ue_t *mme_ue)
     message.emm.h.protocol_discriminator = OGS_NAS_PROTOCOL_DISCRIMINATOR_EMM;
     message.emm.h.message_type = OGS_NAS_EPS_TRACKING_AREA_UPDATE_ACCEPT;
 
-    if (mme_ue->nas_eps.update.value ==
+    if ((mme_ue->nas_eps.update.value ==
+            OGS_NAS_EPS_UPDATE_TYPE_COMBINED_TA_LA_UPDATING ||
+        mme_ue->nas_eps.update.value ==
+            OGS_NAS_EPS_UPDATE_TYPE_COMBINED_TA_LA_UPDATING_WITH_IMSI_ATTACH) &&
+        mme_self()->combined_attach_eps_only && !mme_ue->csmap) {
+        /*
+         * combined_attach_without_sgsap: eps_only and no SGsAP (VLR/MSC)
+         * serves the UE's TAI: TA updated for EPS services only, EMM cause
+         * #18 (TS 24.301 5.5.3.3.4.3), so the UE stops trying CS fallback.
+         */
+        tau_accept->eps_update_result.result =
+            OGS_NAS_EPS_UPDATE_RESULT_TA_UPDATED;
+        tau_accept->presencemask |=
+            OGS_NAS_EPS_TRACKING_AREA_UPDATE_ACCEPT_EMM_CAUSE_PRESENT;
+        tau_accept->emm_cause = OGS_NAS_EMM_CAUSE_CS_DOMAIN_NOT_AVAILABLE;
+    } else if (mme_ue->nas_eps.update.value ==
             OGS_NAS_EPS_UPDATE_TYPE_COMBINED_TA_LA_UPDATING ||
         mme_ue->nas_eps.update.value ==
             OGS_NAS_EPS_UPDATE_TYPE_COMBINED_TA_LA_UPDATING_WITH_IMSI_ATTACH) {

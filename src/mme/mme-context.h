@@ -206,6 +206,14 @@ typedef struct mme_context_s {
         const char *dnn;            /* Emergency APN */
     } emergency;
     mme_eir_t eir;     /* Control EIR functionality */
+
+    /*
+     * combined_attach_without_sgsap: eps_only. With no SGsAP (VLR/MSC)
+     * for the UE's TAI, accept combined attach/TAU for EPS services only,
+     * EMM cause #18 (TS 24.301 5.5.1.3.4.3, 5.5.3.3.4.3). Default (false,
+     * `combined`): accept them as combined, as before.
+     */
+    bool combined_attach_eps_only;
 } mme_context_t;
 
 typedef struct mme_sgsn_route_s {

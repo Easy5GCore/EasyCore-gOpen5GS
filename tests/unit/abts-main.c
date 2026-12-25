@@ -57,6 +57,7 @@ abts_suite *test_mme_attach(abts_suite *suite);
 abts_suite *test_mme_enb_id(abts_suite *suite);
 abts_suite *test_mme_paging(abts_suite *suite);
 abts_suite *test_mme_guti(abts_suite *suite);
+abts_suite *test_mme_combined_attach(abts_suite *suite);
 abts_suite *test_amf_eir(abts_suite *suite);
 abts_suite *test_amf_registration(abts_suite *suite);
 abts_suite *test_amf_namf(abts_suite *suite);
@@ -91,6 +92,7 @@ const struct testlist {
     {test_mme_enb_id},
     {test_mme_paging},
     {test_mme_guti},
+    {test_mme_combined_attach},
     {test_amf_eir},
     {test_amf_registration},
     {test_amf_namf},

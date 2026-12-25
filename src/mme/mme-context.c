@@ -2474,6 +2474,19 @@ int mme_context_parse_config(void)
                     }
                 } else if (!strcmp(mme_key, "mme_name")) {
                     self.mme_name = ogs_yaml_iter_value(&mme_iter);
+                } else if (!strcmp(mme_key,
+                            "combined_attach_without_sgsap")) {
+                    const char *v = ogs_yaml_iter_value(&mme_iter);
+                    if (v && !strcmp(v, "eps_only")) {
+                        self.combined_attach_eps_only = true;
+                    } else if (v && !strcmp(v, "combined")) {
+                        self.combined_attach_eps_only = false;
+                    } else {
+                        ogs_error("Invalid combined_attach_without_sgsap "
+                                "`%s`: use combined or eps_only",
+                                v ? v : "");
+                        return OGS_ERROR;
+                    }
                 } else if (!strcmp(mme_key, "eir")) {
                     ogs_yaml_iter_t eir_iter;
                     ogs_yaml_iter_recurse(&mme_iter, &eir_iter);

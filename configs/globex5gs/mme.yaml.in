@@ -51,6 +51,11 @@ mme:
 #    unknown_action: allow         # allow(default)|reject
 #    failure_action: allow         # allow(default)|reject
 #    missing_pei_action: allow     # allow(default)|reject
+#  combined_attach_without_sgsap: eps_only  # combined(default)|eps_only
+#                                 # No sgsap (VLR/MSC) for the UE's TAI:
+#                                 # accept combined attach/TAU for EPS
+#                                 # services only, EMM cause #18 (CS domain
+#                                 # not available), so UEs stop trying CSFB
   time:
 #    t3402:
 #      value: 720   # 12 minutes * 60 = 720 seconds

@@ -36,6 +36,7 @@ testunit_unit_sources = files('''
     mme-enb-id-test.c
     mme-paging-test.c
     mme-guti-test.c
+    mme-combined-attach-test.c
     amf-eir-test.c
     amf-registration-test.c
     amf-namf-test.c
