@@ -3715,6 +3715,32 @@ sgw_relocation_e sgw_ue_check_if_relocated(mme_ue_t *mme_ue)
     return SGW_WITH_RELOCATION;
 }
 
+/*
+ * PLMN of a new GUTI. The MME indicates the PLMN the UE selected in the
+ * GUTI (TS 23.251 5.5, TS 24.301 5.5.1.2.4), i.e. the PLMN of the UE's
+ * serving TAI: use it when served_gummei[0] lists it, else the first
+ * configured PLMN as before.
+ */
+const ogs_plmn_id_t *mme_ue_guti_plmn_id(mme_ue_t *mme_ue)
+{
+    served_gummei_t *served_gummei = NULL;
+    int i;
+
+    ogs_assert(mme_ue);
+    ogs_assert(self.num_of_served_gummei > 0);
+
+    served_gummei = &self.served_gummei[0];
+    ogs_assert(served_gummei->num_of_plmn_id > 0);
+
+    for (i = 0; i < served_gummei->num_of_plmn_id; i++) {
+        if (memcmp(&served_gummei->plmn_id[i],
+                    &mme_ue->tai.plmn_id, OGS_PLMN_ID_LEN) == 0)
+            return &served_gummei->plmn_id[i];
+    }
+
+    return &served_gummei->plmn_id[0];
+}
+
 void mme_ue_new_guti(mme_ue_t *mme_ue)
 {
     served_gummei_t *served_gummei = NULL;
@@ -3735,9 +3761,9 @@ void mme_ue_new_guti(mme_ue_t *mme_ue)
 
     memset(&mme_ue->next.guti, 0, sizeof(ogs_nas_eps_guti_t));
 
-    /* Use the first configured plmn_id and mme group id */
+    /* The serving PLMN, and the first configured mme group id */
     ogs_nas_from_plmn_id(
-            &mme_ue->next.guti.nas_plmn_id, &served_gummei->plmn_id[0]);
+            &mme_ue->next.guti.nas_plmn_id, mme_ue_guti_plmn_id(mme_ue));
     mme_ue->next.guti.mme_gid = served_gummei->mme_gid[0];
     mme_ue->next.guti.mme_code = served_gummei->mme_code[0];
 
@@ -4189,6 +4215,36 @@ mme_ue_t *mme_ue_find_by_guti(const ogs_nas_eps_guti_t *guti)
     return find_ue_by_guti(guti, false, NULL);
 }
 
+/*
+ * Find the UE by S-TMSI (MMEC and M-TMSI), which has no PLMN: a GUTI may
+ * carry any PLMN of served_gummei[0] (mme_ue_guti_plmn_id()), so try each.
+ * 'nas_guti' holds the MMEGI, MMEC and M-TMSI; its PLMN is overwritten,
+ * with the PLMN of the UE found, else the first configured PLMN.
+ */
+mme_ue_t *mme_ue_find_by_s_tmsi(ogs_nas_eps_guti_t *nas_guti)
+{
+    served_gummei_t *served_gummei = NULL;
+    mme_ue_t *mme_ue = NULL;
+    int i;
+
+    ogs_assert(nas_guti);
+    ogs_assert(self.num_of_served_gummei > 0);
+
+    served_gummei = &self.served_gummei[0];
+    ogs_assert(served_gummei->num_of_plmn_id > 0);
+
+    for (i = 0; i < served_gummei->num_of_plmn_id; i++) {
+        ogs_nas_from_plmn_id(
+                &nas_guti->nas_plmn_id, &served_gummei->plmn_id[i]);
+        mme_ue = mme_ue_find_by_guti(nas_guti);
+        if (mme_ue)
+            return mme_ue;
+    }
+
+    ogs_nas_from_plmn_id(&nas_guti->nas_plmn_id, &served_gummei->plmn_id[0]);
+    return NULL;
+}
+
 mme_ue_t *mme_ue_find_by_s11_local_teid(uint32_t teid)
 {
     return ogs_hash_get(self.mme_s11_teid_hash, &teid, sizeof(teid));
@@ -4351,7 +4407,7 @@ mme_ue_t *mme_ue_find_by_message(
             ogs_nas_guti.mme_code = served_gummei->mme_code[0];
             ogs_nas_guti.m_tmsi = mobile_identity_tmsi->tmsi;
 
-            mme_ue = mme_ue_find_by_guti(&ogs_nas_guti);
+            mme_ue = mme_ue_find_by_s_tmsi(&ogs_nas_guti);
             if (mme_ue) {
                 ogs_info("[%s] Known UE by GUTI[G:%d,C:%d,M_TMSI:0x%x]",
                         mme_ue->imsi_bcd,

@@ -1996,6 +1996,36 @@ amf_ue_t *amf_ue_find_by_guti(ogs_nas_5gs_guti_t *guti)
     return find_ue_by_guti(guti, false, NULL);
 }
 
+/*
+ * Find the UE by 5G-S-TMSI (AMF Set ID, AMF Pointer and 5G-TMSI), which
+ * has no PLMN and AMF Region ID: a 5G-GUTI may carry the PLMN and region of
+ * any served GUAMI (amf_find_served_guami_by_plmn_id()), so try each.
+ * 'nas_guti' holds the AMF Set ID, AMF Pointer and 5G-TMSI; its PLMN and
+ * region are overwritten, with those of the UE found, else of the first
+ * served GUAMI.
+ */
+amf_ue_t *amf_ue_find_by_s_tmsi(ogs_nas_5gs_guti_t *nas_guti)
+{
+    amf_ue_t *amf_ue = NULL;
+    int i;
+
+    ogs_assert(nas_guti);
+    ogs_assert(self.num_of_served_guami > 0);
+
+    for (i = 0; i < self.num_of_served_guami; i++) {
+        ogs_nas_from_plmn_id(
+                &nas_guti->nas_plmn_id, &self.served_guami[i].plmn_id);
+        nas_guti->amf_id.region = self.served_guami[i].amf_id.region;
+        amf_ue = amf_ue_find_by_guti(nas_guti);
+        if (amf_ue)
+            return amf_ue;
+    }
+
+    ogs_nas_from_plmn_id(&nas_guti->nas_plmn_id, &self.served_guami[0].plmn_id);
+    nas_guti->amf_id.region = self.served_guami[0].amf_id.region;
+    return NULL;
+}
+
 amf_ue_t *amf_ue_find_by_suci(char *suci)
 {
     ogs_assert(suci);
@@ -2162,7 +2192,7 @@ amf_ue_t *amf_ue_find_by_message(
 
             nas_guti.m_tmsi = be32toh(mobile_identity_s_tmsi->m_tmsi);
 
-            amf_ue = amf_ue_find_by_guti(&nas_guti);
+            amf_ue = amf_ue_find_by_s_tmsi(&nas_guti);
             if (amf_ue) {
                 ogs_info("[%s] Known UE by 5G-S_TMSI[AMF_ID:0x%x,M_TMSI:0x%x]",
                     amf_ue->suci ? amf_ue->suci : "Unknown",
@@ -2896,6 +2926,28 @@ bool amf_gnb_is_paging_target(amf_gnb_t *gnb, amf_ue_t *amf_ue,
     }
 
     return false;
+}
+
+/*
+ * The served GUAMI of 'plmn_id', or NULL if the AMF has none for it.
+ * The 5G-GUTI carries the PLMN the UE selected, the PLMN of its serving
+ * TAI (TS 23.501 5.9.4): in a shared network cell the UE takes the
+ * serving network name for 5G AKA from the 5G-GUTI's PLMN (TS 24.501
+ * 5.4.1.2.2.2), while the AMF takes it from the TAI.
+ */
+ogs_guami_t *amf_find_served_guami_by_plmn_id(const ogs_plmn_id_t *plmn_id)
+{
+    int i;
+
+    ogs_assert(plmn_id);
+
+    for (i = 0; i < self.num_of_served_guami; i++) {
+        if (memcmp(&self.served_guami[i].plmn_id,
+                    plmn_id, OGS_PLMN_ID_LEN) == 0)
+            return &self.served_guami[i];
+    }
+
+    return NULL;
 }
 
 int amf_find_served_tai(ogs_5gs_tai_t *nr_tai)

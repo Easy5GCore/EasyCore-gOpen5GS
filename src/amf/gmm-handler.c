@@ -64,6 +64,7 @@ ogs_nas_5gmm_cause_t gmm_handle_registration_request(amf_ue_t *amf_ue,
     uint8_t gmm_cause;
 
     ran_ue_t *ran_ue = NULL;
+    ogs_guami_t *guami = NULL;
     ogs_nas_5gs_registration_type_t *registration_type = NULL;
     ogs_nas_5gs_mobile_identity_t *mobile_identity = NULL;
     ogs_nas_5gs_mobile_identity_header_t *mobile_identity_header = NULL;
@@ -342,6 +343,16 @@ ogs_nas_5gmm_cause_t gmm_handle_registration_request(amf_ue_t *amf_ue,
      * The AMF may assign a new 5G-GUTI at any time for a particular UE
      * by performing the generic UE configuration update procedure.
      */
+
+    /*
+     * The 5G-GUTI carries the PLMN the UE selected: use the GUAMI of the
+     * serving TAI's PLMN when the AMF serves it, else keep the GUAMI chosen
+     * above (the home PLMN's, else the first one).
+     */
+    guami = amf_find_served_guami_by_plmn_id(&ran_ue->saved.nr_tai.plmn_id);
+    if (guami)
+        amf_ue->guami = guami;
+
     amf_ue_new_guti(amf_ue);
 
     ogs_debug("    OLD TAI[PLMN_ID:%06x,TAC:%d]",

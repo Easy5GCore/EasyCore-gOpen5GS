@@ -1141,6 +1141,7 @@ void amf_ue_fsm_init(amf_ue_t *amf_ue);
 void amf_ue_fsm_fini(amf_ue_t *amf_ue);
 
 amf_ue_t *amf_ue_find_by_guti(ogs_nas_5gs_guti_t *nas_guti);
+amf_ue_t *amf_ue_find_by_s_tmsi(ogs_nas_5gs_guti_t *nas_guti);
 amf_ue_t *amf_ue_find_by_suci(char *suci);
 amf_ue_t *amf_ue_find_by_supi(char *supi);
 amf_ue_t *amf_ue_find_by_ue_context_id(char *ue_context_id);
@@ -1264,6 +1265,7 @@ bool amf_paging_ongoing(amf_ue_t *amf_ue);
 bool amf_downlink_signalling_pending(amf_ue_t *amf_ue);
 
 int amf_find_served_tai(ogs_5gs_tai_t *nr_tai);
+ogs_guami_t *amf_find_served_guami_by_plmn_id(const ogs_plmn_id_t *plmn_id);
 #define AMF_MAX_NUM_OF_UE_TAI           256
 int amf_ue_registered_tai_list(
         amf_ue_t *amf_ue, ogs_5gs_tai_t *tais, int max);

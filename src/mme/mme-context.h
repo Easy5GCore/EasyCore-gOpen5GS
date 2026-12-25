@@ -1291,6 +1291,7 @@ typedef enum {
 } sgw_relocation_e;
 sgw_relocation_e sgw_ue_check_if_relocated(mme_ue_t *mme_ue);
 
+const ogs_plmn_id_t *mme_ue_guti_plmn_id(mme_ue_t *mme_ue);
 void mme_ue_new_guti(mme_ue_t *mme_ue);
 void mme_ue_publish_next_guti(mme_ue_t *mme_ue);
 void mme_ue_unpublish_next_guti(mme_ue_t *mme_ue);
@@ -1313,6 +1314,7 @@ void mme_ue_fsm_fini(mme_ue_t *mme_ue);
 mme_ue_t *mme_ue_find_by_imsi(const uint8_t *imsi, int imsi_len);
 mme_ue_t *mme_ue_find_by_imsi_bcd(const char *imsi_bcd);
 mme_ue_t *mme_ue_find_by_guti(const ogs_nas_eps_guti_t *nas_guti);
+mme_ue_t *mme_ue_find_by_s_tmsi(ogs_nas_eps_guti_t *nas_guti);
 mme_ue_t *mme_ue_find_by_s11_local_teid(uint32_t teid);
 mme_ue_t *mme_ue_find_by_gn_local_teid(uint32_t teid);
 

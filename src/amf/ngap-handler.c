@@ -665,7 +665,7 @@ void ngap_handle_initial_ue_message(amf_gnb_t *gnb, ogs_ngap_message_t *message)
         ogs_asn_OCTET_STRING_to_uint32(&FiveG_S_TMSI->fiveG_TMSI, &m_tmsi);
         nas_guti.m_tmsi = m_tmsi;
 
-        amf_ue = amf_ue_find_by_guti(&nas_guti);
+        amf_ue = amf_ue_find_by_s_tmsi(&nas_guti);
         if (!amf_ue) {
             ogs_info("Unknown UE by 5G-S_TMSI[AMF_ID:0x%x,M_TMSI:0x%x]",
                 ogs_amf_id_hexdump(&nas_guti.amf_id), nas_guti.m_tmsi);
