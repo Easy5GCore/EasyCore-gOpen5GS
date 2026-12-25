@@ -527,12 +527,10 @@ int s1ap_send_paging(mme_ue_t *mme_ue, S1AP_CNDomain_t cn_domain)
 {
     ogs_pkbuf_t *s1apbuf = NULL;
     mme_enb_t *enb = NULL;
-    int i;
     int rv;
 
     ogs_eps_tai_t tai_list[MME_MAX_NUM_OF_UE_TAI];
-    int num_of_tai, j;
-    bool matched;
+    int num_of_tai;
 
     ogs_debug("S1-Paging");
 
@@ -541,45 +539,38 @@ int s1ap_send_paging(mme_ue_t *mme_ue, S1AP_CNDomain_t cn_domain)
         return OGS_NOTFOUND;
     }
 
-    /* Page every eNB serving any TAI of the UE's registered TAI list */
+    /*
+     * Page every eNB serving any TAI of the UE's registered TAI list,
+     * and the UE's last serving eNB; each eNB once.
+     */
     num_of_tai = mme_ue_registered_tai_list(
             mme_ue, tai_list, MME_MAX_NUM_OF_UE_TAI);
 
     ogs_list_for_each(&mme_self()->enb_list, enb) {
-        matched = false;
-        for (i = 0; i < enb->num_of_supported_ta_list && !matched; i++) {
-            for (j = 0; j < num_of_tai; j++) {
-                if (memcmp(&enb->supported_ta_list[i], &tai_list[j],
-                            sizeof(ogs_eps_tai_t)) == 0) {
-                    matched = true;
-                    break;
-                }
+        if (!mme_enb_is_paging_target(enb, mme_ue, tai_list, num_of_tai))
+            continue;
+
+        if (mme_ue->t3413.pkbuf) {
+            s1apbuf = mme_ue->t3413.pkbuf;
+        } else {
+            s1apbuf = s1ap_build_paging(mme_ue, cn_domain);
+            if (!s1apbuf) {
+                ogs_error("s1ap_build_paging() failed");
+                return OGS_ERROR;
             }
         }
 
-        if (matched) {
-            if (mme_ue->t3413.pkbuf) {
-                s1apbuf = mme_ue->t3413.pkbuf;
-            } else {
-                s1apbuf = s1ap_build_paging(mme_ue, cn_domain);
-                if (!s1apbuf) {
-                    ogs_error("s1ap_build_paging() failed");
-                    return OGS_ERROR;
-                }
-            }
+        mme_ue->t3413.pkbuf = ogs_pkbuf_copy(s1apbuf);
+        if (!mme_ue->t3413.pkbuf) {
+            ogs_error("ogs_pkbuf_copy() failed");
+            ogs_pkbuf_free(s1apbuf);
+            return OGS_ERROR;
+        }
 
-            mme_ue->t3413.pkbuf = ogs_pkbuf_copy(s1apbuf);
-            if (!mme_ue->t3413.pkbuf) {
-                ogs_error("ogs_pkbuf_copy() failed");
-                ogs_pkbuf_free(s1apbuf);
-                return OGS_ERROR;
-            }
-
-            rv = s1ap_send_to_enb(enb, s1apbuf, S1AP_NON_UE_SIGNALLING);
-            if (rv != OGS_OK) {
-                ogs_error("s1ap_send_to_enb() failed");
-                return rv;
-            }
+        rv = s1ap_send_to_enb(enb, s1apbuf, S1AP_NON_UE_SIGNALLING);
+        if (rv != OGS_OK) {
+            ogs_error("s1ap_send_to_enb() failed");
+            return rv;
         }
     }
 

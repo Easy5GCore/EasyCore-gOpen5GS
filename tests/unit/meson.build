@@ -34,10 +34,12 @@ testunit_unit_sources = files('''
     mme-apn-test.c
     mme-attach-test.c
     mme-enb-id-test.c
+    mme-paging-test.c
     amf-eir-test.c
     amf-registration-test.c
     amf-namf-test.c
     amf-gnb-id-test.c
+    amf-paging-test.c
     amf-supi-test.c
     eir-config-test.c
     ipfw-test.c

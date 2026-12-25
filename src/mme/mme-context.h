@@ -1433,6 +1433,8 @@ int mme_find_served_tai(ogs_eps_tai_t *tai);
 #define MME_MAX_NUM_OF_UE_TAI           256
 int mme_ue_registered_tai_list(
         mme_ue_t *mme_ue, ogs_eps_tai_t *tais, int max);
+bool mme_enb_is_paging_target(mme_enb_t *enb, mme_ue_t *mme_ue,
+        const ogs_eps_tai_t *tais, int num_of_tai);
 
 mme_m_tmsi_t *mme_m_tmsi_alloc(void);
 int mme_m_tmsi_free(mme_m_tmsi_t *tmsi);

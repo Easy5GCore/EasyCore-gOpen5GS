@@ -5637,6 +5637,38 @@ int mme_ue_registered_tai_list(
     return n;
 }
 
+/*
+ * Whether S1 Paging for the UE goes to 'enb' (TS 23.401 5.3.4.3): the eNB
+ * serves a TAI of 'tais', the UE's registered TAI list, or it is the UE's
+ * last serving eNB with its S1 association up. The last serving eNB is
+ * paged even if its S1 Setup TA list holds none of these TAIs: an eNB can
+ * broadcast a PLMN it did not announce in S1 Setup, and its UEs then
+ * report a TAI of that PLMN.
+ */
+bool mme_enb_is_paging_target(mme_enb_t *enb, mme_ue_t *mme_ue,
+        const ogs_eps_tai_t *tais, int num_of_tai)
+{
+    int i, j;
+
+    ogs_assert(enb);
+    ogs_assert(mme_ue);
+    ogs_assert(tais || num_of_tai == 0);
+
+    if (mme_ue->last_enb_id_presence && enb->setup_complete &&
+        enb->enb_id_presence && enb->enb_id == mme_ue->last_enb_id)
+        return true;
+
+    for (i = 0; i < enb->num_of_supported_ta_list; i++) {
+        for (j = 0; j < num_of_tai; j++) {
+            if (memcmp(&enb->supported_ta_list[i], &tais[j],
+                        sizeof(ogs_eps_tai_t)) == 0)
+                return true;
+        }
+    }
+
+    return false;
+}
+
 int mme_find_served_tai(ogs_eps_tai_t *tai)
 {
     int i = 0, j = 0, k = 0;

@@ -489,8 +489,10 @@ int ngap_send_paging(amf_ue_t *amf_ue)
 {
     ogs_pkbuf_t *ngapbuf = NULL;
     amf_gnb_t *gnb = NULL;
-    int i, j;
     int rv;
+
+    ogs_5gs_tai_t tai_list[AMF_MAX_NUM_OF_UE_TAI];
+    int num_of_tai;
 
     ogs_debug("NG-Paging");
 
@@ -499,39 +501,40 @@ int ngap_send_paging(amf_ue_t *amf_ue)
         return OGS_NOTFOUND;
     }
 
+    /*
+     * Page every gNB serving any TAI of the UE's registration area,
+     * and the UE's last serving gNB; each gNB once.
+     */
+    num_of_tai = amf_ue_registered_tai_list(
+            amf_ue, tai_list, AMF_MAX_NUM_OF_UE_TAI);
+
     ogs_list_for_each(&amf_self()->gnb_list, gnb) {
-        for (i = 0; i < gnb->num_of_supported_ta_list; i++) {
-            for (j = 0; j < gnb->supported_ta_list[i].num_of_bplmn_list; j++) {
-                if (memcmp(&gnb->supported_ta_list[i].bplmn_list[j].plmn_id,
-                            &amf_ue->nr_tai.plmn_id, OGS_PLMN_ID_LEN) == 0 &&
-                    gnb->supported_ta_list[i].tac.v == amf_ue->nr_tai.tac.v) {
+        if (!amf_gnb_is_paging_target(gnb, amf_ue, tai_list, num_of_tai))
+            continue;
 
-                    if (amf_ue->t3513.pkbuf) {
-                        ngapbuf = amf_ue->t3513.pkbuf;
-                    } else {
-                        ngapbuf = ngap_build_paging(amf_ue);
-                        if (!ngapbuf) {
-                            ogs_error("ngap_build_paging() failed");
-                            return OGS_ERROR;
-                        }
-                    }
-
-                    amf_ue->t3513.pkbuf = ogs_pkbuf_copy(ngapbuf);
-                    if (!amf_ue->t3513.pkbuf) {
-                        ogs_error("ogs_pkbuf_copy() failed");
-                        ogs_pkbuf_free(ngapbuf);
-                        return OGS_ERROR;
-                    }
-
-                    amf_metrics_inst_global_inc(AMF_METR_GLOB_CTR_MM_PAGING_5G_REQ);
-
-                    rv = ngap_send_to_gnb(gnb, ngapbuf, NGAP_NON_UE_SIGNALLING);
-                    if (rv != OGS_OK) {
-                        ogs_error("ngap_send_to_gnb() failed");
-                        return rv;
-                    }
-                }
+        if (amf_ue->t3513.pkbuf) {
+            ngapbuf = amf_ue->t3513.pkbuf;
+        } else {
+            ngapbuf = ngap_build_paging(amf_ue);
+            if (!ngapbuf) {
+                ogs_error("ngap_build_paging() failed");
+                return OGS_ERROR;
             }
+        }
+
+        amf_ue->t3513.pkbuf = ogs_pkbuf_copy(ngapbuf);
+        if (!amf_ue->t3513.pkbuf) {
+            ogs_error("ogs_pkbuf_copy() failed");
+            ogs_pkbuf_free(ngapbuf);
+            return OGS_ERROR;
+        }
+
+        amf_metrics_inst_global_inc(AMF_METR_GLOB_CTR_MM_PAGING_5G_REQ);
+
+        rv = ngap_send_to_gnb(gnb, ngapbuf, NGAP_NON_UE_SIGNALLING);
+        if (rv != OGS_OK) {
+            ogs_error("ngap_send_to_gnb() failed");
+            return rv;
         }
     }
 

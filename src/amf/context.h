@@ -409,6 +409,9 @@ struct amf_ue_s {
     ogs_5gs_tai_t   nr_tai;
     ogs_nr_cgi_t    nr_cgi;
     uint8_t         nr_cgi_gnb_id_length;
+    /* Last serving gNB-ID, kept after NG UE Context Release for paging */
+    bool            last_gnb_id_presence;
+    uint32_t        last_gnb_id;
     ogs_time_t      ue_location_timestamp;
     ogs_plmn_id_t   last_visited_plmn_id;
     ogs_nas_ue_usage_setting_t ue_usage_setting;
@@ -1261,6 +1264,11 @@ bool amf_paging_ongoing(amf_ue_t *amf_ue);
 bool amf_downlink_signalling_pending(amf_ue_t *amf_ue);
 
 int amf_find_served_tai(ogs_5gs_tai_t *nr_tai);
+#define AMF_MAX_NUM_OF_UE_TAI           256
+int amf_ue_registered_tai_list(
+        amf_ue_t *amf_ue, ogs_5gs_tai_t *tais, int max);
+bool amf_gnb_is_paging_target(amf_gnb_t *gnb, amf_ue_t *amf_ue,
+        const ogs_5gs_tai_t *tais, int num_of_tai);
 ogs_s_nssai_t *amf_find_s_nssai(
         ogs_plmn_id_t *served_plmn_id, ogs_s_nssai_t *s_nssai);
 

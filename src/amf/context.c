@@ -2499,11 +2499,20 @@ OpenAPI_rat_type_e amf_ue_rat_type(amf_ue_t *amf_ue)
 
 void amf_ue_associate_ran_ue(amf_ue_t *amf_ue, ran_ue_t *ran_ue)
 {
+    amf_gnb_t *gnb = NULL;
+
     ogs_assert(amf_ue);
     ogs_assert(ran_ue);
 
     amf_ue->ran_ue_id = ran_ue->id;
     ran_ue->amf_ue_id = amf_ue->id;
+
+    /* Remember the gNB-ID: paging also goes to the last serving gNB */
+    gnb = amf_gnb_find_by_id(ran_ue->gnb_id);
+    if (gnb && gnb->gnb_id_presence) {
+        amf_ue->last_gnb_id = gnb->gnb_id;
+        amf_ue->last_gnb_id_presence = true;
+    }
 }
 
 void amf_ue_note_stale_user_plane(amf_ue_t *amf_ue, ran_ue_t *ran_ue)
@@ -2796,6 +2805,95 @@ bool amf_downlink_signalling_pending(amf_ue_t *amf_ue)
     ogs_list_for_each(&amf_ue->sess_list, sess)
         if (sess->gsm_message.type)
             return true;
+
+    return false;
+}
+
+/*
+ * Collect the TAIs of the TAI list that is sent to the UE in
+ * Registration Accept (served_tai[] list0/list1/list2 that contains
+ * the UE's current TAI). The UE's current TAI is always the first entry.
+ * Returns the number of TAIs stored in 'tais'.
+ */
+int amf_ue_registered_tai_list(
+        amf_ue_t *amf_ue, ogs_5gs_tai_t *tais, int max)
+{
+    int i = 0, j = 0, k = 0, n = 0, index = 0;
+
+    ogs_assert(amf_ue);
+    ogs_assert(tais);
+    ogs_assert(max > 0);
+
+#define ADD_TAI(__plmn, __tac) do { \
+    ogs_5gs_tai_t __t; \
+    memset(&__t, 0, sizeof(__t)); \
+    memcpy(&__t.plmn_id, (__plmn), OGS_PLMN_ID_LEN); \
+    __t.tac.v = (__tac); \
+    for (k = 0; k < n; k++) \
+        if (memcmp(&tais[k].plmn_id, &__t.plmn_id, OGS_PLMN_ID_LEN) == 0 && \
+            tais[k].tac.v == __t.tac.v) break; \
+    if (k == n && n < max) tais[n++] = __t; \
+} while (0)
+
+    ADD_TAI(&amf_ue->nr_tai.plmn_id, amf_ue->nr_tai.tac.v);
+
+    index = amf_find_served_tai(&amf_ue->nr_tai);
+    if (index < 0)
+        return n;
+
+    for (i = 0; self.served_tai[index].list0.tai[i].num; i++) {
+        ogs_5gs_tai0_list_t *list0 = &self.served_tai[index].list0;
+        for (j = 0; j < list0->tai[i].num; j++)
+            ADD_TAI(&list0->tai[i].plmn_id, list0->tai[i].tac[j].v);
+    }
+
+    for (i = 0; self.served_tai[index].list1.tai[i].num; i++) {
+        ogs_5gs_tai1_list_t *list1 = &self.served_tai[index].list1;
+        for (j = 0; j < list1->tai[i].num; j++)
+            ADD_TAI(&list1->tai[i].plmn_id, list1->tai[i].tac.v + j);
+    }
+
+    for (j = 0; j < self.served_tai[index].list2.num; j++) {
+        ogs_5gs_tai2_list_t *list2 = &self.served_tai[index].list2;
+        ADD_TAI(&list2->tai[j].plmn_id, list2->tai[j].tac.v);
+    }
+
+#undef ADD_TAI
+
+    return n;
+}
+
+/*
+ * Whether NG Paging for the UE goes to 'gnb' (TS 23.502 4.2.3.3): the gNB
+ * serves a TAI of 'tais', the UE's registration area, or it is the UE's
+ * last serving gNB with its NG association up. The last serving gNB is
+ * paged even if its NG Setup TA list holds none of these TAIs: a gNB can
+ * broadcast a PLMN it did not announce in NG Setup, and its UEs then
+ * report a TAI of that PLMN.
+ */
+bool amf_gnb_is_paging_target(amf_gnb_t *gnb, amf_ue_t *amf_ue,
+        const ogs_5gs_tai_t *tais, int num_of_tai)
+{
+    int i, j, k;
+
+    ogs_assert(gnb);
+    ogs_assert(amf_ue);
+    ogs_assert(tais || num_of_tai == 0);
+
+    if (amf_ue->last_gnb_id_presence && gnb->setup_complete &&
+        gnb->gnb_id_presence && gnb->gnb_id == amf_ue->last_gnb_id)
+        return true;
+
+    for (i = 0; i < gnb->num_of_supported_ta_list; i++) {
+        for (j = 0; j < gnb->supported_ta_list[i].num_of_bplmn_list; j++) {
+            for (k = 0; k < num_of_tai; k++) {
+                if (memcmp(&gnb->supported_ta_list[i].bplmn_list[j].plmn_id,
+                            &tais[k].plmn_id, OGS_PLMN_ID_LEN) == 0 &&
+                    gnb->supported_ta_list[i].tac.v == tais[k].tac.v)
+                    return true;
+            }
+        }
+    }
 
     return false;
 }

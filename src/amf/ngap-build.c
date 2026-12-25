@@ -2175,6 +2175,9 @@ ogs_pkbuf_t *ngap_build_paging(amf_ue_t *amf_ue)
     NGAP_TAIListForPagingItem_t *TAIItem = NULL;
     NGAP_TAI_t *tAI = NULL;
 
+    ogs_5gs_tai_t tai_list[OGS_MAX_NUM_OF_TAI];
+    int num_of_tai = 0, i;
+
     ogs_assert(amf_ue);
     ogs_debug("Paging");
 
@@ -2234,13 +2237,24 @@ ogs_pkbuf_t *ngap_build_paging(amf_ue_t *amf_ue)
     ogs_assert(TAIList);
     ie->value.choice.TAIListForPaging = TAIList;
 
-    TAIItem = CALLOC(1, sizeof(NGAP_TAIListForPagingItem_t));
-    ASN_SEQUENCE_ADD(&TAIList->list, TAIItem);
+    /*
+     * TS 23.502 4.2.3.3: the TAIs of the UE's registration area,
+     * at most maxnoofTAIforPaging (TS 38.413 9.2.4.1)
+     */
+    num_of_tai = amf_ue_registered_tai_list(
+            amf_ue, tai_list, OGS_MAX_NUM_OF_TAI);
+    ogs_assert(num_of_tai > 0);
 
-    tAI = CALLOC(1, sizeof(*tAI));
-    ogs_assert(tAI);
-    TAIItem->tAI = tAI;
-    ogs_ngap_5gs_tai_to_ASN(&amf_ue->nr_tai, tAI);
+    for (i = 0; i < num_of_tai; i++) {
+        TAIItem = CALLOC(1, sizeof(NGAP_TAIListForPagingItem_t));
+        ogs_assert(TAIItem);
+        ASN_SEQUENCE_ADD(&TAIList->list, TAIItem);
+
+        tAI = CALLOC(1, sizeof(*tAI));
+        ogs_assert(tAI);
+        TAIItem->tAI = tAI;
+        ogs_ngap_5gs_tai_to_ASN(&tai_list[i], tAI);
+    }
 
     return ogs_ngap_encode(&pdu);
 }
