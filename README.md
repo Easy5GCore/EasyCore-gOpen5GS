@@ -1,5 +1,13 @@
 # Globex5GS
 
+> **EasyCore-gOpen5GS** is the packet core source of the [Easy5GCore](https://github.com/Easy5GCore) stack: a fork of
+> Globex5GS (itself a fork of Open5GS) with the fixes the stack needs. It is not installed by hand:
+> [EasyOpen5GS](https://github.com/Easy5GCore/EasyOpen5GS) builds it on each core host from the commit pinned in its
+> `packaging/open5gs/source.env`, and an upgrade is a pin bump there. Fixes for the stack land on `main` here. How the
+> whole stack is deployed: EasyManager's
+> [deployment workflows](https://github.com/Easy5GCore/EasyManager/blob/main/docs/guides/deployment-workflows.md). The
+> rest of this README is upstream's.
+
 Globex5GS is Globex Industries' independent fork of [Open5GS](https://github.com/open5gs/open5gs) for private enterprise LTE and 5G SA networks.
 
 - [Installation, defaults and migration](docs/globex5gs/INSTALLATION.md)
