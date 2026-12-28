@@ -18,6 +18,10 @@
  */
 
 #include "test-common.h"
+#include "s2b-build.h"
+
+uint8_t test_epdg_recovery = 66;
+uint32_t test_s2b_requested_ipv4 = 0;
 
 ogs_pkbuf_t *test_s2b_build_create_session_request(
         uint8_t type, test_sess_t *sess, bool handover_ind)
@@ -120,6 +124,7 @@ ogs_pkbuf_t *test_s2b_build_create_session_request(
 
     memset(&paa, 0, sizeof(paa));
     paa.session_type = OGS_PDU_SESSION_TYPE_IPV4V6;
+    paa.both.addr = test_s2b_requested_ipv4;
 
     req->pdn_address_allocation.presence = 1;
     req->pdn_address_allocation.data = &paa;
@@ -168,7 +173,7 @@ ogs_pkbuf_t *test_s2b_build_create_session_request(
     }
 
     req->recovery.presence = 1;
-    req->recovery.u8 = 66;
+    req->recovery.u8 = test_epdg_recovery;
 
     req->additional_protocol_configuration_options_apco.presence = 1;
     req->additional_protocol_configuration_options_apco.data =

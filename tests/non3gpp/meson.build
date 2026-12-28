@@ -15,7 +15,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-testapp_non3gpp_sources = files('''
+testapp_non3gpp_common_sources = files('''
     test-fd-path.h
     test-fd-path.c
     diameter-swx-path.c
@@ -26,6 +26,9 @@ testapp_non3gpp_sources = files('''
     s2b-handler.c
 
     abts-main.c
+'''.split())
+
+testapp_non3gpp_sources = testapp_non3gpp_common_sources + files('''
     epdg-test.c
 '''.split())
 
@@ -36,3 +39,18 @@ testapp_non3gpp_exe = executable('non3gpp',
     dependencies : libtestepc_dep)
 
 test('non3gpp', testapp_non3gpp_exe, is_parallel : false, suite: ['non3gpp', 'epc'])
+
+# smf.s2b (src/smf/s2b-peer.c) with two ePDG nodes: configs/non3gpp-s2b.yaml.
+# The path failure case waits for the GTP-C timers (about 15 s).
+testapp_non3gpp_s2b_sources = testapp_non3gpp_common_sources + files('''
+    s2b-peer-test.c
+'''.split())
+
+testapp_non3gpp_s2b_exe = executable('non3gpp-s2b',
+    sources : testapp_non3gpp_s2b_sources,
+    c_args : [testunit_core_cc_flags, '-DTEST_NON3GPP_S2B',
+        '-DFD_EXT_DIR="@0@"'.format(build_subprojects_freeDiameter_extensions_dir)],
+    dependencies : libtestepc_dep)
+
+test('non3gpp-s2b', testapp_non3gpp_s2b_exe, is_parallel : false,
+    timeout : 120, suite: ['non3gpp', 'epc'])

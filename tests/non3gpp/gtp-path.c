@@ -17,22 +17,34 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <poll.h>
+
 #include "test-common.h"
 #include "s2b-build.h"
 #include "s2b-handler.h"
+#include "gtp-path.h"
+
+bool test_epdg_echo_answer = true;
+int test_epdg_echo_requests = 0;
 
 ogs_socknode_t *test_epdg_server(uint16_t port)
+{
+#define TEST_EPDG_IPV4          "127.0.0.5"
+
+    return test_epdg_server_addr(TEST_EPDG_IPV4, port);
+}
+
+ogs_socknode_t *test_epdg_server_addr(const char *ipv4, uint16_t port)
 {
     int rv;
     ogs_sockaddr_t *addr = NULL;
     ogs_socknode_t *node = NULL;
     ogs_sock_t *sock = NULL;
 
+    ogs_assert(ipv4);
     ogs_assert(port);
 
-#define TEST_EPDG_IPV4          "127.0.0.5"
-
-    rv = ogs_getaddrinfo(&addr, AF_UNSPEC, TEST_EPDG_IPV4, port, 0);
+    rv = ogs_getaddrinfo(&addr, AF_UNSPEC, ipv4, port, 0);
     ogs_assert(rv == OGS_OK);
 
     node = ogs_socknode_new(addr);
@@ -51,10 +63,48 @@ void test_epdg_close(ogs_socknode_t *node)
     ogs_socknode_free(node);
 }
 
-ogs_pkbuf_t *test_epdg_read(ogs_socknode_t *node)
+/* GTPv2-C Echo Request: answered (or dropped), never returned */
+static bool epdg_echo_request(ogs_socknode_t *node,
+        uint8_t *data, int len, ogs_sockaddr_t *from)
+{
+    uint8_t rsp[13];
+    ssize_t sent;
+
+    if (len < 8 || (data[0] >> 5) != 2 ||
+        data[1] != OGS_GTP2_ECHO_REQUEST_TYPE)
+        return false;
+
+    test_epdg_echo_requests++;
+    if (!test_epdg_echo_answer)
+        return true;
+
+    /* No TEID: version 2, length 9, same Sequence Number,
+     * Recovery IE (type 3, length 1, instance 0) */
+    rsp[0] = 0x40;
+    rsp[1] = OGS_GTP2_ECHO_RESPONSE_TYPE;
+    rsp[2] = 0;
+    rsp[3] = 9;
+    memcpy(rsp + 4, data + 4, 3);
+    rsp[7] = 0;
+    rsp[8] = OGS_GTP2_RECOVERY_TYPE;
+    rsp[9] = 0;
+    rsp[10] = 1;
+    rsp[11] = 0;
+    rsp[12] = test_epdg_recovery;
+
+    sent = ogs_sendto(node->sock->fd, rsp, sizeof(rsp), 0, from);
+    if (sent != sizeof(rsp))
+        ogs_log_message(OGS_LOG_ERROR, ogs_socket_errno,
+                "ogs_sendto() failed");
+
+    return true;
+}
+
+ogs_pkbuf_t *test_epdg_read_timeout(ogs_socknode_t *node, int timeout_ms)
 {
     int rc = 0;
     ogs_sockaddr_t from;
+    ogs_time_t deadline = 0;
     ogs_pkbuf_t *recvbuf = ogs_pkbuf_alloc(NULL, OGS_MAX_SDU_LEN);
     ogs_assert(recvbuf);
     ogs_pkbuf_put(recvbuf, OGS_MAX_SDU_LEN);
@@ -62,18 +112,46 @@ ogs_pkbuf_t *test_epdg_read(ogs_socknode_t *node)
     ogs_assert(node);
     ogs_assert(node->sock);
 
+    if (timeout_ms >= 0)
+        deadline = ogs_get_monotonic_time() +
+            ogs_time_from_msec(timeout_ms);
+
     while (1) {
+        if (timeout_ms >= 0) {
+            struct pollfd pfd;
+            ogs_time_t now = ogs_get_monotonic_time();
+
+            if (now >= deadline) {
+                ogs_pkbuf_free(recvbuf);
+                return NULL;
+            }
+            pfd.fd = node->sock->fd;
+            pfd.events = POLLIN;
+            pfd.revents = 0;
+            rc = poll(&pfd, 1, (int)ogs_time_to_msec(deadline - now) + 1);
+            if (rc <= 0)
+                continue;
+        }
+
         rc = ogs_recvfrom(
-                node->sock->fd, recvbuf->data, recvbuf->len, 0, &from);
+                node->sock->fd, recvbuf->data, OGS_MAX_SDU_LEN, 0, &from);
         if (rc <= 0) {
             ogs_log_message(OGS_LOG_ERROR, ogs_socket_errno,
                     "ogs_recvfrom() failed");
+            break;
         }
+        if (epdg_echo_request(node, recvbuf->data, rc, &from))
+            continue;
         break;
     }
     recvbuf->len = rc;
 
     return recvbuf;
+}
+
+ogs_pkbuf_t *test_epdg_read(ogs_socknode_t *node)
+{
+    return test_epdg_read_timeout(node, -1);
 }
 
 void test_s2b_recv(test_sess_t *sess, ogs_pkbuf_t *pkbuf)

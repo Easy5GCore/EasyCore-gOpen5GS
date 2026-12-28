@@ -14,7 +14,9 @@ starts with the same addresses but empty state is only noticed by peers (for
 example an ePDG on S2b) if its counter differs.
 
 The receiving side stores the peer's last counter and logs a change at WARN.
-It does not release sessions (TODO, see `ogs_gtp2_check_peer_restart()`).
+The MME and SGW-C release nothing. The SMF releases the sessions of a
+restarted ePDG when `smf.s2b.peer_restart_cleanup` is set
+([S2b Peers](05-s2b-peer-handling.md)).
 
 ## 2. Options
 ---

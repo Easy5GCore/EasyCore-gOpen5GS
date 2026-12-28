@@ -32,6 +32,7 @@
 #include "npcf-handler.h"
 #include "nsmf-handler.h"
 #include "binding.h"
+#include "s2b-peer.h"
 
 void smf_state_initial(ogs_fsm_t *s, smf_event_t *e)
 {
@@ -219,7 +220,11 @@ void smf_state_operational(ogs_fsm_t *s, smf_event_t *e)
             break;
         }
 
-        ogs_gtp2_check_peer_restart(smf_gnode->gnode, &gtp2_message);
+        /* S2b path management: anything from the peer means it is up */
+        smf_s2b_peer_heard(smf_gnode);
+        if (ogs_gtp2_check_peer_restart(smf_gnode->gnode, &gtp2_message))
+            /* TS 23.007 17.1A.1, smf.s2b.peer_restart_cleanup */
+            smf_s2b_peer_restarted(smf_gnode, &gtp2_message);
         e->gtp_xact_id = gtp_xact ? gtp_xact->id : OGS_INVALID_POOL_ID;
 
         if (gtp2_message.h.teid_presence && gtp2_message.h.teid != 0)
@@ -245,7 +250,8 @@ void smf_state_operational(ogs_fsm_t *s, smf_event_t *e)
             smf_metrics_inst_gtp_node_inc(smf_gnode->metrics, SMF_METR_GTP_NODE_CTR_S5C_RX_CREATESESSIONREQ);
             if (gtp2_message.h.teid == 0) {
                 ogs_expect(!sess);
-                sess = smf_sess_add_by_gtp2_message(&gtp2_message);
+                sess = smf_sess_add_by_gtp2_message(
+                        &gtp2_message, smf_gnode->gnode);
                 if (sess)
                     OGS_SETUP_GTP_NODE(sess, smf_gnode->gnode);
             }
@@ -1589,6 +1595,10 @@ void smf_state_operational(ogs_fsm_t *s, smf_event_t *e)
         }
 
         ogs_fsm_dispatch(&sess->sm, e);
+        break;
+
+    case SMF_EVT_S2B_TIMER:
+        smf_s2b_handle_timer(e);
         break;
 
     default:

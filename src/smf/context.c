@@ -20,6 +20,7 @@
 #include "context.h"
 #include "gtp-path.h"
 #include "pfcp-path.h"
+#include "s2b-peer.h"
 
 static smf_context_t self;
 static ogs_diam_config_t g_diam_conf;
@@ -76,6 +77,9 @@ void smf_context_init(void)
     memset(&self, 0, sizeof(smf_context_t));
     smf_ctf_config_init(&self.ctf_config);
     self.diam_config = &g_diam_conf;
+
+    /* smf.s2b: everything off, Echo Requests every 60 s once enabled */
+    self.s2b.echo_interval = ogs_time_from_sec(60);
 
     ogs_log_install_domain(&__ogs_ngap_domain, "ngap", ogs_core()->log.level);
     ogs_log_install_domain(&__ogs_nas_domain, "nas", ogs_core()->log.level);
@@ -986,6 +990,22 @@ int smf_context_parse_config(void)
                                             &security_indication_iter);
                         }
                     }
+                } else if (!strcmp(smf_key, "s2b")) {
+                    ogs_yaml_iter_t s2b_iter;
+                    yaml_node_t *node =
+                        yaml_document_get_node(document, smf_iter.pair->value);
+                    ogs_assert(node);
+                    if (node->type == YAML_MAPPING_NODE) {
+                        ogs_yaml_iter_recurse(&smf_iter, &s2b_iter);
+                        rv = smf_s2b_parse_config(&s2b_iter);
+                        if (rv != OGS_OK) return rv;
+                    } else if (node->type != YAML_SCALAR_NODE ||
+                            (ogs_yaml_iter_value(&smf_iter) &&
+                             *ogs_yaml_iter_value(&smf_iter))) {
+                        /* An empty "s2b:" keeps the defaults */
+                        ogs_error("smf.s2b must be a mapping");
+                        return OGS_ERROR;
+                    }
                 } else if (!strcmp(smf_key, "pfcp")) {
                     /* handle config in pfcp library */
                 } else if (!strcmp(smf_key, "upf")) {
@@ -1013,6 +1033,9 @@ int smf_context_parse_config(void)
     }
 
     rv = smf_context_validation();
+    if (rv != OGS_OK) return rv;
+
+    rv = smf_s2b_validate_config();
     if (rv != OGS_OK) return rv;
 
     return OGS_OK;
@@ -1044,6 +1067,7 @@ smf_gtp_node_t *smf_gtp_node_new(ogs_gtp_node_t *gnode)
 void smf_gtp_node_free(smf_gtp_node_t *smf_gnode)
 {
     ogs_assert(smf_gnode);
+    smf_s2b_gnode_final(smf_gnode);
     if (smf_gnode->gnode)
         smf_gnode->gnode->data_ptr = NULL; /* Drop backpointer */
     smf_metrics_free_inst_gtp_node(smf_gnode->metrics);
@@ -1638,10 +1662,11 @@ smf_sess_t *smf_sess_add_by_gtp1_message(ogs_gtp1_message_t *message)
     return sess;
 }
 
-smf_sess_t *smf_sess_add_by_gtp2_message(ogs_gtp2_message_t *message)
+smf_sess_t *smf_sess_add_by_gtp2_message(
+        ogs_gtp2_message_t *message, ogs_gtp_node_t *gnode)
 {
     smf_ue_t *smf_ue = NULL;
-    smf_sess_t *sess = NULL;
+    smf_sess_t *sess = NULL, *replaced = NULL;
     char apn[OGS_MAX_APN_LEN+1];
 
     ogs_gtp2_create_session_request_t *req = &message->create_session_request;
@@ -1709,16 +1734,29 @@ smf_sess_t *smf_sess_add_by_gtp2_message(ogs_gtp2_message_t *message)
             return NULL;
     }
 
-    sess = smf_sess_find_by_apn(smf_ue, apn, req->rat_type.u8);
-    if (sess) {
-        ogs_info("OLD Session Will Release [IMSI:%s,APN:%s]",
-                smf_ue->imsi_bcd, sess->session.name);
-        smf_sess_remove(sess);
+    if (req->rat_type.u8 == OGS_GTP2_RAT_TYPE_WLAN && gnode &&
+        smf_s2b_enabled()) {
+        /* S2b: an old session of another ePDG is replaced only after the
+         * new session's Gx CCR-I, one being released finishes first */
+        replaced = smf_s2b_resolve_collision(smf_ue, apn, gnode);
+    } else {
+        sess = smf_sess_find_by_apn(smf_ue, apn, req->rat_type.u8);
+        if (sess) {
+            ogs_info("OLD Session Will Release [IMSI:%s,APN:%s]",
+                    smf_ue->imsi_bcd, sess->session.name);
+            smf_sess_remove(sess);
+        }
     }
 
     sess = smf_sess_add_by_apn(smf_ue, apn, req->rat_type.u8);
+    if (!sess)
+        return NULL;
     sess->gtp.version = 2;
     smf_metrics_inst_global_inc(SMF_METR_GLOB_GAUGE_GTP2_SESSIONS_ACTIVE);
+
+    if (req->rat_type.u8 == OGS_GTP2_RAT_TYPE_WLAN && gnode)
+        smf_s2b_sess_created(sess, gnode, replaced);
+
     return sess;
 }
 
@@ -2132,6 +2170,9 @@ void smf_sess_remove(smf_sess_t *sess)
     ogs_hash_set(self.smf_n4_seid_hash, &sess->smf_n4_seid,
             sizeof(sess->smf_n4_seid), NULL);
 
+    /* S2b: a session that took this address over keeps its pool slot */
+    smf_s2b_sess_remove_ue_ip(sess);
+
     if (sess->ipv4) {
         /* Lab change: after a handover another session may own this address */
         ogs_hash_unset_if_owner(self.ipv4_hash,
@@ -2143,6 +2184,9 @@ void smf_sess_remove(smf_sess_t *sess)
                 sess->ipv6->addr, OGS_IPV6_DEFAULT_PREFIX_LEN >> 3, sess);
         ogs_pfcp_ue_ip_free(sess->ipv6);
     }
+
+    /* S2b replace links, after the address lookups were released */
+    smf_s2b_sess_unlink(sess);
 
     if (sess->paging.n1n2message_location) {
         ogs_hash_set(self.n1n2message_hash,

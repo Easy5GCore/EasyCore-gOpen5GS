@@ -44,6 +44,10 @@ const char *smf_timer_get_name(int timer_id)
         return "SMF_TIMER_PFCP_NO_ESTABLISHMENT_RESPONSE";
     case SMF_TIMER_PFCP_NO_DELETION_RESPONSE:
         return "SMF_TIMER_PFCP_NO_DELETION_RESPONSE";
+    case SMF_TIMER_S2B_ECHO:
+        return "SMF_TIMER_S2B_ECHO";
+    case SMF_TIMER_S2B_PATH_FAILURE_HOLD:
+        return "SMF_TIMER_S2B_PATH_FAILURE_HOLD";
     default: 
        break;
     }
@@ -65,6 +69,13 @@ static void timer_send_event(int timer_id, void *data)
         ogs_assert(e);
         e->h.timer_id = timer_id;
         e->pfcp_node = data;
+        break;
+    case SMF_TIMER_S2B_ECHO:
+    case SMF_TIMER_S2B_PATH_FAILURE_HOLD:
+        e = smf_event_new(SMF_EVT_S2B_TIMER);
+        ogs_assert(e);
+        e->h.timer_id = timer_id;
+        e->gnode = data; /* smf_gtp_node_t */
         break;
     default:
         ogs_fatal("Unknown timer id[%d]", timer_id);
@@ -89,4 +100,14 @@ void smf_timer_pfcp_association(void *data)
 void smf_timer_pfcp_no_heartbeat(void *data)
 {
     timer_send_event(SMF_TIMER_PFCP_NO_HEARTBEAT, data);
+}
+
+void smf_timer_s2b_echo(void *data)
+{
+    timer_send_event(SMF_TIMER_S2B_ECHO, data);
+}
+
+void smf_timer_s2b_path_failure_hold(void *data)
+{
+    timer_send_event(SMF_TIMER_S2B_PATH_FAILURE_HOLD, data);
 }

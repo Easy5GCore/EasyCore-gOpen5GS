@@ -43,6 +43,17 @@ void test_swx_send(test_sess_t *sess, bool handover_ind,
 int test_s6b_init(void);
 void test_s6b_final(void);
 
+/* S6b requests seen by the test AAA, in arrival order */
+#define TEST_S6B_MAX_EVENTS 32
+typedef struct test_s6b_event_s {
+    char type;                  /* 'A': AAR, 'S': STR */
+    char sid[128];              /* Session-Id */
+} test_s6b_event_t;
+
+void test_s6b_events_reset(void);
+int test_s6b_events_get(test_s6b_event_t *events, int max);
+int test_s6b_events_count(char type);
+
 #ifdef __cplusplus
 }
 #endif

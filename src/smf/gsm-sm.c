@@ -36,6 +36,7 @@
 #include "ngap-path.h"
 #include "fd-path.h"
 #include "local-path.h"
+#include "s2b-peer.h"
 
 static uint8_t gtp_cause_from_diameter(uint8_t gtp_version,
         const uint32_t dia_err, const uint32_t *dia_exp_err)
@@ -647,6 +648,13 @@ test_can_proceed:
             diam_err == ER_DIAMETER_SUCCESS) {
             OGS_FSM_TRAN(s, smf_gsm_state_wait_pfcp_establishment);
             ogs_assert(gtp_xact);
+            /*
+             * smf.s2b.replace_cross_peer: the Gx CCR-I (and S6b, Gy) of
+             * this session succeeded, so release the session it replaces
+             * now. Its PFCP deletion goes out before this session's PFCP
+             * establishment, its Gx CCR-T after this CCR-I.
+             */
+            smf_s2b_release_replaced(sess);
             ogs_assert(OGS_OK ==
                 smf_epc_pfcp_send_session_establishment_request(
                     sess,

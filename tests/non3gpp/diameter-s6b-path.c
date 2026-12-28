@@ -31,6 +31,62 @@ struct sess_state {
 static OGS_POOL(sess_state_pool, struct sess_state);
 static ogs_thread_mutex_t sess_state_mutex;
 
+static test_s6b_event_t test_s6b_events[TEST_S6B_MAX_EVENTS];
+static int test_s6b_num_events = 0;
+static ogs_thread_mutex_t test_s6b_events_mutex;
+
+static void test_s6b_event_add(char type, struct session *sess)
+{
+    os0_t sid = NULL;
+    size_t sidlen = 0;
+
+    ogs_thread_mutex_lock(&test_s6b_events_mutex);
+    if (test_s6b_num_events < TEST_S6B_MAX_EVENTS) {
+        test_s6b_event_t *event = &test_s6b_events[test_s6b_num_events++];
+
+        memset(event, 0, sizeof(*event));
+        event->type = type;
+        if (sess && fd_sess_getsid(sess, &sid, &sidlen) == 0 && sid)
+            ogs_cpystrn(event->sid, (char *)sid,
+                    ogs_min(sidlen + 1, sizeof(event->sid)));
+    }
+    ogs_thread_mutex_unlock(&test_s6b_events_mutex);
+}
+
+void test_s6b_events_reset(void)
+{
+    ogs_thread_mutex_lock(&test_s6b_events_mutex);
+    test_s6b_num_events = 0;
+    ogs_thread_mutex_unlock(&test_s6b_events_mutex);
+}
+
+int test_s6b_events_get(test_s6b_event_t *events, int max)
+{
+    int n;
+
+    ogs_assert(events);
+
+    ogs_thread_mutex_lock(&test_s6b_events_mutex);
+    n = ogs_min(max, test_s6b_num_events);
+    memcpy(events, test_s6b_events, n * sizeof(*events));
+    ogs_thread_mutex_unlock(&test_s6b_events_mutex);
+
+    return n;
+}
+
+int test_s6b_events_count(char type)
+{
+    int i, n = 0;
+
+    ogs_thread_mutex_lock(&test_s6b_events_mutex);
+    for (i = 0; i < test_s6b_num_events; i++)
+        if (test_s6b_events[i].type == type)
+            n++;
+    ogs_thread_mutex_unlock(&test_s6b_events_mutex);
+
+    return n;
+}
+
 static struct session_handler *test_s6b_reg = NULL;
 static struct disp_hdl *hdl_s6b_fb = NULL;
 static struct disp_hdl *hdl_s6b_aar = NULL;
@@ -103,6 +159,8 @@ static int test_s6b_aar_cb( struct msg **msg, struct avp *avp,
     uint32_t result_code = OGS_DIAM_MISSING_AVP;
 
     ogs_assert(msg);
+
+    test_s6b_event_add('A', sess);
 
     /* Create answer header */
     qry = *msg;
@@ -231,6 +289,8 @@ static int test_s6b_str_cb( struct msg **msg, struct avp *avp,
 
     ogs_assert(msg);
 
+    test_s6b_event_add('S', sess);
+
     /* Create answer header */
     qry = *msg;
     ret = fd_msg_new_answer_from_req(fd_g_config->cnf_dict, msg, 0);
@@ -322,6 +382,7 @@ int test_s6b_init(void)
 
     ogs_thread_mutex_init(&sess_state_mutex);
     ogs_pool_init(&sess_state_pool, ogs_app()->pool.sess);
+    ogs_thread_mutex_init(&test_s6b_events_mutex);
 
     /* Install objects definitions for this application */
     ret = ogs_diam_s6b_init();
@@ -372,4 +433,5 @@ void test_s6b_final(void)
 
     ogs_pool_final(&sess_state_pool);
     ogs_thread_mutex_destroy(&sess_state_mutex);
+    ogs_thread_mutex_destroy(&test_s6b_events_mutex);
 }

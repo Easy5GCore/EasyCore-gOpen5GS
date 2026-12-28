@@ -155,6 +155,18 @@ typedef struct smf_context_s {
         const char *maximum_integrity_protected_data_rate_downlink;
     } security_indication;
 
+    /*
+     * smf.s2b in smf.yaml: handling of sessions whose GTP-C peer is an ePDG
+     * (S2b), see src/smf/s2b-peer.c. Everything is off by default.
+     */
+    struct {
+        bool replace_cross_peer;    /* release a replaced session only after
+                                       the new session's Gx CCR-I */
+        bool peer_restart_cleanup;  /* local release on a new Restart Counter */
+        ogs_time_t path_failure_hold; /* 0: no Echo Requests, no cleanup */
+        ogs_time_t echo_interval;   /* between Echo Requests to a peer */
+    } s2b;
+
 #define SMF_UE_IS_LAST_SESSION(__sMF) \
      ((__sMF) && (ogs_list_count(&(__sMF)->sess_list)) == 1)
     ogs_list_t      smf_ue_list;
@@ -163,6 +175,15 @@ typedef struct smf_context_s {
 typedef struct smf_gtp_node_s {
     ogs_gtp_node_t *gnode;
     ogs_metrics_inst_t *metrics[_SMF_METR_GTP_NODE_MAX];
+
+    /* S2b path management (smf.s2b.path_failure_hold), see s2b-peer.c */
+    struct {
+        bool        tracked;        /* Echo Requests are being sent */
+        bool        echo_in_flight; /* an Echo Request awaits its response */
+        bool        path_down;      /* N3 Echo Requests went unanswered */
+        ogs_timer_t *t_echo;        /* next Echo Request */
+        ogs_timer_t *t_hold;        /* maximum path failure duration */
+    } s2b;
 } smf_gtp_node_t;
 
 typedef struct smf_ue_s {
@@ -359,6 +380,17 @@ typedef struct smf_sess_s {
     uint8_t         request_type;   /* Request type */
 
     ogs_event_t     *replacement_create; /* Create waiting for N4 deletion */
+
+    /* S2b sessions, see s2b-peer.c */
+    struct {
+        /* Cross-peer replace: the new session holds the old one's id until
+         * its Gx CCR-I succeeds, then releases it locally. */
+        ogs_pool_id_t replaces_id;      /* new session -> old session */
+        ogs_pool_id_t replaced_by_id;   /* old session -> new session */
+        /* The GTP-C peer's Restart Counter when the session was created */
+        bool        peer_recovery_known;
+        uint8_t     peer_recovery;
+    } s2b;
     char            *sm_context_ref; /* smContextRef */
     char            *sm_context_status_uri; /* SmContextStatusNotification */
     struct {
@@ -756,7 +788,8 @@ smf_ue_t *smf_ue_find_by_supi(char *supi);
 smf_ue_t *smf_ue_find_by_imsi(uint8_t *imsi, int imsi_len);
 
 smf_sess_t *smf_sess_add_by_gtp1_message(ogs_gtp1_message_t *message);
-smf_sess_t *smf_sess_add_by_gtp2_message(ogs_gtp2_message_t *message);
+smf_sess_t *smf_sess_add_by_gtp2_message(
+        ogs_gtp2_message_t *message, ogs_gtp_node_t *gnode);
 smf_sess_t *smf_sess_add_by_apn(smf_ue_t *smf_ue, char *apn, uint8_t rat_type);
 
 smf_sess_t *smf_sess_add_by_sm_context(ogs_sbi_message_t *message);

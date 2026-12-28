@@ -64,6 +64,8 @@ typedef enum {
 
     SMF_EVT_SESSION_RELEASE,
 
+    SMF_EVT_S2B_TIMER,
+
     SMF_EVT_TOP,
 
 } smf_event_e;

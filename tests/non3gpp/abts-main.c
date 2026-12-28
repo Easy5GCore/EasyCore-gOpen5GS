@@ -22,12 +22,23 @@
 
 int parse_config(void);
 
+#if defined(TEST_NON3GPP_S2B)
+/* tests/non3gpp/meson.build: non3gpp-s2b, with smf.s2b enabled */
+abts_suite *test_s2b_peer(abts_suite *suite);
+#define TEST_NON3GPP_CONFIG "non3gpp-s2b.yaml"
+#else
 abts_suite *test_epdg(abts_suite *suite);
+#define TEST_NON3GPP_CONFIG "non3gpp.yaml"
+#endif
 
 const struct testlist {
     abts_suite *(*func)(abts_suite *suite);
 } alltests[] = {
+#if defined(TEST_NON3GPP_S2B)
+    {test_s2b_peer},
+#else
     {test_epdg},
+#endif
     {NULL},
 };
 
@@ -76,7 +87,7 @@ int main(int argc, const char *const argv[])
     abts_suite *suite = NULL;
 
     atexit(terminate);
-    test_app_run(argc, argv, "non3gpp.yaml", initialize);
+    test_app_run(argc, argv, TEST_NON3GPP_CONFIG, initialize);
 
     parse_config();
 

@@ -383,6 +383,27 @@ smf:
 #    restart_counter_file: /var/lib/open5gs/smf-gtpc-restart-counter
 #
 ################################################################################
+# S2b peers (ePDG nodes), docs/_docs/guide/05-s2b-peer-handling.md
+################################################################################
+#  o All off by default (stock behaviour). Only WLAN sessions over S2b.
+#    replace_cross_peer   : an attach through another ePDG node (or a
+#                           restarted one) replaces the old session after
+#                           the new Gx CCR-I succeeded (PFCP, Gx CCR-T,
+#                           S6b STR of the old one; nothing on S2b)
+#    peer_restart_cleanup : a new Restart Counter from an ePDG releases its
+#                           previous sessions locally (TS 23.007 17.1A.1)
+#    path_failure_hold    : seconds; 0 = no Echo Requests. Echo Requests to
+#                           every ePDG with sessions; when one stops answering
+#                           (N3 tries), its sessions are released locally after
+#                           this long without hearing from it (TS 23.007 20.2.1)
+#    echo_interval        : seconds between Echo Requests, default 60
+#  s2b:
+#    replace_cross_peer: true
+#    peer_restart_cleanup: true
+#    path_failure_hold: 60
+#    echo_interval: 60
+#
+################################################################################
 # GTP-U Server
 ################################################################################
 #  o Listen on IPv4 and IPv6

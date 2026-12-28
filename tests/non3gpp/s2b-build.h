@@ -24,6 +24,11 @@
 extern "C" {
 #endif
 
+/* Recovery IE (Restart Counter) of the test ePDG */
+extern uint8_t test_epdg_recovery;
+/* IPv4 address the next Create Session Requests ask for (0: none) */
+extern uint32_t test_s2b_requested_ipv4;
+
 ogs_pkbuf_t *test_s2b_build_create_session_request(
         uint8_t type, test_sess_t *sess, bool handover_ind);
 ogs_pkbuf_t *test_s2b_build_delete_session_request(

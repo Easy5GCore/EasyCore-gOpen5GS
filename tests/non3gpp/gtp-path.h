@@ -27,9 +27,19 @@ extern "C" {
 #endif
 
 ogs_socknode_t *test_epdg_server(uint16_t port);
+ogs_socknode_t *test_epdg_server_addr(const char *ipv4, uint16_t port);
 void test_epdg_close(ogs_socknode_t *node);
 
 ogs_pkbuf_t *test_epdg_read(ogs_socknode_t *node);
+ogs_pkbuf_t *test_epdg_read_timeout(ogs_socknode_t *node, int timeout_ms);
+
+/*
+ * GTPv2-C Echo Requests (SMF S2b path management) are answered by the
+ * read functions with the Restart Counter test_epdg_recovery, or dropped
+ * when test_epdg_echo_answer is false, and counted in either case.
+ */
+extern bool test_epdg_echo_answer;
+extern int test_epdg_echo_requests;
 
 void test_s2b_recv(test_sess_t *sess, ogs_pkbuf_t *pkbuf);
 

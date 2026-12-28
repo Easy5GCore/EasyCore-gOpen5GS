@@ -1,5 +1,10 @@
 # Globex5GS changelog
 
+## Unreleased · S2b peers · 2026-12-28
+
+- Added opt-in handling of several ePDG nodes in the SMF, under `smf.s2b`, off by default. With `replace_cross_peer`, a WLAN attach through another ePDG node, or through a restarted one, releases the old session only after the new session's Gx CCR-I. The old session gets its PFCP deletion, Gx CCR-T and S6b STR, with nothing sent on S2b. The PCRF keeps the P-CSCF's Rx sessions when the UE address stays the same. With `peer_restart_cleanup`, a new Restart Counter from an ePDG releases its earlier sessions. With `path_failure_hold`, the SMF sends Echo Requests to ePDG nodes and releases the sessions of a node that stays unreachable. [Guide](../_docs/guide/05-s2b-peer-handling.md)
+- `ogs_gtp2_check_peer_restart()` now reports a peer restart to its caller.
+
 ## Unreleased · Native EPC user plane · 2026-12-18
 
 - The native SGW-U now steers G-PDUs by TEID alone, so each bearer stays on one relay worker and leaves in arrival order, as on the socket backend. With the per-flow steering it shared with the UPF, one bearer's TCP connections left from several CPUs interleaved, and an LTE eNB delivered about half the downlink throughput. The UPF keeps per-flow steering. [Steering](EPC-NATIVE-USERPLANE.md#shared-dataplane-library)

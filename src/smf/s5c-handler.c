@@ -24,6 +24,7 @@
 #include "s5c-build.h"
 #include "s5c-handler.h"
 #include "pfcp-path.h"
+#include "s2b-peer.h"
 
 #include "ipfw/ipfw2.h"
 
@@ -85,7 +86,9 @@ void smf_s5c_handle_echo_request(
 void smf_s5c_handle_echo_response(
         ogs_gtp_xact_t *xact, ogs_gtp2_echo_response_t *req)
 {
-    /* Not Implemented */
+    /* Answer to an S2b path management Echo Request (s2b-peer.c) */
+    if (xact)
+        smf_s2b_handle_echo_response(xact);
 }
 
 uint8_t smf_s5c_handle_create_session_request(
