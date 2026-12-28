@@ -44,9 +44,11 @@ void ogs_gtp1_send_error_indication(
 
 /*
  * Learns the peer Restart Counter from the Recovery IE of an Echo Request or
- * Create Session Request/Response and logs a change. Detection only.
+ * Create Session Request/Response and logs a change. Returns true when the
+ * peer restarted (the stored value changed). Detection only: releasing the
+ * sessions of the restarted peer is up to the caller.
  */
-void ogs_gtp2_check_peer_restart(
+bool ogs_gtp2_check_peer_restart(
         ogs_gtp_node_t *gnode, ogs_gtp2_message_t *msg);
 
 #ifdef __cplusplus

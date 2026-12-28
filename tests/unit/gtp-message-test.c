@@ -657,21 +657,24 @@ static void gtp2_restart_counter_test(abts_case *tc, void *data)
     msg.h.type = OGS_GTP2_ECHO_RESPONSE_TYPE;
     msg.echo_response.recovery.presence = 1;
     msg.echo_response.recovery.u8 = 99;
-    ogs_gtp2_check_peer_restart(&gnode, &msg);
+    ABTS_TRUE(tc, !ogs_gtp2_check_peer_restart(&gnode, &msg));
     ABTS_TRUE(tc, !gnode.recovery_known);
 
     /* Echo Request stores it; a change resets recovery_sent */
     msg.h.type = OGS_GTP2_ECHO_REQUEST_TYPE;
     msg.echo_request.recovery.presence = 1;
     msg.echo_request.recovery.u8 = 10;
-    ogs_gtp2_check_peer_restart(&gnode, &msg);
+    /* The first value is learned, not a restart */
+    ABTS_TRUE(tc, !ogs_gtp2_check_peer_restart(&gnode, &msg));
     ABTS_TRUE(tc, gnode.recovery_known);
     ABTS_INT_EQUAL(tc, 10, gnode.recovery_value);
     gnode.recovery_sent = true;
-    ogs_gtp2_check_peer_restart(&gnode, &msg); /* same value */
+    /* same value */
+    ABTS_TRUE(tc, !ogs_gtp2_check_peer_restart(&gnode, &msg));
     ABTS_TRUE(tc, gnode.recovery_sent);
     msg.echo_request.recovery.u8 = 11;
-    ogs_gtp2_check_peer_restart(&gnode, &msg); /* restarted */
+    /* restarted: reported to the caller (SMF smf.s2b) */
+    ABTS_TRUE(tc, ogs_gtp2_check_peer_restart(&gnode, &msg));
     ABTS_INT_EQUAL(tc, 11, gnode.recovery_value);
     ABTS_TRUE(tc, !gnode.recovery_sent);
 
@@ -680,11 +683,19 @@ static void gtp2_restart_counter_test(abts_case *tc, void *data)
     msg.h.type = OGS_GTP2_CREATE_SESSION_RESPONSE_TYPE;
     msg.create_session_response.recovery.presence = 1;
     msg.create_session_response.recovery.u8 = 12;
-    ogs_gtp2_check_peer_restart(&gnode, &msg);
+    ABTS_TRUE(tc, ogs_gtp2_check_peer_restart(&gnode, &msg));
     ABTS_INT_EQUAL(tc, 12, gnode.recovery_value);
 
-    /* Disabled : stock behaviour */
+    /* No Recovery IE: nothing learned, no restart */
+    msg.create_session_response.recovery.presence = 0;
+    ABTS_TRUE(tc, !ogs_gtp2_check_peer_restart(&gnode, &msg));
+    ABTS_INT_EQUAL(tc, 12, gnode.recovery_value);
+
+    /* Disabled : stock behaviour, peer restarts are not detected */
     ctx->restart_counter.enabled = false;
+    msg.create_session_response.recovery.presence = 1;
+    msg.create_session_response.recovery.u8 = 13;
+    ABTS_TRUE(tc, !ogs_gtp2_check_peer_restart(&gnode, &msg));
     ABTS_INT_EQUAL(tc, 0x55, restart_counter_echo_response_value(tc));
     ABTS_TRUE(tc, !ogs_gtp_node_set_recovery_first_contact(
                 &gnode, &recovery));

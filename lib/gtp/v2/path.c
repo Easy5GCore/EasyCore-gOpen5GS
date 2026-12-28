@@ -294,15 +294,14 @@ void ogs_gtp1_send_error_indication(
  * an Echo Response, because a peer that does not implement the counter
  * echoes OUR value back, which would make the stored value flip-flop.
  *
- * TODO: TS 23.007 clause 16/18 restoration (release of the sessions that
- * depend on a restarted peer) is deliberately not done: a counter seen in
- * a message may belong to a session already re-established with the new
- * incarnation, so releasing here risks tearing down live sessions; the SMF
- * PFCP deletion path asserts when the session is not in the expected state;
- * and this node never sends Echo Requests, so a restart is only noticed
- * when the peer happens to send something.
+ * Returns true when the stored value changed, i.e. the peer restarted
+ * (never on the first value learned). The library releases nothing:
+ * the SMF does it for S2b peers when smf.s2b.peer_restart_cleanup is set
+ * (src/smf/s2b-peer.c), only for sessions created before the change, so a
+ * session already set up with the new incarnation is kept. The MME and
+ * SGW-C only log.
  */
-void ogs_gtp2_check_peer_restart(
+bool ogs_gtp2_check_peer_restart(
         ogs_gtp_node_t *gnode, ogs_gtp2_message_t *msg)
 {
     ogs_tlv_uint8_t *recovery = NULL;
@@ -321,11 +320,11 @@ void ogs_gtp2_check_peer_restart(
         recovery = &msg->create_session_response.recovery;
         break;
     default:
-        return;
+        return false;
     }
 
     if (!recovery->presence)
-        return;
+        return false;
 
-    ogs_gtp_node_check_peer_restart(gnode, recovery->u8);
+    return ogs_gtp_node_check_peer_restart(gnode, recovery->u8);
 }
