@@ -26,6 +26,10 @@ int parse_config(void);
 /* tests/non3gpp/meson.build: non3gpp-s2b, with smf.s2b enabled */
 abts_suite *test_s2b_peer(abts_suite *suite);
 #define TEST_NON3GPP_CONFIG "non3gpp-s2b.yaml"
+#elif defined(TEST_NON3GPP_S2A)
+/* tests/non3gpp/meson.build: non3gpp-s2a, with smf.s2b and smf.s2a */
+abts_suite *test_s2a(abts_suite *suite);
+#define TEST_NON3GPP_CONFIG "non3gpp-s2a.yaml"
 #else
 abts_suite *test_epdg(abts_suite *suite);
 #define TEST_NON3GPP_CONFIG "non3gpp.yaml"
@@ -36,6 +40,8 @@ const struct testlist {
 } alltests[] = {
 #if defined(TEST_NON3GPP_S2B)
     {test_s2b_peer},
+#elif defined(TEST_NON3GPP_S2A)
+    {test_s2a},
 #else
     {test_epdg},
 #endif

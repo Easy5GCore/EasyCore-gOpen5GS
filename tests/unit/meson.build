@@ -85,6 +85,16 @@ testunit_ausf_exe = executable('ausf-unit',
 
 test('ausf-unit', testunit_ausf_exe, is_parallel : false, suite: 'unit')
 
+# SMF S2a/S2b tests link libsmf alone; no database.
+testunit_smf_exe = executable('smf-unit',
+    sources : files('smf-abts-main.c', 'smf-s2a-test.c'),
+    c_args : testunit_core_cc_flags,
+    include_directories : [srcinc, include_directories('../../src/smf'),
+                           include_directories('../non3gpp')],
+    dependencies : [libsmf_dep])
+
+test('smf-unit', testunit_smf_exe, is_parallel : false, suite: 'unit')
+
 # UDM N13 request-boundary tests link libudm alone.
 testunit_udm_exe = executable('udm-unit',
     sources : files('udm-abts-main.c', 'udm-auth-test.c'),

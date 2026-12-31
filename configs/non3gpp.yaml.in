@@ -118,8 +118,10 @@ smf:
     - 10.20.100.6
     - 10.20.100.7
   mtu: 1400
-  # smf.s2b in non3gpp-s2b.yaml, nothing here (configs/meson.build)
+  # smf.s2b in non3gpp-s2b.yaml, smf.s2b and smf.s2a in non3gpp-s2a.yaml,
+  # nothing here (configs/meson.build)
   @non3gpp_smf_s2b@
+  @non3gpp_smf_s2a@
   freeDiameter:
     identity: smf.localdomain
     realm: localdomain

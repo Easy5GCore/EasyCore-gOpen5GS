@@ -54,3 +54,20 @@ testapp_non3gpp_s2b_exe = executable('non3gpp-s2b',
 
 test('non3gpp-s2b', testapp_non3gpp_s2b_exe, is_parallel : false,
     timeout : 120, suite: ['non3gpp', 'epc'])
+
+# S2a (src/smf/s2a.c): a TWAN sending a TWAG's frames next to an ePDG,
+# smf.s2b and smf.s2a enabled: configs/non3gpp-s2a.yaml. The path failure
+# case waits for the GTP-C timers (about 15 s).
+testapp_non3gpp_s2a_sources = testapp_non3gpp_common_sources + files('''
+    twag-frame.h
+    s2a-test.c
+'''.split())
+
+testapp_non3gpp_s2a_exe = executable('non3gpp-s2a',
+    sources : testapp_non3gpp_s2a_sources,
+    c_args : [testunit_core_cc_flags, '-DTEST_NON3GPP_S2A',
+        '-DFD_EXT_DIR="@0@"'.format(build_subprojects_freeDiameter_extensions_dir)],
+    dependencies : libtestepc_dep)
+
+test('non3gpp-s2a', testapp_non3gpp_s2a_exe, is_parallel : false,
+    timeout : 120, suite: ['non3gpp', 'epc'])

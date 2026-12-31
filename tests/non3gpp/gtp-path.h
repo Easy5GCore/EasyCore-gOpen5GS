@@ -41,6 +41,14 @@ ogs_pkbuf_t *test_epdg_read_timeout(ogs_socknode_t *node, int timeout_ms);
 extern bool test_epdg_echo_answer;
 extern int test_epdg_echo_requests;
 
+/*
+ * A peer with Echo answers and a Restart Counter of its own on that
+ * socket (the TWAN of s2a-test.c next to an ePDG)
+ */
+extern ogs_socknode_t *test_echo_peer_node;
+extern bool test_echo_peer_answer;
+extern uint8_t test_echo_peer_recovery;
+
 void test_s2b_recv(test_sess_t *sess, ogs_pkbuf_t *pkbuf);
 
 int test_s2b_send_create_session_request(test_sess_t *sess, bool handover_ind);

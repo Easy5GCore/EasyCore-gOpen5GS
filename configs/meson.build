@@ -30,6 +30,7 @@ build_subprojects_freeDiameter_extensions_dir = join_paths(
 conf_data.set('build_subprojects_freeDiameter_extensions_dir',
         build_subprojects_freeDiameter_extensions_dir)
 conf_data.set('non3gpp_smf_s2b', '')
+conf_data.set('non3gpp_smf_s2a', '')
 
 example_conf = '''
     sample.yaml
@@ -60,10 +61,26 @@ non3gpp_s2b_conf_data.set('build_subprojects_freeDiameter_extensions_dir',
 non3gpp_s2b_conf_data.set('non3gpp_smf_s2b',
         's2b: { replace_cross_peer: true, peer_restart_cleanup: true, ' +
         'path_failure_hold: 2, echo_interval: 1 }')
+non3gpp_s2b_conf_data.set('non3gpp_smf_s2a', '')
 configure_file(
         input : 'non3gpp.yaml.in',
         output : 'non3gpp-s2b.yaml',
         configuration : non3gpp_s2b_conf_data)
+
+# tests/non3gpp non3gpp-s2a: non3gpp.yaml with smf.s2b and smf.s2a enabled
+non3gpp_s2a_conf_data = configuration_data()
+non3gpp_s2a_conf_data.set('build_subprojects_freeDiameter_extensions_dir',
+        build_subprojects_freeDiameter_extensions_dir)
+non3gpp_s2a_conf_data.set('non3gpp_smf_s2b',
+        's2b: { replace_cross_peer: true, peer_restart_cleanup: true, ' +
+        'path_failure_hold: 2, echo_interval: 1 }')
+non3gpp_s2a_conf_data.set('non3gpp_smf_s2a',
+        's2a: { replace_cross_peer: true, peer_restart_cleanup: true, ' +
+        'path_failure_hold: 2, echo_interval: 1 }')
+configure_file(
+        input : 'non3gpp.yaml.in',
+        output : 'non3gpp-s2a.yaml',
+        configuration : non3gpp_s2a_conf_data)
 
 subdir('globex5gs')
 subdir('freeDiameter')
