@@ -35,7 +35,7 @@ COUNTER_INTERVAL = 60
 IPV4_LOCAL = ipaddress.IPv4Network("224.0.0.0/24")
 IPV6_ROUTABLE_SCOPES = frozenset((3, 4, 5, 8, 14))
 IPV6_LINK_CONTROL = frozenset((130, 131, 132, 133, 134, 135, 136, 137, 143, 151, 152, 153))
-RUNTIME_DIR = "/run/globex5gs-trusted-lan"
+RUNTIME_DIR = "/run/easycore-trusted-lan"
 
 
 class FilterInstruction(ctypes.Structure):

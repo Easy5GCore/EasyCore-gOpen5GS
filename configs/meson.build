@@ -65,7 +65,7 @@ configure_file(
         output : 'non3gpp-s2b.yaml',
         configuration : non3gpp_s2b_conf_data)
 
-subdir('globex5gs')
+subdir('easycore')
 subdir('freeDiameter')
 subdir('systemd')
 subdir('sysctl')

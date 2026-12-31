@@ -5,10 +5,10 @@ LTE user traffic crosses two GTP-U hops: the eNB sends S1-U to the SGW-U, and th
 ~~~mermaid
 flowchart LR
     ENB["eNB S1-U"] --> SRP["SGW-U reuseport steering"]
-    SRP --> R0["Relay workers glbx-relay-0 … N"]
+    SRP --> R0["Relay workers ecg-relay-0 … N"]
     SRP --> SC["SGW-U control socket"]
     R0 --> PRP["UPF reuseport steering"]
-    PRP --> F0["UPF workers glbx-fwd-0 … N"]
+    PRP --> F0["UPF workers ecg-fwd-0 … N"]
     F0 <--> SGI["SGi multiqueue TUN"]
     F0 --> R0
     R0 --> ENB
@@ -102,7 +102,7 @@ sgwu:
 
 With `backend: socket`, the SGW-U ignores `workers`, `cpu_affinity`, `transmit_wait_us`, `receive_batch` and `transmit_batch` and logs one warning. They are still checked for valid values. To compare backends, change only the `backend` line.
 
-A successful start logs `SGW-U GTP-U socket group` with `steering by TEID`, and `SGW-U native relay backend` with the worker count, batch sizes and transmit wait. Worker threads are named `glbx-relay-0` and up. To roll back, select `backend: socket`. Removing the native settings silences the startup warning.
+A successful start logs `SGW-U GTP-U socket group` with `steering by TEID`, and `SGW-U native relay backend` with the worker count, batch sizes and transmit wait. Worker threads are named `ecg-relay-0` and up. To roll back, select `backend: socket`. Removing the native settings silences the startup warning.
 
 ### Transmit backpressure
 
@@ -124,20 +124,20 @@ sgwu:
 
 | Metric | Meaning |
 | --- | --- |
-| `globex5gs_sgwu_relay_uplink_packets`, `_downlink_packets`, `_uplink_bytes`, `_downlink_bytes` | Relayed G-PDUs and payload bytes by direction. |
-| `globex5gs_sgwu_relay_exception_packets` | Packets handed to the reference path. |
-| `globex5gs_sgwu_relay_drops` | Every packet a worker lost, transmit drops included. |
-| `globex5gs_sgwu_relay_receive_batches`, `_transmit_batches` | Receive and `sendmmsg()` calls. |
-| `globex5gs_sgwu_relay_transmit_attempts` | Datagrams offered for sending. |
-| `globex5gs_sgwu_relay_transmit_sent` | Datagrams the kernel accepted. |
-| `globex5gs_sgwu_relay_transmit_eagain` | Calls that found the send buffer full. |
-| `globex5gs_sgwu_relay_transmit_eintr` | Calls or waits a signal interrupted. |
-| `globex5gs_sgwu_relay_transmit_waits`, `_wait_timeouts` | Waits for buffer space, and those that ran out. |
-| `globex5gs_sgwu_relay_transmit_errors` | Datagrams the kernel refused on their own. |
-| `globex5gs_sgwu_relay_transmit_drops` | Datagrams not sent, errors included. |
+| `easycore_sgwu_relay_uplink_packets`, `_downlink_packets`, `_uplink_bytes`, `_downlink_bytes` | Relayed G-PDUs and payload bytes by direction. |
+| `easycore_sgwu_relay_exception_packets` | Packets handed to the reference path. |
+| `easycore_sgwu_relay_drops` | Every packet a worker lost, transmit drops included. |
+| `easycore_sgwu_relay_receive_batches`, `_transmit_batches` | Receive and `sendmmsg()` calls. |
+| `easycore_sgwu_relay_transmit_attempts` | Datagrams offered for sending. |
+| `easycore_sgwu_relay_transmit_sent` | Datagrams the kernel accepted. |
+| `easycore_sgwu_relay_transmit_eagain` | Calls that found the send buffer full. |
+| `easycore_sgwu_relay_transmit_eintr` | Calls or waits a signal interrupted. |
+| `easycore_sgwu_relay_transmit_waits`, `_wait_timeouts` | Waits for buffer space, and those that ran out. |
+| `easycore_sgwu_relay_transmit_errors` | Datagrams the kernel refused on their own. |
+| `easycore_sgwu_relay_transmit_drops` | Datagrams not sent, errors included. |
 
 ~~~bash
-curl -fsS http://127.0.0.6:9090/metrics | grep '^globex5gs_sgwu_relay_transmit'
+curl -fsS http://127.0.0.6:9090/metrics | grep '^easycore_sgwu_relay_transmit'
 ~~~
 
 `transmit_eagain` with no `transmit_drops` is backpressure that the wait absorbed. Rising `transmit_wait_timeouts` and `transmit_drops` mean the egress stayed full for longer than `transmit_wait_us`; check the qdisc and NIC with `tc -s qdisc` and `ethtool -S`. Without a metrics server the shutdown log and the warnings still report them.

@@ -21,35 +21,35 @@ ninja -C "$BUILD"
 python3 tests/performance/prepare.py "$BASE_BUILD" "$ADAPTER"
 bash tests/performance/run-n3-bench.sh "$BASE_BUILD" "$ADAPTER" \
   "$MONGOD" "$LOGS" tests/performance/matrix.csv
-GLOBEX5GS_PERF_RX_BATCH=16 GLOBEX5GS_PERF_TX_BATCH=16 \
+EASYCORE_PERF_RX_BATCH=16 EASYCORE_PERF_TX_BATCH=16 \
   bash tests/performance/run-n3-bench.sh "$BASE_BUILD" "$ADAPTER" \
   "$MONGOD" "$LOGS" tests/performance/compare.csv "$CANDIDATE_UPF"
 ~~~
 
-The `MONGOD` argument is the private MongoDB 8.0.38 binary used by the earlier tests. `LOGS` must exist. Use a stable native-filesystem copy of the test scripts for active runs. The runner enters fresh PID, network and mount namespaces, uses a tmpfs for subscriber state, and starts with loopback as the only existing interface. Endpoint and UPF affinity defaults to CPU IDs `2,4,5,6,7`. Override `GLOBEX5GS_PERF_CPUS` with five distinct allowed CPUs if needed. Reserve physical cores for the endpoints and place compiler workloads outside the measured cores when comparing runs. Pinning reduces migration within the guest. It does not reserve the host's physical cores.
+The `MONGOD` argument is the private MongoDB 8.0.38 binary used by the earlier tests. `LOGS` must exist. Use a stable native-filesystem copy of the test scripts for active runs. The runner enters fresh PID, network and mount namespaces, uses a tmpfs for subscriber state, and starts with loopback as the only existing interface. Endpoint and UPF affinity defaults to CPU IDs `2,4,5,6,7`. Override `EASYCORE_PERF_CPUS` with five distinct allowed CPUs if needed. Reserve physical cores for the endpoints and place compiler workloads outside the measured cores when comparing runs. Pinning reduces migration within the guest. It does not reserve the host's physical cores.
 
-Compare the candidate at `1/1`, at an explicit batch size with the same buffer settings, and then with socket capacity changed as a separate experiment. `GLOBEX5GS_PERF_RX_BUFFER` and `GLOBEX5GS_PERF_TX_BUFFER` are requests in bytes. The runner records the actual socket buffers and binary SHA-256 digests. The matrix `packet-sizes.csv` covers 64, 128, 256, 512, 1,024 and 1,400 inner bytes. `target-ramp.csv` requests 1, 2, 4, 5, 6, 8 and 10 Gbps in each direction. Report the actual sender rate and receiver goodput for each row. `soak.csv` exercises a 60-second duplex case.
+Compare the candidate at `1/1`, at an explicit batch size with the same buffer settings, and then with socket capacity changed as a separate experiment. `EASYCORE_PERF_RX_BUFFER` and `EASYCORE_PERF_TX_BUFFER` are requests in bytes. The runner records the actual socket buffers and binary SHA-256 digests. The matrix `packet-sizes.csv` covers 64, 128, 256, 512, 1,024 and 1,400 inner bytes. `target-ramp.csv` requests 1, 2, 4, 5, 6, 8 and 10 Gbps in each direction. Report the actual sender rate and receiver goodput for each row. `soak.csv` exercises a 60-second duplex case.
 
-Use `tcp.csv` for one- and four-stream TCP runs. Set `GLOBEX5GS_PERF_IPERF3` to the absolute iperf3 path when the package is outside the standard search path. TCP uses a separate UE-side TUN adapter whose CPU and drops are recorded. To compare queue sizes explicitly, set `GLOBEX5GS_PERF_TUN_QUEUE` to the desired number of packets. That setting affects only the disposable test TUN.
+Use `tcp.csv` for one- and four-stream TCP runs. Set `EASYCORE_PERF_IPERF3` to the absolute iperf3 path when the package is outside the standard search path. TCP uses a separate UE-side TUN adapter whose CPU and drops are recorded. To compare queue sizes explicitly, set `EASYCORE_PERF_TUN_QUEUE` to the desired number of packets. That setting affects only the disposable test TUN.
 
 Exercise multicast on the batched UPF independently. This test establishes three sessions, measures IPv4 copy counts as subscribers are released, and checks IPv4 and IPv6 packet paths. Keep the captures in the private log directory.
 
 ~~~bash
-GLOBEX5GS_TEST_UPF_BATCH=16 bash tests/trusted-lan/run-5g-multicast.sh \
+EASYCORE_TEST_UPF_BATCH=16 bash tests/trusted-lan/run-5g-multicast.sh \
   "$BUILD" "$MONGOD" "$LOGS" --benchmark
 ~~~
 
 ## Native worker validation
 
-Use the worker scaling fixtures for pinned native runs. To check the 32-worker limit, the coverage fixture drives 512 flows through one IPv4 session with source ports spaced 32 apart. It verifies all workers in both directions, packet and byte counts, and ordering at a controlled rate. It can share CPUs on a smaller host. Keep this functional check separate from throughput sizing. For three-session multicast with native enabled, set `GLOBEX5GS_TEST_UPF_WORKERS=32` in the multicast fixture above. That fixture uses kernel TUN steering and verifies the owner-path replication. [Worker scaling and coverage commands](../../tests/performance/README.md#measure-native-worker-scaling) · [32-worker results](UPF-V2-PERFORMANCE.md#32-worker-follow-up)
+Use the worker scaling fixtures for pinned native runs. To check the 32-worker limit, the coverage fixture drives 512 flows through one IPv4 session with source ports spaced 32 apart. It verifies all workers in both directions, packet and byte counts, and ordering at a controlled rate. It can share CPUs on a smaller host. Keep this functional check separate from throughput sizing. For three-session multicast with native enabled, set `EASYCORE_TEST_UPF_WORKERS=32` in the multicast fixture above. That fixture uses kernel TUN steering and verifies the owner-path replication. [Worker scaling and coverage commands](../../tests/performance/README.md#measure-native-worker-scaling) · [32-worker results](UPF-V2-PERFORMANCE.md#32-worker-follow-up)
 
 ## Profile and diagnose
 
 ~~~bash
-GLOBEX5GS_PERF_PROFILER=/absolute/path/to/perf \
+EASYCORE_PERF_PROFILER=/absolute/path/to/perf \
   bash tests/performance/run-n3-bench.sh "$BASE_BUILD" "$ADAPTER" \
   "$MONGOD" "$LOGS" tests/performance/profile.csv
-GLOBEX5GS_PERF_PROFILER=strace \
+EASYCORE_PERF_PROFILER=strace \
   bash tests/performance/run-n3-bench.sh "$BASE_BUILD" "$ADAPTER" \
   "$MONGOD" "$LOGS" tests/performance/profile.csv
 ~~~

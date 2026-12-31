@@ -51,9 +51,9 @@ static void run(int argc, const char *const argv[],
         argv_out[argc_out] = NULL;
     }
 
-    /* buildroot/src/globex5gs-main */
+    /* buildroot/src/easycore-main */
     argv_out[0] = MESON_BUILD_ROOT OGS_DIR_SEPARATOR_S 
-            "src" OGS_DIR_SEPARATOR_S "globex5gs-main";
+            "src" OGS_DIR_SEPARATOR_S "easycore-main";
 
     rv = abts_main(argc_out, argv_out, new_argv);
     ogs_assert(rv == OGS_OK);
@@ -140,10 +140,10 @@ ogs_thread_t *test_child_create(const char *name, int index, const char *const a
     }
     commandLine[i] = NULL;
 
-    /* buildroot/src/mme/globex5gs-mmed */
+    /* buildroot/src/mme/easycore-mmed */
     ogs_snprintf(command, sizeof command, "%s%s%s%sd",
             MESON_BUILD_ROOT OGS_DIR_SEPARATOR_S "src" OGS_DIR_SEPARATOR_S,
-            name, OGS_DIR_SEPARATOR_S "globex5gs-", name);
+            name, OGS_DIR_SEPARATOR_S "easycore-", name);
     commandLine[0] = command;
 
     thread_data.commandLine = commandLine;

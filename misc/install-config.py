@@ -18,7 +18,7 @@ def main():
     if os.path.lexists(target):
         return
 
-    with tempfile.TemporaryDirectory(prefix='.globex5gs-install-', dir=directory) as work:
+    with tempfile.TemporaryDirectory(prefix='.easycore-install-', dir=directory) as work:
         copy = Path(work) / source.name
         shutil.copy(source, copy)
         try:

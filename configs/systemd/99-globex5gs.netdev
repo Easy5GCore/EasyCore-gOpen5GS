@@ -1,7 +1,0 @@
-[NetDev]
-Name=glbxtun
-Kind=tun
-
-[Tun]
-User=globex5gs
-Group=globex5gs

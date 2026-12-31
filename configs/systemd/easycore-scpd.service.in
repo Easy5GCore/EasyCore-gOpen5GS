@@ -1,0 +1,18 @@
+[Unit]
+Description=EasyCore-gOpen5GS SCP Daemon
+Wants=mongodb.service mongod.service
+
+[Service]
+Type=simple
+
+User=easycore
+Group=easycore
+
+Restart=always
+ExecStart="@bindir@/easycore-scpd" -c "@sysconfdir@/easycore/scp.yaml"
+RestartSec=2
+RestartPreventExitStatus=1
+ExecReload=/bin/kill -HUP $MAINPID
+
+[Install]
+WantedBy=multi-user.target

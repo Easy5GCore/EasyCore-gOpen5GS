@@ -79,18 +79,18 @@ sgwu_context_t *sgwu_self(void)
 
 static int sgwu_context_prepare(void)
 {
-    glbx_dp_io_config_init(&sgwu_self()->io);
+    ecg_dp_io_config_init(&sgwu_self()->io);
     return OGS_OK;
 }
 
 static int parse_io_config(ogs_yaml_iter_t *parent)
 {
-    const glbx_dp_io_options_t options = {
+    const ecg_dp_io_options_t options = {
         .name = "SGW-U",
         .socket_batches = false,
     };
 
-    return glbx_dp_io_config_parse(&sgwu_self()->io, parent, &options);
+    return ecg_dp_io_config_parse(&sgwu_self()->io, parent, &options);
 }
 
 static int sgwu_context_validation(void)

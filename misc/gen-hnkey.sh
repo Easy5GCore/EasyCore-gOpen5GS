@@ -2,7 +2,7 @@
 
 if [ $# -lt 1 -o $# -gt 2 ]
 then
-    echo You must specify output directory : ./gen-hnkey.sh ../configs/globex5gs/hnet [numberOfKey]
+    echo You must specify output directory : ./gen-hnkey.sh ../configs/easycore/hnet [numberOfKey]
     exit;
 fi
 

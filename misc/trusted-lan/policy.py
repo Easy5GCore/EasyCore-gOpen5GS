@@ -231,7 +231,7 @@ def verify_upf(path, domains):
         raise ConfigurationError(f"{path}: UPF session and multicast entries must be mappings")
     for domain in domains:
         selected = [entry for entry in sessions
-                    if (entry.get("dev") or "glbxtun") == domain.ue_interface]
+                    if (entry.get("dev") or "ecgtun") == domain.ue_interface]
         if any(entry.get("dev") != domain.ue_interface or entry.get("dnn") != domain.dnn
                for entry in selected):
             raise ConfigurationError(f"{domain.name}: trusted UPF tunnel is shared or mapped implicitly")

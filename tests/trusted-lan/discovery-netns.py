@@ -99,8 +99,8 @@ def verify_discovery_packets(core_namespace, lan_namespace):
     generic6 = _Rule(ip_address("ff12::fd00:1234"), 45001)
     ssdp = _Rule(ip_address("ff02::c"), 1900)
     with from_namespace(core_namespace):
-        tun = tuntap("glbxtun")
-        domain = SimpleNamespace(name="isolated", ue_interface="glbxtun", lan_interface="relaylan",
+        tun = tuntap("ecgtun")
+        domain = SimpleNamespace(name="isolated", ue_interface="ecgtun", lan_interface="relaylan",
                                  ue_prefixes=UE_PREFIXES, lan_prefixes=LAN_PREFIXES,
                                  mdns=True, discovery=(generic, generic6, ssdp))
         relay = DiscoveryRelay(domain)
@@ -246,8 +246,8 @@ def verify_discovery_packets(core_namespace, lan_namespace):
 def verify_routed_application(core_namespace, lan_namespace, ue_namespace):
     rules = tuple(_Rule(group, 5353, True) for group in MDNS_GROUPS)
     enter(core_namespace)
-    corefd = tuntap("glbxtun")
-    domain = SimpleNamespace(name="app", ue_interface="glbxtun", lan_interface="relaylan",
+    corefd = tuntap("ecgtun")
+    domain = SimpleNamespace(name="app", ue_interface="ecgtun", lan_interface="relaylan",
                              ue_prefixes=UE_PREFIXES, lan_prefixes=LAN_PREFIXES, mdns=True, discovery=())
     relay = DiscoveryRelay(domain)
     selector = selectors.DefaultSelector()

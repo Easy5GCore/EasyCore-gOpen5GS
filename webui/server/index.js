@@ -1,4 +1,4 @@
-process.env.DB_URI = process.env.DB_URI || 'mongodb://127.0.0.1/globex5gs';
+process.env.DB_URI = process.env.DB_URI || 'mongodb://127.0.0.1/easycore';
 
 const _hostname = process.env.HOSTNAME || 'localhost';
 const port = process.env.PORT || 9999;
@@ -75,7 +75,7 @@ co(function* () {
   server.use(methodOverride());
 
   server.use(session({
-    name: 'globex5gs.sid',
+    name: 'easycore.sid',
     secret: secret,
     store: MongoStore.create({
       mongoUrl: process.env.DB_URI,

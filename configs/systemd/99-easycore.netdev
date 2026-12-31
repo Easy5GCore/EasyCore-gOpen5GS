@@ -1,0 +1,7 @@
+[NetDev]
+Name=ecgtun
+Kind=tun
+
+[Tun]
+User=easycore
+Group=easycore

@@ -5,7 +5,7 @@
 
 #include "relay.h"
 #include "state.h"
-#include "glbx-dataplane.h"
+#include "ecg-dataplane.h"
 
 #include <limits.h>
 #include <poll.h>
@@ -44,12 +44,12 @@
 #define EXPORT_MSEC 1000
 #define REPORT_EXPORTS 10
 
-_Static_assert(GLBX_DP_RING_SIZE_VALID(RING_SIZE),
+_Static_assert(ECG_DP_RING_SIZE_VALID(RING_SIZE),
         "ring slots wrap with the free-running indexes");
 
 /* EXCEPTION counts packets handed to the owner's reference path. DROP
  * counts every packet a worker lost, TX_DROPS those it could not send.
- * TX_BATCH to TX_DROPS mirror glbx_dp_tx_stats_t. */
+ * TX_BATCH to TX_DROPS mirror ecg_dp_tx_stats_t. */
 enum relay_count {
     UPLINK, DOWNLINK, UPLINK_BYTES, DOWNLINK_BYTES, EXCEPTION, DROP,
     RX_BATCH, TX_BATCH, TX_ATTEMPTS, TX_SENT, TX_EAGAIN, TX_EINTR, TX_WAITS,
@@ -59,37 +59,37 @@ enum relay_count {
 static const struct {
     const char *name, *metric, *description;
 } count_info[N_COUNTS] = {
-    {"uplink", "globex5gs_sgwu_relay_uplink_packets",
+    {"uplink", "easycore_sgwu_relay_uplink_packets",
         "G-PDUs relayed toward the PGW-U by worker"},
-    {"downlink", "globex5gs_sgwu_relay_downlink_packets",
+    {"downlink", "easycore_sgwu_relay_downlink_packets",
         "G-PDUs relayed toward the eNB by worker"},
-    {"uplink_bytes", "globex5gs_sgwu_relay_uplink_bytes",
+    {"uplink_bytes", "easycore_sgwu_relay_uplink_bytes",
         "Payload bytes relayed toward the PGW-U by worker"},
-    {"downlink_bytes", "globex5gs_sgwu_relay_downlink_bytes",
+    {"downlink_bytes", "easycore_sgwu_relay_downlink_bytes",
         "Payload bytes relayed toward the eNB by worker"},
-    {"exceptions", "globex5gs_sgwu_relay_exception_packets",
+    {"exceptions", "easycore_sgwu_relay_exception_packets",
         "Packets handed to the reference path by worker"},
-    {"drops", "globex5gs_sgwu_relay_drops",
+    {"drops", "easycore_sgwu_relay_drops",
         "Packets lost by worker, transmit drops included"},
-    {"receive_batches", "globex5gs_sgwu_relay_receive_batches",
+    {"receive_batches", "easycore_sgwu_relay_receive_batches",
         "Worker GTP-U receive calls"},
-    {"transmit_batches", "globex5gs_sgwu_relay_transmit_batches",
+    {"transmit_batches", "easycore_sgwu_relay_transmit_batches",
         "Worker GTP-U transmit calls"},
-    {"transmit_attempts", "globex5gs_sgwu_relay_transmit_attempts",
+    {"transmit_attempts", "easycore_sgwu_relay_transmit_attempts",
         "Datagrams a worker offered for sending"},
-    {"transmit_sent", "globex5gs_sgwu_relay_transmit_sent",
+    {"transmit_sent", "easycore_sgwu_relay_transmit_sent",
         "Datagrams the kernel accepted from a worker"},
-    {"transmit_eagain", "globex5gs_sgwu_relay_transmit_eagain",
+    {"transmit_eagain", "easycore_sgwu_relay_transmit_eagain",
         "Worker transmit calls that found the send buffer full"},
-    {"transmit_eintr", "globex5gs_sgwu_relay_transmit_eintr",
+    {"transmit_eintr", "easycore_sgwu_relay_transmit_eintr",
         "Worker transmit calls or waits a signal interrupted"},
-    {"transmit_waits", "globex5gs_sgwu_relay_transmit_waits",
+    {"transmit_waits", "easycore_sgwu_relay_transmit_waits",
         "Worker waits for send buffer space"},
-    {"transmit_wait_timeouts", "globex5gs_sgwu_relay_transmit_wait_timeouts",
+    {"transmit_wait_timeouts", "easycore_sgwu_relay_transmit_wait_timeouts",
         "Worker waits for send buffer space that ran out"},
-    {"transmit_errors", "globex5gs_sgwu_relay_transmit_errors",
+    {"transmit_errors", "easycore_sgwu_relay_transmit_errors",
         "Datagrams the kernel refused on their own"},
-    {"transmit_drops", "globex5gs_sgwu_relay_transmit_drops",
+    {"transmit_drops", "easycore_sgwu_relay_transmit_drops",
         "Datagrams a worker could not send"},
 };
 
@@ -107,14 +107,14 @@ struct relay_worker {
     uint64_t drained_epoch;
     /* Owner only: the newest epoch this worker is known to have passed. */
     uint64_t passed_epoch;
-    glbx_dp_ring_t exceptions;
-    glbx_dp_tx_t tx;
+    ecg_dp_ring_t exceptions;
+    ecg_dp_tx_t tx;
     uint64_t counts[N_COUNTS];
     /* Owner only: what the metrics and the drop report have seen. */
     uint64_t exported[N_COUNTS], reported[N_COUNTS];
     ogs_metrics_inst_t *metrics[N_COUNTS];
     struct exception_packet exception_data[RING_SIZE];
-    uint8_t packets[GLBX_DP_MAX_BATCH][PACKET_SPACE];
+    uint8_t packets[ECG_DP_MAX_BATCH][PACKET_SPACE];
 };
 
 /*
@@ -134,8 +134,8 @@ typedef struct held_marker_s {
 } held_marker_t;
 
 static struct {
-    glbx_dp_pool_t pool;
-    struct relay_worker *workers[GLBX_DP_MAX_WORKERS];
+    ecg_dp_pool_t pool;
+    struct relay_worker *workers[ECG_DP_MAX_WORKERS];
     ogs_poll_t *poll;
     sgwu_dp_state_t *state;
     sgwu_native_exception_cb exception;
@@ -149,7 +149,7 @@ static struct {
 
     ogs_timer_t *export_timer;
     unsigned int exports;
-} native = {.pool = GLBX_DP_POOL_INITIALIZER};
+} native = {.pool = ECG_DP_POOL_INITIALIZER};
 
 /* A Prometheus metric cannot be unregistered, so the metrics outlive a
  * stopped relay and its next start adds to them. The metrics context
@@ -157,7 +157,7 @@ static struct {
 static struct {
     bool created;
     ogs_metrics_spec_t *spec[N_COUNTS];
-    ogs_metrics_inst_t *inst[GLBX_DP_MAX_WORKERS][N_COUNTS];
+    ogs_metrics_inst_t *inst[ECG_DP_MAX_WORKERS][N_COUNTS];
 } metrics;
 
 static void create_metrics(unsigned int workers)
@@ -225,7 +225,7 @@ static void enqueue_exception(struct relay_worker *worker, const uint8_t *data,
     struct exception_packet *packet;
     unsigned int slot;
 
-    if (!glbx_dp_ring_reserve(&worker->exceptions, RING_SIZE, &slot)) {
+    if (!ecg_dp_ring_reserve(&worker->exceptions, RING_SIZE, &slot)) {
         count[DROP]++;
         return;
     }
@@ -233,19 +233,19 @@ static void enqueue_exception(struct relay_worker *worker, const uint8_t *data,
     packet->peer = *peer;
     packet->length = length;
     memcpy(packet->data, data, length);
-    glbx_dp_ring_publish(&worker->exceptions);
+    ecg_dp_ring_publish(&worker->exceptions);
     count[EXCEPTION]++;
 }
 
 static void transmit(struct relay_worker *worker, struct mmsghdr messages[],
         const unsigned int direction[], unsigned int size, uint64_t count[])
 {
-    glbx_dp_tx_stats_t tx = {0};
+    ecg_dp_tx_stats_t tx = {0};
     unsigned int i;
 
     if (!size)
         return;
-    glbx_dp_send_batch(&worker->tx, messages, size, &tx);
+    ecg_dp_send_batch(&worker->tx, messages, size, &tx);
     count[TX_BATCH] += tx.calls;
     count[TX_ATTEMPTS] += tx.attempts;
     count[TX_SENT] += tx.sent;
@@ -273,10 +273,10 @@ static void transmit(struct relay_worker *worker, struct mmsghdr messages[],
 static unsigned int relay_batch(struct relay_worker *worker,
         const sgwu_dp_state_t *state, uint64_t count[])
 {
-    struct mmsghdr in[GLBX_DP_MAX_BATCH] = {0}, out[GLBX_DP_MAX_BATCH] = {0};
-    struct iovec iov_in[GLBX_DP_MAX_BATCH], iov_out[GLBX_DP_MAX_BATCH];
-    ogs_sockaddr_t peers[GLBX_DP_MAX_BATCH];
-    unsigned int direction[GLBX_DP_MAX_BATCH];
+    struct mmsghdr in[ECG_DP_MAX_BATCH] = {0}, out[ECG_DP_MAX_BATCH] = {0};
+    struct iovec iov_in[ECG_DP_MAX_BATCH], iov_out[ECG_DP_MAX_BATCH];
+    ogs_sockaddr_t peers[ECG_DP_MAX_BATCH];
+    unsigned int direction[ECG_DP_MAX_BATCH];
     unsigned int queued = 0;
     bool defer = false;
     int i, received;
@@ -364,15 +364,15 @@ static void *relay_main(void *arg)
         {worker->sock, POLLIN, 0}, {native.pool.shutdown, POLLIN, 0},
     };
 
-    while (!glbx_dp_stopped(&native.pool)) {
+    while (!ecg_dp_stopped(&native.pool)) {
         uint64_t count[N_COUNTS] = {0};
         uint64_t epoch;
         unsigned int received = 0;
         bool drained;
 
-        if (glbx_dp_paused(&native.pool) ||
-                glbx_dp_ring_pending(&worker->exceptions)) {
-            glbx_dp_idle();
+        if (ecg_dp_paused(&native.pool) ||
+                ecg_dp_ring_pending(&worker->exceptions)) {
+            ecg_dp_idle();
             continue;
         }
         if (poll(fds, OGS_ARRAY_SIZE(fds), -1) <= 0)
@@ -380,7 +380,7 @@ static void *relay_main(void *arg)
         /* Leave the shutdown notification readable until all workers exit. */
         if (fds[1].revents & POLLIN)
             break;
-        if (!glbx_dp_batch_begin(&native.pool, worker->id))
+        if (!ecg_dp_batch_begin(&native.pool, worker->id))
             continue;
         /* Read the epoch before receiving: an empty socket then proves
          * that every G-PDU queued ahead of that marker has been read. */
@@ -393,8 +393,8 @@ static void *relay_main(void *arg)
         if (drained)
             __atomic_store_n(&worker->drained_epoch, epoch, __ATOMIC_RELEASE);
         if (count[EXCEPTION] || drained)
-            glbx_dp_kick(&native.pool);
-        glbx_dp_batch_end(&native.pool, worker->id);
+            ecg_dp_kick(&native.pool);
+        ecg_dp_batch_end(&native.pool, worker->id);
     }
     return NULL;
 }
@@ -404,14 +404,14 @@ static void drain_worker(struct relay_worker *worker, unsigned int limit)
 {
     unsigned int tail, i, head;
 
-    head = glbx_dp_ring_peek(&worker->exceptions, &tail);
+    head = ecg_dp_ring_peek(&worker->exceptions, &tail);
     for (i = 0; tail != head && i < limit; tail++, i++) {
         const struct exception_packet *packet =
             &worker->exception_data[tail % RING_SIZE];
 
         native.exception(packet->data, packet->length, &packet->peer);
     }
-    glbx_dp_ring_release(&worker->exceptions, tail);
+    ecg_dp_ring_release(&worker->exceptions, tail);
 }
 
 /*
@@ -434,8 +434,8 @@ static bool worker_passed(struct relay_worker *worker, uint64_t epoch)
     if (poll(&socket_queue, 1, 0) != 0)
         return false;
     __atomic_thread_fence(__ATOMIC_SEQ_CST);
-    if (glbx_dp_busy(&native.pool, worker->id) ||
-            glbx_dp_ring_ready(&worker->exceptions))
+    if (ecg_dp_busy(&native.pool, worker->id) ||
+            ecg_dp_ring_ready(&worker->exceptions))
         return false;
     worker->passed_epoch = epoch;
     return true;
@@ -472,7 +472,7 @@ static void release_markers(void)
             ogs_warn("SGW-U relay workers are still busy after %d ms, "
                     "sending a held End Marker anyway", MARKER_HOLD_MSEC);
         /* Their last G-PDUs may still wait in a transmit queue. */
-        glbx_dp_pause(&native.pool);
+        ecg_dp_pause(&native.pool);
         sgwu_native_wait_transmitted();
         while (marker && (marker->epoch <= passed || now >= marker->deadline)) {
             held_marker_t *next = ogs_list_next(marker);
@@ -480,7 +480,7 @@ static void release_markers(void)
             send_held_marker(marker);
             marker = next;
         }
-        glbx_dp_resume(&native.pool);
+        ecg_dp_resume(&native.pool);
     }
     if (ogs_list_first(&native.held_markers))
         ogs_timer_start(native.marker_timer,
@@ -497,15 +497,15 @@ static void drain_native_events(short when, ogs_socket_t fd, void *unused)
     unsigned int i;
     bool more = false;
 
-    if (!glbx_dp_clear_kicks(&native.pool))
+    if (!ecg_dp_clear_kicks(&native.pool))
         return;
     for (i = 0; i < native.count; i++) {
-        drain_worker(native.workers[i], GLBX_DP_MAX_BATCH);
-        if (glbx_dp_ring_ready(&native.workers[i]->exceptions))
+        drain_worker(native.workers[i], ECG_DP_MAX_BATCH);
+        if (ecg_dp_ring_ready(&native.workers[i]->exceptions))
             more = true;
     }
     if (more)
-        glbx_dp_kick(&native.pool);
+        ecg_dp_kick(&native.pool);
     release_markers();
 }
 
@@ -576,9 +576,9 @@ static void export_counts(void *unused)
 
 int sgwu_native_resolve_workers(void)
 {
-    glbx_dp_io_config_t *io = &sgwu_self()->io;
+    ecg_dp_io_config_t *io = &sgwu_self()->io;
 
-    return glbx_dp_resolve_workers(&io->workers, io->cpu_affinity,
+    return ecg_dp_resolve_workers(&io->workers, io->cpu_affinity,
             io->affinity_count, "Native SGW-U");
 }
 
@@ -588,7 +588,7 @@ void sgwu_native_before_update(void)
 
     if (!native.count)
         return;
-    glbx_dp_pause(&native.pool);
+    ecg_dp_pause(&native.pool);
     for (i = 0; i < native.count; i++)
         drain_worker(native.workers[i], RING_SIZE);
 }
@@ -600,11 +600,11 @@ void sgwu_native_wait_transmitted(void)
 
     if (!native.count)
         return;
-    ogs_assert(glbx_dp_paused(&native.pool));
+    ogs_assert(ecg_dp_paused(&native.pool));
     deadline = ogs_get_monotonic_time() +
         ogs_time_from_msec(TRANSMIT_WAIT_MSEC);
     for (i = 0; i < native.count; i++) {
-        if (!glbx_dp_wait_transmitted(native.workers[i]->sock, deadline)) {
+        if (!ecg_dp_wait_transmitted(native.workers[i]->sock, deadline)) {
             ogs_warn("SGW-U relay worker %u is still transmitting after "
                     "%d ms, sending the End Marker anyway",
                     i, TRANSMIT_WAIT_MSEC);
@@ -619,14 +619,14 @@ void sgwu_native_after_update(void)
 
     if (!native.count)
         return;
-    ogs_assert(glbx_dp_paused(&native.pool));
+    ogs_assert(ecg_dp_paused(&native.pool));
     next = sgwu_dp_state_build(native.control);
     if (!next)
         ogs_error("Native SGW-U table allocation failed, "
                 "using exception forwarding until rebuild");
     sgwu_dp_state_free(native.state);
     native.state = next;
-    glbx_dp_resume(&native.pool);
+    ecg_dp_resume(&native.pool);
 }
 
 void sgwu_native_hold_end_marker(ogs_pfcp_pdr_t *pdr, ogs_pkbuf_t *pkbuf)
@@ -658,20 +658,20 @@ void sgwu_native_hold_end_marker(ogs_pfcp_pdr_t *pdr, ogs_pkbuf_t *pkbuf)
     ogs_list_add(&native.held_markers, marker);
     __atomic_store_n(&native.marker_epoch, marker->epoch, __ATOMIC_RELEASE);
     /* Release from the event loop, never from inside a drain. */
-    glbx_dp_kick(&native.pool);
+    ecg_dp_kick(&native.pool);
 }
 
 int sgwu_native_start(ogs_sock_t *const sockets[], ogs_sock_t *control,
         sgwu_native_exception_cb exception)
 {
-    const glbx_dp_io_config_t *io = &sgwu_self()->io;
+    const ecg_dp_io_config_t *io = &sgwu_self()->io;
     unsigned int i;
 
     native.exception = exception;
     native.control = control;
     native.receive_batch = io->receive_batch;
     native.transmit_batch = io->transmit_batch;
-    if (glbx_dp_pool_open(&native.pool) != OGS_OK)
+    if (ecg_dp_pool_open(&native.pool) != OGS_OK)
         goto fail;
     native.poll = ogs_pollset_add(ogs_app()->pollset, OGS_POLLIN,
             native.pool.notify, drain_native_events, NULL);
@@ -687,7 +687,7 @@ int sgwu_native_start(ogs_sock_t *const sockets[], ogs_sock_t *control,
         struct relay_worker *worker = NULL;
         int status;
 
-        status = posix_memalign((void **)&worker, GLBX_DP_CACHE_LINE,
+        status = posix_memalign((void **)&worker, ECG_DP_CACHE_LINE,
                 sizeof(*worker));
         if (status) {
             errno = status;
@@ -703,7 +703,7 @@ int sgwu_native_start(ogs_sock_t *const sockets[], ogs_sock_t *control,
         worker->tx.batch = io->transmit_batch;
         worker->tx.wait_usec = io->transmit_wait_us;
         memcpy(worker->metrics, metrics.inst[i], sizeof(worker->metrics));
-        if (glbx_dp_pool_spawn(&native.pool, i, "glbx-relay",
+        if (ecg_dp_pool_spawn(&native.pool, i, "ecg-relay",
                     io->affinity_count ? (int)io->cpu_affinity[i] : -1,
                     relay_main, worker) != OGS_OK)
             goto fail;
@@ -712,7 +712,7 @@ int sgwu_native_start(ogs_sock_t *const sockets[], ogs_sock_t *control,
     native.state = sgwu_dp_state_build(control);
     if (!native.state)
         goto fail;
-    glbx_dp_resume(&native.pool);
+    ecg_dp_resume(&native.pool);
     ogs_timer_start(native.export_timer, ogs_time_from_msec(EXPORT_MSEC));
     ogs_info("SGW-U native relay backend, workers %u, GTP-U reuseport "
             "sockets %u, receive batch %u, transmit batch %u, "
@@ -732,7 +732,7 @@ void sgwu_native_stop(void)
     held_marker_t *marker, *next;
     unsigned int i, j;
 
-    glbx_dp_pool_stop(&native.pool);
+    ecg_dp_pool_stop(&native.pool);
     for (i = 0; i < native.count; i++)
         drain_worker(native.workers[i], RING_SIZE);
     /* The workers have exited, so nothing they relayed can follow. */
@@ -764,7 +764,7 @@ void sgwu_native_stop(void)
         ogs_pollset_remove(native.poll);
         native.poll = NULL;
     }
-    glbx_dp_pool_close(&native.pool);
+    ecg_dp_pool_close(&native.pool);
     sgwu_dp_state_free(native.state);
     native.state = NULL;
 }

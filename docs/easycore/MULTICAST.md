@@ -26,14 +26,14 @@ upf:
   session:
     - subnet: 10.30.100.0/22
       gateway: 10.30.100.1
-      dev: glbxtun
+      dev: ecgtun
       dnn: internet
     - subnet: 2001:db8:cafe::/48
       gateway: 2001:db8:cafe::1
-      dev: glbxtun
+      dev: ecgtun
       dnn: internet
   multicast:
-    - dev: glbxtun
+    - dev: ecgtun
       dnn: internet
       ipv4: true
       ipv6: true
@@ -44,7 +44,7 @@ upf:
         - {group: 'ff12::fd00:1234', udp_port: 7410}
 ~~~
 
-Set the matching profile in `/etc/globex5gs/trusted-lan.yaml`. The table and chain names below are examples of existing site-owned nftables base chains. Select all relevant forwarding and source NAT chains. Use `postrouting: []` where no applicable source NAT policy exists. Use `firewall: {backend: iptables}` on an iptables-managed host.
+Set the matching profile in `/etc/easycore/trusted-lan.yaml`. The table and chain names below are examples of existing site-owned nftables base chains. Select all relevant forwarding and source NAT chains. Use `postrouting: []` where no applicable source NAT policy exists. Use `firewall: {backend: iptables}` on an iptables-managed host.
 
 ~~~yaml
 enabled: true
@@ -55,7 +55,7 @@ firewall:
 domains:
   - name: enterprise
     dnn: internet
-    ue_interface: glbxtun
+    ue_interface: ecgtun
     lan_interface: lab-vlan
     ue_prefixes: [10.30.100.0/22, '2001:db8:cafe::/48']
     lan_prefixes: [192.0.2.0/24, '2001:db8:60::/64']
@@ -70,7 +70,7 @@ domains:
 
 Bring up both links. Provide return routes for the UE prefixes through the UPF host's LAN address, including at the enterprise gateway where applicable. Confirm that the firewall and any reverse-path checks allow the original addresses. Linux's persistent IP forwarding does not supply multicast routing. The helper sees multicast that reaches the configured port. An external switch with IGMP or MLD snooping may require a multicast-router port, a querier or static forwarding. [Linux forwarding and firewall details](TRUSTED-LAN-LINUX.md)
 
-Native installs require Linux packet sockets, Python 3.10 or later with PyYAML, iproute2 and the site's nftables or iptables tooling. The native Meson install generates a unit and the Debian UPF package ships it and its Python modules. The disabled YAML template is preserved on reinstall. Service activation is explicit. On an authorized target, run `relay.py` with the config path and `--upf-config /etc/globex5gs/upf.yaml --check`, using the installed Python script in the EasyCore-gOpen5GS private library directory. Restart UPF after changing its profile, and run `systemctl enable --now globex5gs-trusted-land.service` so it will also start after reboot. Restart the helper after a firewall reload that replaces its site-owned chains.
+Native installs require Linux packet sockets, Python 3.10 or later with PyYAML, iproute2 and the site's nftables or iptables tooling. The native Meson install generates a unit and the Debian UPF package ships it and its Python modules. The disabled YAML template is preserved on reinstall. Service activation is explicit. On an authorized target, run `relay.py` with the config path and `--upf-config /etc/easycore/upf.yaml --check`, using the installed Python script in the EasyCore-gOpen5GS private library directory. Restart UPF after changing its profile, and run `systemctl enable --now easycore-trusted-land.service` so it will also start after reboot. Restart the helper after a firewall reload that replaces its site-owned chains.
 
 For rollback, disable and stop the service, remove the matching UPF multicast stanza and restart UPF. If a process was killed before cleanup, run the installed helper with the same former site profile and `--cleanup`. Preserve the deployment's other forwarding and firewall rules.
 
@@ -84,7 +84,7 @@ Device or application discovery can depend on Wi-Fi binding, UE modem and operat
 
 ## Diagnostics and capacity
 
-Check `globex5gs-trusted-land.service` and `globex5gs-upfd.service` with `systemctl status` and `journalctl -u`. Confirm the TUN and LAN link addresses with `ip -details addr`, verify UE routes and inspect the applicable firewall chains. Capture on the LAN interface, TUN and N3 where authorized. The expected N3 inner packet retains the multicast destination, and each recipient's outer tunnel uses its current TEID and QFI. The UPF exports counters with names beginning `globex5gs_upf_multicast_` for ingress, replicas, buffers, drops and errors.
+Check `easycore-trusted-land.service` and `easycore-upfd.service` with `systemctl status` and `journalctl -u`. Confirm the TUN and LAN link addresses with `ip -details addr`, verify UE routes and inspect the applicable firewall chains. Capture on the LAN interface, TUN and N3 where authorized. The expected N3 inner packet retains the multicast destination, and each recipient's outer tunnel uses its current TEID and QFI. The UPF exports counters with names beginning `easycore_upf_multicast_` for ingress, replicas, buffers, drops and errors.
 
 Flooding uses one packet buffer and one N3 transmission per recipient. Fan-out grows linearly with the number of UPF sessions examined. The Linux helper requests a bounded 1 MiB receive buffer per multicast socket, subject to the kernel limit, and logs queue and egress drops. The UPF admits idle multicast up to eight occupied entries in each shared FAR queue to leave headroom for ordinary downlink traffic. Multicast fragments are rejected so a later fragment cannot bypass PDR transport-port checks. Size the application datagram for the deployed path MTU. Keep one relay per domain and review overlapping reflectors to avoid reflection loops. Optional `discovery_rate_limit` in the site domain sets a packets-per-second send budget for discovery proxying. The omission default, `0`, disables that rate limit. Pending transactions and duplicate suppression remain bounded.
 
@@ -104,7 +104,7 @@ done
 bash tests/trusted-lan/run-5g-multicast.sh "$BUILD" "$MONGOD" "$LOGS" --benchmark
 ~~~
 
-Set `GLOBEX5GS_TEST_UPF_WORKERS=32` to repeat the three-session fixture with the native backend enabled. The fixture uses kernel TUN steering, and multicast and discovery remain on the PFCP owner's exception path. Use the separate fixed-steering fixture to validate native unicast distribution and ordering. [Native lab results](UPF-V2-PERFORMANCE.md#32-worker-follow-up) · [Worker test commands](../../tests/performance/README.md#check-the-32-worker-limit)
+Set `EASYCORE_TEST_UPF_WORKERS=32` to repeat the three-session fixture with the native backend enabled. The fixture uses kernel TUN steering, and multicast and discovery remain on the PFCP owner's exception path. Use the separate fixed-steering fixture to validate native unicast distribution and ordering. [Native lab results](UPF-V2-PERFORMANCE.md#32-worker-follow-up) · [Worker test commands](../../tests/performance/README.md#check-the-32-worker-limit)
 
 The 5G test establishes three synthetic UEs over existing NAS/NGAP and PFCP paths. It captures N3 in `n3.pcap` and LAN traffic in `n6.pcap` under its private log directory. Use `tshark -r n3.pcap -Y 'gtp && udp.dstport == 45971'` for the generic multicast test. The independent discovery test uses real Linux TUNs and veth links for socket-level discovery, including subsequent application TCP connections. [Validation record](PHASE-0.6.md)
 

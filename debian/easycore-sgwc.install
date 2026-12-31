@@ -1,0 +1,3 @@
+usr/bin/easycore-sgwcd
+configs/easycore/sgwc.yaml etc/easycore
+configs/systemd/easycore-sgwcd.service lib/systemd/system

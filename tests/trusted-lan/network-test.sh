@@ -29,11 +29,11 @@ ip link set lo up
 ip link add lab-lan type veth peer name peer0 netns trusted-peer
 ip link set lab-lan up
 ip -n trusted-peer link set peer0 up
-ip tuntap add name glbxtun mode tun
-ip link set glbxtun up
-ip addr add 10.30.100.1/22 dev glbxtun
+ip tuntap add name ecgtun mode tun
+ip link set ecgtun up
+ip addr add 10.30.100.1/22 dev ecgtun
 ip addr add 192.0.2.1/24 dev lab-lan
-ip -6 addr add 2001:db8:cafe::1/48 dev glbxtun nodad
+ip -6 addr add 2001:db8:cafe::1/48 dev ecgtun nodad
 ip -6 addr add 2001:db8:100::1/64 dev lab-lan nodad
 ip -n trusted-peer addr add 192.0.2.9/24 dev peer0
 ip -n trusted-peer -6 addr add 2001:db8:100::9/64 dev peer0 nodad
@@ -50,10 +50,10 @@ sysctl -q -w net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1
 cat >/run/upf.yaml <<'YAML'
 upf:
   session:
-    - {dev: glbxtun, dnn: internet, subnet: 10.30.100.0/22}
-    - {dev: glbxtun, dnn: internet, subnet: '2001:db8:cafe::/48'}
+    - {dev: ecgtun, dnn: internet, subnet: 10.30.100.0/22}
+    - {dev: ecgtun, dnn: internet, subnet: '2001:db8:cafe::/48'}
   multicast:
-    - {dev: glbxtun, dnn: internet, ipv4: true, ipv6: true}
+    - {dev: ecgtun, dnn: internet, ipv4: true, ipv6: true}
 YAML
 cat >/run/trusted-lan.yaml <<YAML
 enabled: true
@@ -61,7 +61,7 @@ upf_config: /run/upf.yaml
 domains:
   - name: synthetic
     dnn: internet
-    ue_interface: glbxtun
+    ue_interface: ecgtun
     lan_interface: lab-lan
     ue_prefixes: [10.30.100.0/22, '2001:db8:cafe::/48']
     lan_prefixes: [192.0.2.0/24, '2001:db8:100::/64']
@@ -99,7 +99,7 @@ fi
 
 python3 "$repo/tests/trusted-lan/network_test.py" blocked
 python3 "$repo/misc/trusted-lan/relay.py" /run/trusted-lan.yaml --check
-sed 's/dev: glbxtun, dnn: internet/substitute: glbxtun, dnn: internet/' /run/upf.yaml >/run/implicit-tun.yaml
+sed 's/dev: ecgtun, dnn: internet/substitute: ecgtun, dnn: internet/' /run/upf.yaml >/run/implicit-tun.yaml
 if python3 "$repo/misc/trusted-lan/relay.py" /run/trusted-lan.yaml --upf-config /run/implicit-tun.yaml --check; then
     echo 'An implicit UPF tunnel binding was accepted.' >&2
     exit 1

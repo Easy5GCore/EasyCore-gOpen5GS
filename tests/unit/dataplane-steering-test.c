@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 
-#include "glbx-dataplane.h"
+#include "ecg-dataplane.h"
 #include "ogs-gtp.h"
 #include "core/abts.h"
 
@@ -17,8 +17,8 @@ typedef struct group_s {
     int client;
 } group_t;
 
-static bool open_group(group_t *group, glbx_dp_steering_e steering,
-        glbx_dp_unsteerable_e unsteerable)
+static bool open_group(group_t *group, ecg_dp_steering_e steering,
+        ecg_dp_unsteerable_e unsteerable)
 {
     uint16_t port;
 
@@ -35,7 +35,7 @@ static bool open_group(group_t *group, glbx_dp_steering_e steering,
         group->node = ogs_socknode_new(addr);
         if (!group->node)
             return false;
-        if (glbx_dp_socket_group_open(group->node, WORKERS, group->workers,
+        if (ecg_dp_socket_group_open(group->node, WORKERS, group->workers,
                     steering, unsteerable, "Steering test") == OGS_OK)
             return true;
         ogs_socknode_free(group->node);
@@ -46,7 +46,7 @@ static bool open_group(group_t *group, glbx_dp_steering_e steering,
 
 static void close_group(group_t *group)
 {
-    glbx_dp_socket_group_close(group->workers, WORKERS);
+    ecg_dp_socket_group_close(group->workers, WORKERS);
     if (group->node)
         ogs_socknode_free(group->node);
     if (group->client >= 0)
@@ -270,8 +270,8 @@ static void test_teid_only(abts_case *tc, void *data)
     /* The program never reads the inner packet, so the fallback for an
      * unsteerable one is never taken: pass the control socket's to show
      * it. */
-    if (!open_group(&group, GLBX_DP_STEER_BY_TEID,
-                GLBX_DP_UNSTEERABLE_TO_CONTROL)) {
+    if (!open_group(&group, ECG_DP_STEER_BY_TEID,
+                ECG_DP_UNSTEERABLE_TO_CONTROL)) {
         ABTS_FAIL(tc, "Cannot open a loopback socket group");
         close_group(&group);
         return;
@@ -351,8 +351,8 @@ static void test_teid_fallback(abts_case *tc, void *data)
     uint32_t teid;
     uint16_t port;
 
-    if (!open_group(&group, GLBX_DP_STEER_BY_FLOW,
-                GLBX_DP_UNSTEERABLE_BY_TEID)) {
+    if (!open_group(&group, ECG_DP_STEER_BY_FLOW,
+                ECG_DP_UNSTEERABLE_BY_TEID)) {
         ABTS_FAIL(tc, "Cannot open a loopback socket group");
         close_group(&group);
         return;
@@ -413,8 +413,8 @@ static void test_control_fallback(abts_case *tc, void *data)
     unsigned int used = 0;
     uint16_t port;
 
-    if (!open_group(&group, GLBX_DP_STEER_BY_FLOW,
-                GLBX_DP_UNSTEERABLE_TO_CONTROL)) {
+    if (!open_group(&group, ECG_DP_STEER_BY_FLOW,
+                ECG_DP_UNSTEERABLE_TO_CONTROL)) {
         ABTS_FAIL(tc, "Cannot open a loopback socket group");
         close_group(&group);
         return;
@@ -457,8 +457,8 @@ static void test_address_in_use(abts_case *tc, void *data)
     ogs_sockaddr_t *addr = NULL;
     ogs_sock_t *workers[WORKERS];
 
-    if (!open_group(&group, GLBX_DP_STEER_BY_FLOW,
-                GLBX_DP_UNSTEERABLE_TO_CONTROL)) {
+    if (!open_group(&group, ECG_DP_STEER_BY_FLOW,
+                ECG_DP_UNSTEERABLE_TO_CONTROL)) {
         ABTS_FAIL(tc, "Cannot open a loopback socket group");
         close_group(&group);
         return;
@@ -467,9 +467,9 @@ static void test_address_in_use(abts_case *tc, void *data)
     second = ogs_socknode_new(addr);
     ABTS_PTR_NOTNULL(tc, second);
     if (second) {
-        ABTS_INT_EQUAL(tc, OGS_ERROR, glbx_dp_socket_group_open(second,
-                WORKERS, workers, GLBX_DP_STEER_BY_FLOW,
-                GLBX_DP_UNSTEERABLE_TO_CONTROL, "Second group"));
+        ABTS_INT_EQUAL(tc, OGS_ERROR, ecg_dp_socket_group_open(second,
+                WORKERS, workers, ECG_DP_STEER_BY_FLOW,
+                ECG_DP_UNSTEERABLE_TO_CONTROL, "Second group"));
         ABTS_PTR_EQUAL(tc, NULL, second->sock);
         ogs_socknode_free(second);
     } else

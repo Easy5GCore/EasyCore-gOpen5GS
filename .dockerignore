@@ -8,7 +8,7 @@
 .gitignore
 .github
 build
-.globex5gs-local
+.easycore-local
 webui/node_modules
 webui/.next
 **/.env

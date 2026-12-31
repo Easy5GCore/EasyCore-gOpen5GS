@@ -65,7 +65,7 @@ hss_sources = files('''
     ../main.c
 '''.split())
 
-executable('globex5gs-hssd',
+executable('easycore-hssd',
     sources : hss_sources,
     c_args : '-DDEFAULT_CONFIG_FILENAME="@0@/hss.yaml"'.format(open5gs_sysconfdir),
     include_directories : srcinc,

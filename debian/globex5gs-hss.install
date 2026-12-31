@@ -1,6 +1,0 @@
-usr/bin/globex5gs-hssd
-configs/freeDiameter/hss.* etc/globex5gs/freeDiameter
-configs/globex5gs/hss.yaml etc/globex5gs
-configs/globex5gs/tls/hss.key etc/globex5gs/tls
-configs/globex5gs/tls/hss.crt etc/globex5gs/tls
-configs/systemd/globex5gs-hssd.service lib/systemd/system

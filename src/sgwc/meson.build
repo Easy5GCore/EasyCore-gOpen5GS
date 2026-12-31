@@ -60,7 +60,7 @@ sgwc_sources = files('''
     ../main.c
 '''.split())
 
-executable('globex5gs-sgwcd',
+executable('easycore-sgwcd',
     sources : sgwc_sources,
     c_args : '-DDEFAULT_CONFIG_FILENAME="@0@/sgwc.yaml"'.format(open5gs_sysconfdir),
     include_directories : srcinc,

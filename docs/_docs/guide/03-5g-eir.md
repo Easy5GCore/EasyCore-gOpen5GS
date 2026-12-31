@@ -17,7 +17,7 @@ Think of it like a phone's IMEI blocklist: every device has a unique hardware id
 **You can skip this if:**
 - You're just running a lab/test core, or your subscriber database is already enough access control for your use case.
 
-EasyCore-gOpen5GS ships this as its own small network function, `globex5gs-eird`, and it is **completely optional and off by default** — if you don't configure it, your core behaves exactly as it always has.
+EasyCore-gOpen5GS ships this as its own small network function, `easycore-eird`, and it is **completely optional and off by default** — if you don't configure it, your core behaves exactly as it always has.
 
 ## 2. How it fits into a registration
 ---
@@ -42,13 +42,13 @@ None of this touches the SIM/subscriber side of registration — it's purely a c
 For Debian/Ubuntu packages, install the optional NF explicitly:
 
 ```bash
-$ sudo apt install ./globex5gs-common_*.deb ./globex5gs-eir_*.deb
+$ sudo apt install ./easycore-common_*.deb ./easycore-eir_*.deb
 ```
 
 It uses the same MongoDB database as the rest of EasyCore-gOpen5GS. For a source installation, start it with:
 
 ```bash
-$ globex5gs-eird -c /etc/globex5gs/eir.yaml
+$ easycore-eird -c /etc/easycore/eir.yaml
 ```
 
 On startup, the 5G-EIR automatically prepares missing indexes and a basic
@@ -60,7 +60,7 @@ provisioning devices. See [Data integrity](#data-integrity) for customization.
 ### Step 2 — Add a device to the list
 
 Records live in MongoDB, in a collection called `eir`. Connect to the database
-configured in `eir.yaml`, for example `mongosh mongodb://localhost/globex5gs`.
+configured in `eir.yaml`, for example `mongosh mongodb://localhost/easycore`.
 With the default constraints prepared at startup, you can add records directly
 with `mongosh` (or another MongoDB tool):
 
@@ -256,7 +256,7 @@ attach after Security Mode Complete; TAU remains outside its check scope.
 ## 7. EPC (4G): the same EIR over S13
 ---
 
-`globex5gs-eird` also answers the MME over S13 (Diameter, TS 29.272), so one
+`easycore-eird` also answers the MME over S13 (Diameter, TS 29.272), so one
 `eir` collection serves both cores. S13 is disabled by default: uncomment
 `freeDiameter: /etc/freeDiameter/eir.conf` in `eir.yaml` to enable it
 (identity `eir.localdomain`, listening on `127.0.0.21`, MME peer

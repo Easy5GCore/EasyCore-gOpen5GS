@@ -1,0 +1,18 @@
+[Unit]
+Description=EasyCore-gOpen5GS MME Daemon
+After=network-online.target
+
+[Service]
+Type=simple
+
+User=easycore
+Group=easycore
+
+Restart=always
+ExecStart="@bindir@/easycore-mmed" -c "@sysconfdir@/easycore/mme.yaml"
+RestartSec=2
+RestartPreventExitStatus=1
+ExecReload=/bin/kill -HUP $MAINPID
+
+[Install]
+WantedBy=multi-user.target

@@ -1,6 +1,0 @@
-usr/bin/globex5gs-mmed
-configs/freeDiameter/mme.* etc/globex5gs/freeDiameter
-configs/globex5gs/mme.yaml etc/globex5gs
-configs/globex5gs/tls/mme.key etc/globex5gs/tls
-configs/globex5gs/tls/mme.crt etc/globex5gs/tls
-configs/systemd/globex5gs-mmed.service lib/systemd/system

@@ -1,0 +1,8 @@
+usr/bin/easycore-upfd
+usr/bin/easycore-perfcheck
+configs/easycore/upf.yaml etc/easycore
+etc/easycore/trusted-lan.yaml
+usr/lib/*/easycore/trusted-lan/*.py
+configs/systemd/99-easycore.net* usr/lib/systemd/network
+configs/systemd/easycore-upfd.service lib/systemd/system
+configs/systemd/easycore-trusted-land.service lib/systemd/system

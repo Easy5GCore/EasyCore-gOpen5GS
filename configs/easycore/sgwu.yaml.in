@@ -1,0 +1,71 @@
+logger:
+  file:
+    path: @localstatedir@/log/easycore/sgwu.log
+#  level: info   # fatal|error|warn|info(default)|debug|trace
+
+global:
+  max:
+    ue: 1024  # The number of UE can be increased depending on memory size.
+#    peer: 64
+
+sgwu:
+  pfcp:
+    server:
+      - address: 127.0.0.6
+    client:
+#      sgwc:    # SGW-U PFCP Client try to associate SGW-C PFCP Server
+#        - address: 127.0.0.3
+  gtpu:
+    server:
+      - address: 127.0.0.6
+# The native relay backend is experimental and Linux only. It needs exactly
+# one GTP-U bind. The socket backend ignores the native-only settings, so
+# switching backend needs only the backend line. See the EasyCore-gOpen5GS native
+# EPC user plane guide.
+#  performance:
+#    backend: socket       # socket (default) or native
+#    workers: 4            # 1–32. Omit for automatic sizing.
+#    cpu_affinity: [12, 13, 14, 15]
+#    receive_batch: 16     # Native only, maximum 32. Default 16.
+#    transmit_batch: 16
+#    receive_buffer: 0     # Socket bytes requested, 0 keeps the system default.
+#    transmit_buffer: 0
+#    transmit_wait_us: 2000 # Native only. Wait for send buffer space, 0 drops.
+#
+#  o Export the native relay worker counters (easycore_sgwu_relay_*)
+#  metrics:
+#    server:
+#      - address: 127.0.0.6
+#        port: 9090
+
+################################################################################
+# PFCP Server
+################################################################################
+#  o Override PFCP address to be advertised to SGW-C in PFCP association
+#  pfcp:
+#    server:
+#      - dev: eth0
+#        advertise: easycore-sgwu.svc.local
+#
+################################################################################
+# GTP-U Server
+################################################################################
+#  o Override SGW-U GTP-U address to be advertised inside S1AP messages 
+#  gtpu:
+#    server:
+#      - dev: ens3
+#        advertise: sgw1.epc.mnc001.mcc001.3gppnetwork.org
+#
+#  o User Plane IP Resource information
+#  gtpu:
+#    server:
+#      - address: 127.0.0.6
+#        teid_range_indication: 4
+#        teid_range: 10
+#        network_instance: internet
+#        source_interface: 0
+#      - address: 127.0.10.4
+#        teid_range_indication: 4
+#        teid_range: 5
+#        network_instance: ims
+#        source_interface: 1

@@ -26,14 +26,14 @@ if [[ $$ != 1 ]]; then
         exit 2
     fi
     build=$(realpath -e -- "$1")
-    executable=$(realpath -e -- "${6:-$build/src/upf/globex5gs-upfd}")
+    executable=$(realpath -e -- "${6:-$build/src/upf/easycore-upfd}")
     sgwu_executable=
-    if [[ -n ${GLOBEX5GS_PERF_SGWU:-} ]]; then
+    if [[ -n ${EASYCORE_PERF_SGWU:-} ]]; then
         if [[ -z $epc ]]; then
-            echo 'GLOBEX5GS_PERF_SGWU requires --epc.' >&2
+            echo 'EASYCORE_PERF_SGWU requires --epc.' >&2
             exit 2
         fi
-        sgwu_executable=$(realpath -e -- "$GLOBEX5GS_PERF_SGWU")
+        sgwu_executable=$(realpath -e -- "$EASYCORE_PERF_SGWU")
     fi
     # The second stage runs as PID 1 of new namespaces and takes every
     # setting by name.
@@ -42,14 +42,14 @@ if [[ $$ != 1 ]]; then
         user="$(id -un)" build="$build" adapter="$(realpath -e -- "$2")" \
         mongod="$(realpath -e -- "$3")" logs="$(realpath -e -- "$4")" \
         matrix="$(realpath -e -- "$5")" upf="$executable" \
-        cpus="${GLOBEX5GS_PERF_CPUS:-2,4,5,6,7}" profiler="${GLOBEX5GS_PERF_PROFILER:-}" \
-        rx_batch="${GLOBEX5GS_PERF_RX_BATCH:-}" tx_batch="${GLOBEX5GS_PERF_TX_BATCH:-}" \
-        rx_buffer="${GLOBEX5GS_PERF_RX_BUFFER:-}" tx_buffer="${GLOBEX5GS_PERF_TX_BUFFER:-}" \
-        iperf="${GLOBEX5GS_PERF_IPERF3:-}" tun_queue="${GLOBEX5GS_PERF_TUN_QUEUE:-}" \
-        worker_cpus="${GLOBEX5GS_PERF_WORKER_CPUS:-}" ambr_gbps="${GLOBEX5GS_PERF_AMBR_GBPS:-}" \
-        n6_steering="${GLOBEX5GS_PERF_NATIVE_STEERING:-}" workers="$worker_count" \
-        epc="$epc" sgwu="$sgwu_executable" sgwu_cpu="${GLOBEX5GS_PERF_SGWU_CPU:-}" \
-        sgwu_worker_cpus="${GLOBEX5GS_PERF_SGWU_WORKER_CPUS:-}"
+        cpus="${EASYCORE_PERF_CPUS:-2,4,5,6,7}" profiler="${EASYCORE_PERF_PROFILER:-}" \
+        rx_batch="${EASYCORE_PERF_RX_BATCH:-}" tx_batch="${EASYCORE_PERF_TX_BATCH:-}" \
+        rx_buffer="${EASYCORE_PERF_RX_BUFFER:-}" tx_buffer="${EASYCORE_PERF_TX_BUFFER:-}" \
+        iperf="${EASYCORE_PERF_IPERF3:-}" tun_queue="${EASYCORE_PERF_TUN_QUEUE:-}" \
+        worker_cpus="${EASYCORE_PERF_WORKER_CPUS:-}" ambr_gbps="${EASYCORE_PERF_AMBR_GBPS:-}" \
+        n6_steering="${EASYCORE_PERF_NATIVE_STEERING:-}" workers="$worker_count" \
+        epc="$epc" sgwu="$sgwu_executable" sgwu_cpu="${EASYCORE_PERF_SGWU_CPU:-}" \
+        sgwu_worker_cpus="${EASYCORE_PERF_SGWU_WORKER_CPUS:-}"
 fi
 
 [[ $EUID == 0 ]]
@@ -68,13 +68,13 @@ for setting; do
     fi
     printf -v "$name" '%s' "${setting#*=}"
 done
-base_upf="$build/src/upf/globex5gs-upfd"
-base_sgwu="$build/src/sgwu/globex5gs-sgwud"
+base_upf="$build/src/upf/easycore-upfd"
+base_sgwu="$build/src/sgwu/easycore-sgwud"
 sgwu=${sgwu:-$base_sgwu}
 if [[ -n $epc ]]; then
     registration="$adapter/attach-perf"
     suite=simple-test
-    # CPU 3 is outside the default GLOBEX5GS_PERF_CPUS.
+    # CPU 3 is outside the default EASYCORE_PERF_CPUS.
     sgwu_cpu=${sgwu_cpu:-3}
     [[ $sgwu_cpu =~ ^(0|[1-9][0-9]*)$ ]]
 else
@@ -90,13 +90,13 @@ else
 fi
 if [[ -n $sgwu_worker_cpus ]]; then
     if [[ ! $sgwu_worker_cpus =~ ^(0|[1-9][0-9]*)(,(0|[1-9][0-9]*))*$ ]]; then
-        echo 'GLOBEX5GS_PERF_SGWU_WORKER_CPUS requires comma-separated CPU IDs.' >&2
+        echo 'EASYCORE_PERF_SGWU_WORKER_CPUS requires comma-separated CPU IDs.' >&2
         exit 2
     fi
     IFS=, read -ra sgwu_worker_list <<<"$sgwu_worker_cpus"
     sgwu_workers=${#sgwu_worker_list[@]}
     if [[ $sgwu_workers -gt 32 || $sgwu == "$base_sgwu" ]]; then
-        echo 'Native SGW-U settings require at most 32 CPUs and a candidate GLOBEX5GS_PERF_SGWU.' >&2
+        echo 'Native SGW-U settings require at most 32 CPUs and a candidate EASYCORE_PERF_SGWU.' >&2
         exit 2
     fi
 fi
@@ -104,7 +104,7 @@ backend=socket
 tun_flags=()
 if [[ -n $worker_cpus ]]; then
     if [[ ! $worker_cpus =~ ^(0|[1-9][0-9]*)(,(0|[1-9][0-9]*))*$ ]]; then
-        echo 'GLOBEX5GS_PERF_WORKER_CPUS requires comma-separated CPU IDs.' >&2
+        echo 'EASYCORE_PERF_WORKER_CPUS requires comma-separated CPU IDs.' >&2
         exit 2
     fi
     IFS=, read -ra worker_list <<<"$worker_cpus"
@@ -130,7 +130,7 @@ if [[ -n $ambr_gbps ]]; then
     [[ $ambr_gbps =~ ^[1-9][0-9]{0,3}$ && $ambr_gbps -le 4000 ]]
 fi
 if [[ -n $n6_steering ]] && [[ $backend != native || ! $n6_steering =~ ^(fixed|kernel)$ ]]; then
-    echo 'GLOBEX5GS_PERF_NATIVE_STEERING requires native workers and fixed or kernel.' >&2
+    echo 'EASYCORE_PERF_NATIVE_STEERING requires native workers and fixed or kernel.' >&2
     exit 2
 fi
 if [[ -n $rx_batch$tx_batch$rx_buffer$tx_buffer$workers && $upf == "$base_upf" ]]; then
@@ -168,14 +168,14 @@ cleanup() {
 trap cleanup EXIT
 
 ip link set lo up
-ip tuntap add name glbxtun mode tun user "$uid" "${tun_flags[@]}"
-ip addr add 10.30.100.1/22 dev glbxtun
-ip -6 addr add 2001:db8:cafe::1/48 dev glbxtun nodad
+ip tuntap add name ecgtun mode tun user "$uid" "${tun_flags[@]}"
+ip addr add 10.30.100.1/22 dev ecgtun
+ip -6 addr add 2001:db8:cafe::1/48 dev ecgtun nodad
 if [[ -n $tun_queue ]]; then
-    ip link set dev glbxtun txqueuelen "$tun_queue"
+    ip link set dev ecgtun txqueuelen "$tun_queue"
 fi
-ip link set glbxtun up
-ip -details link show dev glbxtun >"$lab/tun-configuration.txt"
+ip link set ecgtun up
+ip -details link show dev ecgtun >"$lab/tun-configuration.txt"
 ip netns add perf-lan
 ip link add perf-n6 type veth peer name peer netns perf-lan
 ip link set perf-n6 up
@@ -233,9 +233,9 @@ if [[ -n $epc ]]; then
 fi
 as_user "$mongod" --bind_ip 127.0.0.1 --port 27017 --dbpath "$db" \
     --nounixsocket --logpath "$lab/mongod.log" --fork
-"${registration_user[@]}" env DB_URI=mongodb://127.0.0.1:27017/globex5gs_performance \
-    GLOBEX5GS_PERF_READY="$lab/state" GLOBEX5GS_PERF_DONE="$lab/done" \
-    GLOBEX5GS_PERF_AMBR_GBPS="$ambr_gbps" \
+"${registration_user[@]}" env DB_URI=mongodb://127.0.0.1:27017/easycore_performance \
+    EASYCORE_PERF_READY="$lab/state" EASYCORE_PERF_DONE="$lab/done" \
+    EASYCORE_PERF_AMBR_GBPS="$ambr_gbps" \
     timeout 420s stdbuf -oL -eL "$registration" \
     -c "$lab/core.yaml" "$suite" >"$lab/session.log" 2>&1 &
 control=$!
@@ -253,7 +253,7 @@ if [[ -n $ambr_gbps ]] &&
     echo 'The registration fixture did not apply the requested AMBR. Rebuild the adapter.' >&2
     exit 1
 fi
-pid=$(pgrep -x globex5gs-upfd)
+pid=$(pgrep -x easycore-upfd)
 [[ $pid =~ ^[0-9]+$ ]]
 printf '%s\n' "$pid" >"$lab/upf.pid"
 loaded=$(sha256sum "/proc/$pid/exe")
@@ -264,7 +264,7 @@ if [[ ${loaded%% *} != "$expected" ]]; then
     exit 1
 fi
 if [[ -n $epc ]]; then
-    sgwu_pid=$(pgrep -x globex5gs-sgwud)
+    sgwu_pid=$(pgrep -x easycore-sgwud)
     [[ $sgwu_pid =~ ^[0-9]+$ ]]
     printf '%s\n' "$sgwu_pid" >"$lab/sgwu.pid"
     loaded=$(sha256sum "/proc/$sgwu_pid/exe")
@@ -276,7 +276,7 @@ if [[ -n $epc ]]; then
     fi
 fi
 ss -aunmp 'sport = :2152' >"$lab/upf-sockets.txt"
-ip -details link show dev glbxtun >"$lab/tun-active.txt"
+ip -details link show dev ecgtun >"$lab/tun-active.txt"
 printf 'UPF main,gNB send,gNB receive,LAN send,LAN receive,SGW-U main\n%s,%s\n' "$cpus" "$sgwu_cpu" >"$lab/cpu-affinity.csv"
 python3 "$(dirname "$launcher")/run-series.py" --traffic "$adapter/n3-traffic" \
     --matrix "$matrix" --lab "$lab" --cpus "$cpus" --profiler "$profiler" --iperf "$iperf" \

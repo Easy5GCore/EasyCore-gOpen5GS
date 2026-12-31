@@ -1,6 +1,0 @@
-usr/bin/globex5gs-smfd
-configs/freeDiameter/smf.* etc/globex5gs/freeDiameter
-configs/globex5gs/smf.yaml etc/globex5gs
-configs/globex5gs/tls/smf.key etc/globex5gs/tls
-configs/globex5gs/tls/smf.crt etc/globex5gs/tls
-configs/systemd/globex5gs-smfd.service lib/systemd/system

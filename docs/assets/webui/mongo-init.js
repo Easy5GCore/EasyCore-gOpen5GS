@@ -1,5 +1,5 @@
 if (db.getName() === 'test') {
-    db = db.getSiblingDB('globex5gs');
+    db = db.getSiblingDB('easycore');
 }
 cursor = db.accounts.find()
 if ( cursor.count() == 0 ) {

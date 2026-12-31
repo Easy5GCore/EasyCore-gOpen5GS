@@ -1,0 +1,5 @@
+usr/bin/easycore-amfd
+configs/easycore/amf.yaml etc/easycore
+configs/easycore/tls/amf.key etc/easycore/tls
+configs/easycore/tls/amf.crt etc/easycore/tls
+configs/systemd/easycore-amfd.service lib/systemd/system

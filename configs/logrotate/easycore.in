@@ -1,0 +1,16 @@
+@localstatedir@/log/easycore/*.log {
+    daily
+    sharedscripts
+    missingok
+    compress
+    rotate 14
+    create 640 easycore easycore
+
+    postrotate
+        for i in nrfd scpd seppd pcrfd hssd ausfd udmd udrd pcfd nssfd bsfd upfd sgwcd sgwud smfd mmed amfd eird; do
+            if systemctl --quiet is-active easycore-$i; then
+                 systemctl reload easycore-$i
+            fi
+        done
+    endscript
+}

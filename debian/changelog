@@ -1,11 +1,11 @@
-globex5gs (2.8.0+globex5gs2) UNRELEASED; urgency=medium
+easycore (2.8.0+easycore2) UNRELEASED; urgency=medium
 
   * Ship the opt-in trusted LAN forwarding and discovery service with UPF.
   * Replicate scoped IPv4 and IPv6 multicast over existing IP PDU sessions.
 
  -- Globex Industries <262953789+GLOBEXIndustries@users.noreply.github.com>  Tue, 01 Dec 2026 12:00:00 +0000
 
-globex5gs (2.8.0+globex5gs1) UNRELEASED; urgency=medium
+easycore (2.8.0+easycore1) UNRELEASED; urgency=medium
 
   * Introduce independent Globex5GS packages, private library paths and
     product-specific services and configuration.

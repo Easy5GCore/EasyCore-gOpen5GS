@@ -4,24 +4,24 @@
 SYSTEM=$(uname)
 
 if [ "$SYSTEM" = "Linux" ]; then
-    if ! ip link show dev glbxtun >/dev/null 2>&1; then
-        if id -u globex5gs >/dev/null 2>&1; then
-            ip tuntap add name glbxtun mode tun user globex5gs || exit 1
+    if ! ip link show dev ecgtun >/dev/null 2>&1; then
+        if id -u easycore >/dev/null 2>&1; then
+            ip tuntap add name ecgtun mode tun user easycore || exit 1
         else
-            ip tuntap add name glbxtun mode tun || exit 1
+            ip tuntap add name ecgtun mode tun || exit 1
         fi
     fi
-    ip addr replace 10.30.100.1/22 dev glbxtun
-    ip addr replace 2001:db8:cafe::1/48 dev glbxtun
-    if ip link show dev glbxtun2 >/dev/null 2>&1; then
-        ip addr replace 10.46.0.1/16 dev glbxtun2
-        ip addr replace 2001:db8:babe::1/48 dev glbxtun2
+    ip addr replace 10.30.100.1/22 dev ecgtun
+    ip addr replace 2001:db8:cafe::1/48 dev ecgtun
+    if ip link show dev ecgtun2 >/dev/null 2>&1; then
+        ip addr replace 10.46.0.1/16 dev ecgtun2
+        ip addr replace 2001:db8:babe::1/48 dev ecgtun2
     fi
-    if ip link show dev glbxtun3 >/dev/null 2>&1; then
-        ip addr replace 10.47.0.1/16 dev glbxtun3
-        ip addr replace 2001:db8:face::1/48 dev glbxtun3
+    if ip link show dev ecgtun3 >/dev/null 2>&1; then
+        ip addr replace 10.47.0.1/16 dev ecgtun3
+        ip addr replace 2001:db8:face::1/48 dev ecgtun3
     fi
-    ip link set glbxtun up
+    ip link set ecgtun up
     ip addr del fd69:f21d:873c:fa::1 dev lo 2> /dev/null
     ip addr del fd69:f21d:873c:fa::2 dev lo 2> /dev/null
     ip addr del fd69:f21d:873c:fa::3 dev lo 2> /dev/null
@@ -454,14 +454,14 @@ else
     ifconfig lo0 inet6 add fd69:f21d:873c:fd::251 prefixlen 128
     ifconfig lo0 inet6 add fd69:f21d:873c:fd::252 prefixlen 128
     if [ "$SYSTEM" = "Darwin" ]; then
-        if ! test -f /etc/pf.anchors/org.globex5gs; then
-            sudo sh -c "echo 'nat on {en0} from 10.30.100.0/22 to any -> {en0}' > /etc/pf.anchors/org.globex5gs"
-            sudo sh -c "echo 'nat on {en0} from 2001:db8:cafe::1/48 to any -> {en0}' > /etc/pf.anchors/org.globex5gs"
-            sudo sh -c "echo 'nat on {en0} from 10.46.0.0/16 to any -> {en0}' > /etc/pf.anchors/org.globex5gs"
-            sudo sh -c "echo 'nat on {en0} from 2001:db8:babe::1/48 to any -> {en0}' > /etc/pf.anchors/org.globex5gs"
-            sudo sh -c "echo 'nat on {en0} from 10.47.0.0/16 to any -> {en0}' > /etc/pf.anchors/org.globex5gs"
-            sudo sh -c "echo 'nat on {en0} from 2001:db8:face::1/48 to any -> {en0}' > /etc/pf.anchors/org.globex5gs"
+        if ! test -f /etc/pf.anchors/org.easycore; then
+            sudo sh -c "echo 'nat on {en0} from 10.30.100.0/22 to any -> {en0}' > /etc/pf.anchors/org.easycore"
+            sudo sh -c "echo 'nat on {en0} from 2001:db8:cafe::1/48 to any -> {en0}' > /etc/pf.anchors/org.easycore"
+            sudo sh -c "echo 'nat on {en0} from 10.46.0.0/16 to any -> {en0}' > /etc/pf.anchors/org.easycore"
+            sudo sh -c "echo 'nat on {en0} from 2001:db8:babe::1/48 to any -> {en0}' > /etc/pf.anchors/org.easycore"
+            sudo sh -c "echo 'nat on {en0} from 10.47.0.0/16 to any -> {en0}' > /etc/pf.anchors/org.easycore"
+            sudo sh -c "echo 'nat on {en0} from 2001:db8:face::1/48 to any -> {en0}' > /etc/pf.anchors/org.easycore"
         fi
-        pfctl -e -f /etc/pf.anchors/org.globex5gs
+        pfctl -e -f /etc/pf.anchors/org.easycore
     fi
 fi

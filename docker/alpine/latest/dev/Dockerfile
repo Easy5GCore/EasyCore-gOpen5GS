@@ -1,7 +1,7 @@
 ARG dist=alpine
 ARG tag=latest
-ARG username=globex5gs
-FROM ${username}/${dist}-${tag}-globex5gs-base
+ARG username=easycore
+FROM ${username}/${dist}-${tag}-easycore-base
 
 LABEL org.opencontainers.image.authors="Sukchan Lee <acetcom@gmail.com>" \
       org.opencontainers.image.vendor="Easy5GCore" \
@@ -15,7 +15,7 @@ RUN apk update && \
         vim \
         sudo
 
-ARG username=globex5gs
+ARG username=easycore
 RUN adduser -D -u 2000 "${username}" && \
     echo "${username} ALL=(root) NOPASSWD:ALL" > /etc/sudoers.d/${username} && \
     chmod 0440 /etc/sudoers.d/${username}

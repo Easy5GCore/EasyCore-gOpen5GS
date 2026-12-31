@@ -1,8 +1,8 @@
 # Configure UE addressing and DNS
 
-The fresh-install IPv4 pool is `10.30.100.0/22` (`255.255.252.0`). Configure the `glbxtun` interface as `10.30.100.1/22`. The inherited IPv6 pool and gateway are `2001:db8:cafe::/48` and `2001:db8:cafe::1/48`. The IPv4 allocator reserves `10.30.100.0`, `10.30.100.1` and `10.30.103.255`, leaving 1,021 eligible addresses from `10.30.100.2` through `10.30.103.254`, subject to the configured session capacity.
+The fresh-install IPv4 pool is `10.30.100.0/22` (`255.255.252.0`). Configure the `ecgtun` interface as `10.30.100.1/22`. The inherited IPv6 pool and gateway are `2001:db8:cafe::/48` and `2001:db8:cafe::1/48`. The IPv4 allocator reserves `10.30.100.0`, `10.30.100.1` and `10.30.103.255`, leaving 1,021 eligible addresses from `10.30.100.2` through `10.30.103.254`, subject to the configured session capacity.
 
-Use matching `session` entries in `/etc/globex5gs/smf.yaml` and `/etc/globex5gs/upf.yaml`. The YAML `subnet` fields below hold network prefixes because a separate `gateway` is present. Host interface commands need the gateway with the prefix length. Match the configured `dev` to the provisioned interface if overriding the default.
+Use matching `session` entries in `/etc/easycore/smf.yaml` and `/etc/easycore/upf.yaml`. The YAML `subnet` fields below hold network prefixes because a separate `gateway` is present. Host interface commands need the gateway with the prefix length. Match the configured `dev` to the provisioned interface if overriding the default.
 
 ```yaml
 session:

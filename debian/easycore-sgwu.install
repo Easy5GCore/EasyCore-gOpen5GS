@@ -1,0 +1,3 @@
+usr/bin/easycore-sgwud
+configs/easycore/sgwu.yaml etc/easycore
+configs/systemd/easycore-sgwud.service lib/systemd/system

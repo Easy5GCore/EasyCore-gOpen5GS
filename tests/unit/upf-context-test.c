@@ -164,7 +164,7 @@ abts_suite *test_upf_context(abts_suite *suite)
     upf_context_init();
     ogs_log_set_domain_level(__upf_log_domain, upf_level);
     ogs_assert(ogs_pfcp_subnet_add(
-                "10.30.100.0", "22", "10.30.100.1", NULL, "glbxtun"));
+                "10.30.100.0", "22", "10.30.100.1", NULL, "ecgtun"));
     ogs_assert(OGS_OK == ogs_pfcp_ue_pool_generate());
 
     suite = ADD_SUITE(suite)

@@ -1,8 +1,0 @@
-usr/bin/globex5gs-upfd
-usr/bin/globex5gs-perfcheck
-configs/globex5gs/upf.yaml etc/globex5gs
-etc/globex5gs/trusted-lan.yaml
-usr/lib/*/globex5gs/trusted-lan/*.py
-configs/systemd/99-globex5gs.net* usr/lib/systemd/network
-configs/systemd/globex5gs-upfd.service lib/systemd/system
-configs/systemd/globex5gs-trusted-land.service lib/systemd/system

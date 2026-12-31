@@ -3453,7 +3453,7 @@ static const uint8_t *ipcp_contains_option(
 }
 
 #include "../version.h"
-static const char *pap_welcome = "Welcome to globex5gs-smfd " OPEN5GS_VERSION;
+static const char *pap_welcome = "Welcome to easycore-smfd " OPEN5GS_VERSION;
 
 /*
  * One request container can yield more than one response container

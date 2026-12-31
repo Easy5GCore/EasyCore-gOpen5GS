@@ -876,8 +876,8 @@
 <text  x="199.32" y="135.5" >__udp_enqueue_schedule_skb</text>
 </g>
 <g >
-<title>globex5gs-upfd (763,819,000 samples, 100.00%)</title><rect x="10.0" y="829" width="1180.0" height="15.0" fill="rgb(247,194,46)" rx="2" ry="2" />
-<text  x="13.00" y="839.5" >globex5gs-upfd</text>
+<title>easycore-upfd (763,819,000 samples, 100.00%)</title><rect x="10.0" y="829" width="1180.0" height="15.0" fill="rgb(247,194,46)" rx="2" ry="2" />
+<text  x="13.00" y="839.5" >easycore-upfd</text>
 </g>
 <g >
 <title>__ip_dev_find (5,025,125 samples, 0.66%)</title><rect x="118.7" y="493" width="7.7" height="15.0" fill="rgb(208,18,4)" rx="2" ry="2" />

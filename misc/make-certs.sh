@@ -2,7 +2,7 @@
 
 if [ 1 -ne $# ]
 then
-    echo You must specify output directory : ./make-certs.sh ../configs/globex5gs/tls
+    echo You must specify output directory : ./make-certs.sh ../configs/easycore/tls
     exit;
 fi
 

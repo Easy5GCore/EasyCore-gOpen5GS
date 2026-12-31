@@ -47,7 +47,7 @@ sepp_sources = files('''
     ../main.c
 '''.split())
 
-executable('globex5gs-seppd',
+executable('easycore-seppd',
     sources : sepp_sources,
     c_args : '-DDEFAULT_CONFIG_FILENAME="@0@/sepp.yaml"'.format(open5gs_sysconfdir),
     include_directories : srcinc,

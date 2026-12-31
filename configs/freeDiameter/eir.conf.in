@@ -106,7 +106,7 @@ ListenOn = "127.0.0.21";
 # Default : NO DEFAULT
 #TLS_Cred = "<x509 certif file.PEM>" , "<x509 private key file.PEM>";
 #TLS_Cred = "/etc/ssl/certs/freeDiameter.pem", "/etc/ssl/private/freeDiameter.key";
-TLS_Cred = "@sysconfdir@/globex5gs/tls/eir.crt", "@sysconfdir@/globex5gs/tls/eir.key";
+TLS_Cred = "@sysconfdir@/easycore/tls/eir.crt", "@sysconfdir@/easycore/tls/eir.key";
 
 # Certificate authority / trust anchors
 # The file containing the list of trusted Certificate Authorities (PEM list)
@@ -114,7 +114,7 @@ TLS_Cred = "@sysconfdir@/globex5gs/tls/eir.crt", "@sysconfdir@/globex5gs/tls/eir
 # The directive can appear several times to specify several files.
 # Default : GNUTLS default behavior
 #TLS_CA = "<file.PEM>";
-TLS_CA = "@sysconfdir@/globex5gs/tls/ca.crt";
+TLS_CA = "@sysconfdir@/easycore/tls/ca.crt";
 
 # Certificate Revocation List file
 # The information about revoked certificates.

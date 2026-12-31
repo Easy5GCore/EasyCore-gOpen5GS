@@ -1,5 +1,0 @@
-usr/bin/globex5gs-pcfd
-configs/globex5gs/pcf.yaml etc/globex5gs
-configs/globex5gs/tls/pcf.key etc/globex5gs/tls
-configs/globex5gs/tls/pcf.crt etc/globex5gs/tls
-configs/systemd/globex5gs-pcfd.service lib/systemd/system

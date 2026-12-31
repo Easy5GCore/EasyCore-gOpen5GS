@@ -7,7 +7,7 @@ import subprocess
 from policy import ConfigurationError
 
 
-TAG = "globex5gs.trusted-lan"
+TAG = "easycore.trusted-lan"
 
 
 def interface_pairs(domain):

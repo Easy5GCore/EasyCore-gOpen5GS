@@ -16,28 +16,28 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 systemd_conf_in = '''
-    globex5gs-mmed.service
-    globex5gs-sgwcd.service
-    globex5gs-smfd.service
-    globex5gs-amfd.service
-    globex5gs-sgwud.service
-    globex5gs-upfd.service
-    globex5gs-hssd.service
-    globex5gs-pcrfd.service
-    globex5gs-nrfd.service
-    globex5gs-scpd.service
-    globex5gs-seppd.service
-    globex5gs-ausfd.service
-    globex5gs-udmd.service
-    globex5gs-pcfd.service
-    globex5gs-nssfd.service
-    globex5gs-bsfd.service
-    globex5gs-udrd.service
-    globex5gs-eird.service
+    easycore-mmed.service
+    easycore-sgwcd.service
+    easycore-smfd.service
+    easycore-amfd.service
+    easycore-sgwud.service
+    easycore-upfd.service
+    easycore-hssd.service
+    easycore-pcrfd.service
+    easycore-nrfd.service
+    easycore-scpd.service
+    easycore-seppd.service
+    easycore-ausfd.service
+    easycore-udmd.service
+    easycore-pcfd.service
+    easycore-nssfd.service
+    easycore-bsfd.service
+    easycore-udrd.service
+    easycore-eird.service
 '''.split()
 
 if host_system == 'linux'
-    systemd_conf_in += ['globex5gs-trusted-land.service']
+    systemd_conf_in += ['easycore-trusted-land.service']
 endif
 
 foreach file : systemd_conf_in
@@ -48,8 +48,8 @@ foreach file : systemd_conf_in
 endforeach
 
 systemd_conf = '''
-    99-globex5gs.netdev
-    99-globex5gs.network
+    99-easycore.netdev
+    99-easycore.network
 '''.split()
 
 foreach file : systemd_conf

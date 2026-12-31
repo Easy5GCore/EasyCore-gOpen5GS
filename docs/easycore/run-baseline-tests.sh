@@ -63,8 +63,8 @@ if [[ $test_uid -eq 0 || ! -f $build_dir/build.ninja || ! -x $mongod || ! -d $lo
     exit 2
 fi
 
-if [[ -x $build_dir/src/upf/globex5gs-upfd ]]; then
-    tunnel=glbxtun
+if [[ -x $build_dir/src/upf/easycore-upfd ]]; then
+    tunnel=ecgtun
 elif [[ -x $build_dir/src/upf/open5gs-upfd ]]; then
     tunnel=ogstun
 else
@@ -114,7 +114,7 @@ trap stop_mongo EXIT
 
 {
     time as_test_user env \
-        DB_URI=mongodb://127.0.0.1:27017/globex5gs_phase0 \
+        DB_URI=mongodb://127.0.0.1:27017/easycore_phase0 \
         meson test -C "$build_dir" --no-rebuild --num-processes 1 --timeout-multiplier 3 \
         --logbase "$(basename "$run_dir")" "$test_name"
 } 2>&1 | as_test_user tee "$run_dir/meson-output.log"

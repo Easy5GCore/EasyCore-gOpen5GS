@@ -503,7 +503,7 @@
 <text  x="17.52" y="799.5" >_gtpv1_tun_recv_common_one</text>
 </g>
 <g >
-<title>[globex5gs-upfd] (5,025,125 samples, 0.13%)</title><rect x="53.6" y="709" width="1.6" height="15.0" fill="rgb(208,16,3)" rx="2" ry="2" />
+<title>[easycore-upfd] (5,025,125 samples, 0.13%)</title><rect x="53.6" y="709" width="1.6" height="15.0" fill="rgb(208,16,3)" rx="2" ry="2" />
 <text  x="56.65" y="719.5" ></text>
 </g>
 <g >
@@ -1307,8 +1307,8 @@
 <text  x="255.32" y="351.5" >process_backlog</text>
 </g>
 <g >
-<title>globex5gs-upfd (3,939,698,000 samples, 100.00%)</title><rect x="10.0" y="901" width="1180.0" height="15.0" fill="rgb(247,194,46)" rx="2" ry="2" />
-<text  x="13.00" y="911.5" >globex5gs-upfd</text>
+<title>easycore-upfd (3,939,698,000 samples, 100.00%)</title><rect x="10.0" y="901" width="1180.0" height="15.0" fill="rgb(247,194,46)" rx="2" ry="2" />
+<text  x="13.00" y="911.5" >easycore-upfd</text>
 </g>
 <g >
 <title>selinux_parse_skb.constprop.0 (5,025,125 samples, 0.13%)</title><rect x="940.2" y="469" width="1.5" height="15.0" fill="rgb(209,22,5)" rx="2" ry="2" />

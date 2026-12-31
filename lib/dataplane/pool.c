@@ -21,12 +21,12 @@ static void signal_eventfd(int fd)
     } while (written < 0 && errno == EINTR);
 }
 
-void glbx_dp_kick(glbx_dp_pool_t *pool)
+void ecg_dp_kick(ecg_dp_pool_t *pool)
 {
     signal_eventfd(pool->notify);
 }
 
-bool glbx_dp_clear_kicks(glbx_dp_pool_t *pool)
+bool ecg_dp_clear_kicks(ecg_dp_pool_t *pool)
 {
     uint64_t kicks;
     ssize_t received;
@@ -37,34 +37,34 @@ bool glbx_dp_clear_kicks(glbx_dp_pool_t *pool)
     return received >= 0 || errno == EAGAIN;
 }
 
-void glbx_dp_idle(void)
+void ecg_dp_idle(void)
 {
     const struct timespec delay = {.tv_nsec = 50000};
     nanosleep(&delay, NULL);
 }
 
-int glbx_dp_pool_open(glbx_dp_pool_t *pool)
+int ecg_dp_pool_open(ecg_dp_pool_t *pool)
 {
     memset(pool, 0, sizeof(*pool));
     pool->paused = true;
     pool->notify = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     pool->shutdown = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     if (pool->notify < 0 || pool->shutdown < 0) {
-        glbx_dp_pool_close(pool);
+        ecg_dp_pool_close(pool);
         return OGS_ERROR;
     }
     return OGS_OK;
 }
 
-int glbx_dp_pool_spawn(glbx_dp_pool_t *pool, unsigned int id,
+int ecg_dp_pool_spawn(ecg_dp_pool_t *pool, unsigned int id,
         const char *prefix, int cpu, void *(*main)(void *), void *arg)
 {
-    glbx_dp_thread_t *thread;
+    ecg_dp_thread_t *thread;
     pthread_attr_t attr;
     char name[16];
     int status;
 
-    ogs_assert(id < GLBX_DP_MAX_WORKERS);
+    ogs_assert(id < ECG_DP_MAX_WORKERS);
     thread = &pool->threads[id];
     ogs_assert(!thread->started);
     status = pthread_attr_init(&attr);
@@ -94,7 +94,7 @@ int glbx_dp_pool_spawn(glbx_dp_pool_t *pool, unsigned int id,
     return OGS_OK;
 }
 
-void glbx_dp_pool_stop(glbx_dp_pool_t *pool)
+void ecg_dp_pool_stop(ecg_dp_pool_t *pool)
 {
     unsigned int i;
 
@@ -110,7 +110,7 @@ void glbx_dp_pool_stop(glbx_dp_pool_t *pool)
     }
 }
 
-void glbx_dp_pool_close(glbx_dp_pool_t *pool)
+void ecg_dp_pool_close(ecg_dp_pool_t *pool)
 {
     if (pool->notify >= 0) {
         close(pool->notify);
@@ -123,23 +123,23 @@ void glbx_dp_pool_close(glbx_dp_pool_t *pool)
     pool->count = 0;
 }
 
-void glbx_dp_pause(glbx_dp_pool_t *pool)
+void ecg_dp_pause(ecg_dp_pool_t *pool)
 {
     unsigned int i;
 
     __atomic_store_n(&pool->paused, true, __ATOMIC_SEQ_CST);
     for (i = 0; i < pool->count; i++) {
         while (__atomic_load_n(&pool->threads[i].active, __ATOMIC_SEQ_CST))
-            glbx_dp_idle();
+            ecg_dp_idle();
     }
 }
 
-void glbx_dp_resume(glbx_dp_pool_t *pool)
+void ecg_dp_resume(ecg_dp_pool_t *pool)
 {
     __atomic_store_n(&pool->paused, false, __ATOMIC_SEQ_CST);
 }
 
-int glbx_dp_resolve_workers(unsigned int *workers, const unsigned int *cpus,
+int ecg_dp_resolve_workers(unsigned int *workers, const unsigned int *cpus,
         unsigned int cpu_count, const char *name)
 {
     cpu_set_t allowed;

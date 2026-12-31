@@ -11,12 +11,12 @@ include /usr/share/dpkg/default.mk
 	dh $@ --buildsystem=meson
 
 override_dh_auto_configure:
-	dh_auto_configure -- --libdir=lib/$(DEB_HOST_MULTIARCH)/globex5gs -Dinstall_host_configuration=false
+	dh_auto_configure -- --libdir=lib/$(DEB_HOST_MULTIARCH)/easycore -Dinstall_host_configuration=false
 
 override_dh_auto_install:
 	dh_auto_install
-	install -D -m 0644 configs/sysctl/90-globex5gs-forwarding.conf debian/tmp/usr/lib/sysctl.d/90-globex5gs-forwarding.conf
-	install -D -m 0755 configs/sysctl/apply-forwarding.sh debian/tmp/usr/lib/globex5gs/apply-forwarding.sh
+	install -D -m 0644 configs/sysctl/90-easycore-forwarding.conf debian/tmp/usr/lib/sysctl.d/90-easycore-forwarding.conf
+	install -D -m 0755 configs/sysctl/apply-forwarding.sh debian/tmp/usr/lib/easycore/apply-forwarding.sh
 
 override_dh_install:
 	dh_install --sourcedir=obj-$(DEB_HOST_GNU_TYPE)
@@ -25,7 +25,7 @@ override_dh_installsystemd:
 	dh_installsystemd --no-enable --no-start
 
 override_dh_shlibdeps:
-	dh_shlibdeps -l"$(CURDIR)/debian/globex5gs-common/usr/lib/$(DEB_HOST_MULTIARCH)/globex5gs"
+	dh_shlibdeps -l"$(CURDIR)/debian/easycore-common/usr/lib/$(DEB_HOST_MULTIARCH)/easycore"
 
 override_dh_auto_test:
 	cd obj-$(DEB_HOST_GNU_TYPE) && meson test -v --suite unit

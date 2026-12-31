@@ -83,15 +83,15 @@ ip netns exec ue ping -6 -c 2 -W 2 2001:db8:50::1
 ip netns exec dn dnsmasq --no-daemon --conf-file=/dev/null --port=0 \
     --interface=dn0.107 --bind-interfaces --user=root --group=root \
     --dhcp-range=192.0.2.100,192.0.2.110,255.255.255.0,2m \
-    --dhcp-option=3 --dhcp-option=6 --dhcp-leasefile=/run/globex-leases &
+    --dhcp-option=3 --dhcp-option=6 --dhcp-leasefile=/run/easycore-leases &
 sleep 1
-printf '%s\n' 'send host-name "globex-test-ue";' > /run/globex-dhclient.conf
+printf '%s\n' 'send host-name "easycore-test-ue";' > /run/easycore-dhclient.conf
 ip netns exec ue timeout 15 dhclient -4 -1 -v \
-    -cf /run/globex-dhclient.conf -sf /bin/true -lf /run/globex-client.leases \
-    -pf /run/globex-client.pid ue0.107 > /run/globex-dhcp.txt 2>&1 ||
-    { cat /run/globex-dhcp.txt; exit 1; }
-cat /run/globex-dhcp.txt
-dhcp_addr=$(sed -n 's/^bound to \([0-9.]*\) -- .*/\1/p' /run/globex-dhcp.txt)
+    -cf /run/easycore-dhclient.conf -sf /bin/true -lf /run/easycore-client.leases \
+    -pf /run/easycore-client.pid ue0.107 > /run/easycore-dhcp.txt 2>&1 ||
+    { cat /run/easycore-dhcp.txt; exit 1; }
+cat /run/easycore-dhcp.txt
+dhcp_addr=$(sed -n 's/^bound to \([0-9.]*\) -- .*/\1/p' /run/easycore-dhcp.txt)
 [[ "$dhcp_addr" =~ ^192\.0\.2\.(10[0-9]|110)$ ]]
 ip -n ue addr add "$dhcp_addr/24" dev ue0.107
 ip netns exec ue ping -4 -c 2 -W 2 192.0.2.1
@@ -120,7 +120,7 @@ PY
 wait "$sctp_pid"
 
 timeout 12 tcpdump -i ueedge -nn -U -s 0 -w - -c 2 \
-    'vlan and udp and (dst port 2152 or dst port 8805)' > /run/globex.pcap &
+    'vlan and udp and (dst port 2152 or dst port 8805)' > /run/easycore.pcap &
 capture_pid=$!
 sleep 1
 ip netns exec ue python3 - <<'PY'
@@ -133,7 +133,7 @@ with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender:
 PY
 wait "$capture_pid"
 for protocol in gtp pfcp; do
-    runuser -u nobody -- tshark -n -r /run/globex.pcap \
+    runuser -u nobody -- tshark -n -r /run/easycore.pcap \
         -Y "$protocol && vlan.id == 107" -T fields -e _ws.col.Protocol -e _ws.col.Info | grep .
 done
 LAB

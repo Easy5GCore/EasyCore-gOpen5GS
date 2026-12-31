@@ -1,0 +1,5 @@
+usr/bin/easycore-ausfd
+configs/easycore/ausf.yaml etc/easycore
+configs/easycore/tls/ausf.key etc/easycore/tls
+configs/easycore/tls/ausf.crt etc/easycore/tls
+configs/systemd/easycore-ausfd.service lib/systemd/system

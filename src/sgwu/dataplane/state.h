@@ -4,7 +4,7 @@
 
 #include "ogs-gtp.h"
 #include "ogs-pfcp.h"
-#include "glbx-dataplane.h"
+#include "ecg-dataplane.h"
 
 enum {
     SGWU_DP_UPLINK = 0,     /* S1-U to S5/S8-U */
@@ -25,7 +25,7 @@ typedef struct sgwu_dp_state_s {
     const sgwu_dp_tunnel_t *tunnels;
 
     /* Built, published and retired by the control owner. Readers only look up. */
-    glbx_dp_index_t teid_index;
+    ecg_dp_index_t teid_index;
 } sgwu_dp_state_t;
 
 /* Compile every established relay that the given GTP-U socket sends. */

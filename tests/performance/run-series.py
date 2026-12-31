@@ -73,7 +73,7 @@ def thread_cpu(before, after, elapsed):
     return report
 
 
-def configure_threads(pid, control_cpu, worker_count, worker_cpus, prefix="glbx-fwd-"):
+def configure_threads(pid, control_cpu, worker_count, worker_cpus, prefix="ecg-fwd-"):
     initial = thread_stats(pid)
     workers = {state["name"]: state for state in initial.values()
                if state["name"].startswith(prefix)}
@@ -96,7 +96,7 @@ def tun_fds(pid):
             fields = fd.read_text().splitlines()
         except FileNotFoundError:
             continue
-        if any(line.partition(":")[0] == "iff" and line.partition(":")[2].strip() == "glbxtun"
+        if any(line.partition(":")[0] == "iff" and line.partition(":")[2].strip() == "ecgtun"
                for line in fields):
             fds.append(int(fd.name))
     return sorted(fds)
@@ -110,15 +110,15 @@ def udp_stats():
 
 def link_stats():
     data = json.loads(subprocess.check_output(
-        ["ip", "-j", "-s", "link", "show", "dev", "glbxtun"], text=True))
+        ["ip", "-j", "-s", "link", "show", "dev", "ecgtun"], text=True))
     counters = data[0]["stats64"]
     return {f"{direction}_{name}": counters[direction][name]
             for direction in ("rx", "tx") for name in ("packets", "bytes", "errors", "dropped")}
 
 
 def upf_metrics():
-    gtpu_prefix = "globex5gs_upf_gtpu_"
-    native_prefix = "globex5gs_upf_native_"
+    gtpu_prefix = "easycore_upf_gtpu_"
+    native_prefix = "easycore_upf_native_"
     gtpu, workers = {}, {}
     opener = build_opener(ProxyHandler({}))
     try:
@@ -215,7 +215,7 @@ def create_ue_link(ue):
 
 def tcp_case(binary, iperf, lab, state, cpus, pid, case, sgwu_pid=None):
     if not iperf:
-        raise ValueError("TCP fixture requires iperf3 on PATH or GLOBEX5GS_PERF_IPERF3")
+        raise ValueError("TCP fixture requires iperf3 on PATH or EASYCORE_PERF_IPERF3")
     if not case["name"].replace("_", "").replace("-", "").isalnum():
         raise ValueError("invalid TCP case label")
     iperf = Path(iperf).resolve(strict=True)
@@ -365,7 +365,7 @@ def run_case(binary, lab, state, cpus, profiler, pid, case, sgwu_pid=None):
 
 def verify_packet_order(record):
     workers = record["upf_worker_counters"]
-    native_threads = any(thread["name"].startswith("glbx-fwd-")
+    native_threads = any(thread["name"].startswith("ecg-fwd-")
                          for thread in record["upf_threads"].values())
     if native_threads and not workers:
         raise RuntimeError(f"{record['name']}: native worker measurements are unavailable")
@@ -456,7 +456,7 @@ def main():
     sgwu_threads = {}
     if sgwu_pid:
         sgwu_threads = configure_threads(sgwu_pid, sgwu_cpus[0], len(sgwu_worker_cpus),
-                                         sgwu_worker_cpus, prefix="glbx-relay-")
+                                         sgwu_worker_cpus, prefix="ecg-relay-")
     queues = tun_fds(pid)
     if len(queues) < worker_count:
         raise RuntimeError(f"Expected at least {worker_count} N6 descriptors, found {queues}")

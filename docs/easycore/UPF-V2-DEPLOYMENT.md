@@ -1,6 +1,6 @@
 # Native UPF v2 lab deployment
 
-Build on the native Linux filesystem using the existing Meson/Ninja install. The same `globex5gs-upfd` executable contains both Linux dataplanes. Package and service names stay the same. The native path is opt-in while session transitions, QoS and hardware performance are being qualified. The standard `backend: socket` configuration remains available for rollback. [Core installation](INSTALLATION.md)
+Build on the native Linux filesystem using the existing Meson/Ninja install. The same `easycore-upfd` executable contains both Linux dataplanes. Package and service names stay the same. The native path is opt-in while session transitions, QoS and hardware performance are being qualified. The standard `backend: socket` configuration remains available for rollback. [Core installation](INSTALLATION.md)
 
 ## Requirements
 
@@ -11,11 +11,11 @@ Build on the native Linux filesystem using the existing Meson/Ninja install. The
 The commands below provision a new interface inside a disposable lab namespace. Select the UID/GID that will run the UPF there.
 
 ~~~bash
-sudo ip tuntap add dev glbxtun mode tun multi_queue user globex5gs group globex5gs
-sudo ip address add 10.30.100.1/22 dev glbxtun
-sudo ip -6 address add 2001:db8:cafe::1/48 dev glbxtun
-sudo ip link set dev glbxtun mtu 1400 up
-ip tuntap show dev glbxtun
+sudo ip tuntap add dev ecgtun mode tun multi_queue user easycore group easycore
+sudo ip address add 10.30.100.1/22 dev ecgtun
+sudo ip -6 address add 2001:db8:cafe::1/48 dev ecgtun
+sudo ip link set dev ecgtun mtu 1400 up
+ip tuntap show dev ecgtun
 ~~~
 
 ## UPF configuration
@@ -50,14 +50,14 @@ With `backend: socket`, the UPF ignores `workers`, `cpu_affinity`, `transmit_wai
 A successful start logs `UPF native socket backend` with the number of workers, TUN name and batch sizes. A 32-worker configuration opens 32 TUN queues and 33 GTP-U sockets, including the control socket. Reserve capacity for the PFCP owner and leave room for per-worker buffers and socket queues when setting process limits. Missing multiqueue support, an invalid affinity layout and failure to create the reuseport group fail startup. The process may still receive noneligible traffic through the exception path. Inspect worker counters to verify that real traffic entered the native path.
 
 ~~~bash
-pid=$(pgrep -x globex5gs-upfd)
+pid=$(pgrep -x easycore-upfd)
 readlink -f "/proc/$pid/exe"
 readelf -n "/proc/$pid/exe"
 ps -T -p "$pid" -o tid,comm,psr,pcpu
 ss -aunmp 'sport = :2152'
-curl -fsS http://127.0.0.7:9090/metrics | grep '^globex5gs_upf_native_'
+curl -fsS http://127.0.0.7:9090/metrics | grep '^easycore_upf_native_'
 ~~~
 
-Run the probes in the UPF network namespace. Worker threads are named `glbx-fwd-0` and up. The native packet and byte counters represent successful ordinary forwarding by direction. Separate counters report exception enqueues, local drops, batch calls and usage-ring backpressure. The `globex5gs_upf_native_transmit_*` counters report N3 send attempts, datagrams sent, full send buffers (`eagain`), interrupted calls (`eintr`), waits for buffer space and those that ran out, refused datagrams and transmit drops. `ss` and the TUN interface counters expose kernel queue loss outside these worker counters. [Packet ownership and remaining limits](UPF-V2-ARCHITECTURE.md)
+Run the probes in the UPF network namespace. Worker threads are named `ecg-fwd-0` and up. The native packet and byte counters represent successful ordinary forwarding by direction. Separate counters report exception enqueues, local drops, batch calls and usage-ring backpressure. The `easycore_upf_native_transmit_*` counters report N3 send attempts, datagrams sent, full send buffers (`eagain`), interrupted calls (`eintr`), waits for buffer space and those that ran out, refused datagrams and transmit drops. `ss` and the TUN interface counters expose kernel queue loss outside these worker counters. [Packet ownership and remaining limits](UPF-V2-ARCHITECTURE.md)
 
 To roll back, stop the lab UPF and select `backend: socket`. Remove any lab capability drop-in. Recreate the lab TUN with the compatibility single-queue configuration before restarting, preserving the interface addresses and routes. Graceful native shutdown detaches its steering program. Recreating the device also clears a program left by an interrupted shutdown. [Benchmark harness](../../tests/performance/README.md)

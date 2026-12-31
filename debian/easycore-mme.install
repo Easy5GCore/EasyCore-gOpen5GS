@@ -1,0 +1,6 @@
+usr/bin/easycore-mmed
+configs/freeDiameter/mme.* etc/easycore/freeDiameter
+configs/easycore/mme.yaml etc/easycore
+configs/easycore/tls/mme.key etc/easycore/tls
+configs/easycore/tls/mme.crt etc/easycore/tls
+configs/systemd/easycore-mmed.service lib/systemd/system

@@ -22,7 +22,7 @@
 #include "dataplane/relay.h"
 
 #if defined(__linux__)
-static ogs_sock_t *native_sockets[GLBX_DP_MAX_WORKERS];
+static ogs_sock_t *native_sockets[ECG_DP_MAX_WORKERS];
 static ogs_sock_t *native_control;
 #endif
 
@@ -352,7 +352,7 @@ static void native_exception(const uint8_t *data, unsigned int length,
 static ogs_sock_t *open_gtpu(ogs_socknode_t *node)
 {
 #if defined(__linux__)
-    const glbx_dp_io_config_t *io = &sgwu_self()->io;
+    const ecg_dp_io_config_t *io = &sgwu_self()->io;
     unsigned int i;
 
     if (!io->native)
@@ -361,13 +361,13 @@ static ogs_sock_t *open_gtpu(ogs_socknode_t *node)
      * leaves in arrival order as on the reference path. Some eNBs deliver
      * far less when a bearer's packets arrive interleaved from several
      * CPUs. Different bearers still spread across the workers. */
-    if (glbx_dp_socket_group_open(node, io->workers, native_sockets,
-                GLBX_DP_STEER_BY_TEID, GLBX_DP_UNSTEERABLE_BY_TEID,
+    if (ecg_dp_socket_group_open(node, io->workers, native_sockets,
+                ECG_DP_STEER_BY_TEID, ECG_DP_UNSTEERABLE_BY_TEID,
                 "SGW-U GTP-U") != OGS_OK)
         return NULL;
     native_control = node->sock;
     for (i = 0; i < io->workers; i++) {
-        if (glbx_dp_io_config_buffers(io, native_sockets[i], true) != OGS_OK)
+        if (ecg_dp_io_config_buffers(io, native_sockets[i], true) != OGS_OK)
             return NULL;
     }
     return native_control;
@@ -404,7 +404,7 @@ int sgwu_gtp_open(void)
 {
     ogs_socknode_t *node = NULL;
     ogs_sock_t *sock = NULL;
-    const glbx_dp_io_config_t *io = &sgwu_self()->io;
+    const ecg_dp_io_config_t *io = &sgwu_self()->io;
 
 #if defined(__linux__)
     if (io->native) {
@@ -420,7 +420,7 @@ int sgwu_gtp_open(void)
 
     ogs_list_for_each(&ogs_gtp_self()->gtpu_list, node) {
         sock = open_gtpu(node);
-        if (!sock || glbx_dp_io_config_buffers(io, sock, false) != OGS_OK)
+        if (!sock || ecg_dp_io_config_buffers(io, sock, false) != OGS_OK)
             return OGS_ERROR;
 
         if (sock->family == AF_INET)
@@ -448,7 +448,7 @@ void sgwu_gtp_close(void)
 #if defined(__linux__)
     if (sgwu_self()->io.native) {
         sgwu_native_stop();
-        glbx_dp_socket_group_close(native_sockets, sgwu_self()->io.workers);
+        ecg_dp_socket_group_close(native_sockets, sgwu_self()->io.workers);
     }
 #endif
     ogs_socknode_remove_all(&ogs_gtp_self()->gtpu_list);

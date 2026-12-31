@@ -7,14 +7,14 @@ if [[ $$ != 1 ]]; then
         echo "Use as the build user: $0 BUILD_DIR MONGOD LOG_DIR [--benchmark]" >&2
         exit 2
     }
-    batch=${GLOBEX5GS_TEST_UPF_BATCH:-}
+    batch=${EASYCORE_TEST_UPF_BATCH:-}
     if [[ -n $batch ]] && ! [[ $batch =~ ^([1-9]|[12][0-9]|3[0-2])$ ]]; then
-        echo 'GLOBEX5GS_TEST_UPF_BATCH must be between 1 and 32.' >&2
+        echo 'EASYCORE_TEST_UPF_BATCH must be between 1 and 32.' >&2
         exit 2
     fi
-    workers=${GLOBEX5GS_TEST_UPF_WORKERS:-}
+    workers=${EASYCORE_TEST_UPF_WORKERS:-}
     if [[ -n $workers ]] && ! [[ $workers =~ ^([1-9]|[12][0-9]|3[0-2])$ ]]; then
-        echo 'GLOBEX5GS_TEST_UPF_WORKERS must be between 1 and 32.' >&2
+        echo 'EASYCORE_TEST_UPF_WORKERS must be between 1 and 32.' >&2
         exit 2
     fi
     exec sudo unshare --mount --propagation private --net --pid --fork \
@@ -28,9 +28,9 @@ test_user=$1
 build=$2
 mongod=$3
 logs=$4
-test_flags=(GLOBEX5GS_MULTICAST_LAB=1)
+test_flags=(EASYCORE_MULTICAST_LAB=1)
 if [[ $5 == --benchmark ]]; then
-    test_flags+=(GLOBEX5GS_MULTICAST_BENCH=1)
+    test_flags+=(EASYCORE_MULTICAST_BENCH=1)
 fi
 test_uid=$(id -u "$test_user")
 test_gid=$(id -g "$test_user")
@@ -46,7 +46,7 @@ db=$lab/db
 mkdir "$db"
 mount -t tmpfs -o "mode=0700,uid=$test_uid,gid=$test_gid,nosuid,nodev,noexec,size=2g" tmpfs "$db"
 mount -t tmpfs -o mode=0755,size=16m tmpfs /run
-mkdir -m 0750 /run/globex5gs-trusted-lan
+mkdir -m 0750 /run/easycore-trusted-lan
 relay_pid=
 peer_pid=
 n3_capture=
@@ -72,10 +72,10 @@ tun_options=()
 if [[ -n $7 ]]; then
     tun_options+=(multi_queue)
 fi
-ip tuntap add name glbxtun mode tun user "$test_uid" "${tun_options[@]}"
-ip addr add 10.30.100.1/22 dev glbxtun
-ip -6 addr add 2001:db8:cafe::1/48 dev glbxtun nodad
-ip link set glbxtun up multicast on
+ip tuntap add name ecgtun mode tun user "$test_uid" "${tun_options[@]}"
+ip addr add 10.30.100.1/22 dev ecgtun
+ip -6 addr add 2001:db8:cafe::1/48 dev ecgtun nodad
+ip link set ecgtun up multicast on
 ip netns add lan
 ip link add lab-lan type veth peer name peer netns lan
 ip link set lab-lan up
@@ -106,13 +106,13 @@ awk -v batch="$6" -v workers="$7" '
             print "    transmit_batch: " batch
         }
         print "  multicast:"
-        print "    - {dev: glbxtun, dnn: internet, ipv4: true, ipv6: true, mdns: true}"
+        print "    - {dev: ecgtun, dnn: internet, ipv4: true, ipv6: true, mdns: true}"
         upf = 1
         next
     }
     /^[^[:space:]#]/ { upf = 0 }
     { print }
-    upf && /^    - subnet:/ { print "      dev: glbxtun\n      dnn: internet" }
+    upf && /^    - subnet:/ { print "      dev: ecgtun\n      dnn: internet" }
 ' "$build/configs/sample.yaml" > "$lab/core.yaml"
 cat > "$lab/site.yaml" <<'YAML'
 enabled: true
@@ -123,7 +123,7 @@ firewall:
 domains:
   - name: test
     dnn: internet
-    ue_interface: glbxtun
+    ue_interface: ecgtun
     lan_interface: lab-lan
     ue_prefixes: [10.30.100.0/22, '2001:db8:cafe::/48']
     lan_prefixes: [192.0.2.0/24, '2001:db8:60::/64']
@@ -160,7 +160,7 @@ as_test_user "$mongod" --bind_ip 127.0.0.1 --port 27017 --dbpath "$db" \
     --nounixsocket --logpath "$lab/mongod.log" --fork
 
 as_test_user env "${test_flags[@]}" \
-    DB_URI=mongodb://127.0.0.1:27017/globex5gs_multicast \
+    DB_URI=mongodb://127.0.0.1:27017/easycore_multicast \
     timeout 120s stdbuf -oL -eL "$build/tests/registration/registration" \
     -c "$lab/core.yaml" multi-ue-test 2>&1 | as_test_user tee "$lab/test.log"
 python3 -c 'import socket

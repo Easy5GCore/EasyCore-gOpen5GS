@@ -1,4 +1,4 @@
-db_uri: mongodb://localhost/globex5gs
+db_uri: mongodb://localhost/easycore
 
 logger:
 
@@ -194,7 +194,7 @@ amf:
     ciphering_order : [ NEA0, NEA1, NEA2 ]
   network_name:
     full: EasyCore-gOpen5GS
-  amf_name: globex5gs-amf0
+  amf_name: easycore-amf0
   time:
     t3512:
       value: 540     # 9 mintues * 60 = 540 seconds
@@ -217,10 +217,10 @@ upf:
   session:
     - subnet: 10.47.0.0/16
       gateway: 10.47.0.1
-      dev: glbxtun3
+      dev: ecgtun3
     - subnet: 2001:db8:face::/48
       gateway: 2001:db8:face::1
-      dev: glbxtun3
+      dev: ecgtun3
   metrics:
     server:
       - address: 127.0.3.7
@@ -288,10 +288,10 @@ sepp:
   default:
     tls:
       server:
-        private_key: @build_configs_dir@/globex5gs/tls/sepp3.key
-        cert: @build_configs_dir@/globex5gs/tls/sepp3.crt
+        private_key: @build_configs_dir@/easycore/tls/sepp3.key
+        cert: @build_configs_dir@/easycore/tls/sepp3.crt
       client:
-        cacert: @build_configs_dir@/globex5gs/tls/ca.crt
+        cacert: @build_configs_dir@/easycore/tls/ca.crt
   sbi:
     server:
       - address: 127.0.3.250
@@ -332,10 +332,10 @@ udm:
   hnet:
     - id: 1
       scheme: 1
-      key: @build_configs_dir@/globex5gs/hnet/curve25519-1.key
+      key: @build_configs_dir@/easycore/hnet/curve25519-1.key
     - id: 2
       scheme: 2
-      key: @build_configs_dir@/globex5gs/hnet/secp256r1-2.key
+      key: @build_configs_dir@/easycore/hnet/secp256r1-2.key
   sbi:
     server:
 #      - address: 127.0.3.12

@@ -1,0 +1,5 @@
+usr/bin/easycore-bsfd
+configs/easycore/bsf.yaml etc/easycore
+configs/easycore/tls/bsf.key etc/easycore/tls
+configs/easycore/tls/bsf.crt etc/easycore/tls
+configs/systemd/easycore-bsfd.service lib/systemd/system

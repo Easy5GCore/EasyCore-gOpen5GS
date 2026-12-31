@@ -7,7 +7,7 @@ Use the 20 Gbps downlink and 20 Gbps uplink profile for one synthetic subscriber
 With the synthetic subscriber already provisioned, set its UE-AMBR and one DNN session's AMBR in one database update. Set `LAB_DB_URI` to the disposable database's MongoDB URI locally. In this example the selected DNN is the first session of the first slice.
 
 ```sh
-DB_URI="$LAB_DB_URI" globex5gs-dbctl ambr_speed 001010123456789 20 3 20 3 0 0
+DB_URI="$LAB_DB_URI" easycore-dbctl ambr_speed 001010123456789 20 3 20 3 0 0
 ```
 
 Arguments after the IMSI are downlink value and unit, uplink value and unit, then optional zero-based slice and session indexes. The indexes default to `0 0`. Unit codes are `0` for bps, `1` for Kbps, `2` for Mbps, `3` for Gbps, and `4` for Tbps. The command requires the selected session to exist and writes the same exact BSON int64 pair to both the UE and selected session. Use the WebUI to set different ceilings at the two levels. For a rollback, record the lab profile's previous values and restore them from the fixture or WebUI. Re-register and establish a fresh PDU session to verify the negotiated values.

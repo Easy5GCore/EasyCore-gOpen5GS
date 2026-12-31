@@ -719,7 +719,7 @@
 <text  x="1085.73" y="415.5" ></text>
 </g>
 <g >
-<title>globex5gs-upfd (5,025,125 samples, 0.14%)</title><rect x="1188.4" y="677" width="1.6" height="15.0" fill="rgb(247,194,46)" rx="2" ry="2" />
+<title>easycore-upfd (5,025,125 samples, 0.14%)</title><rect x="1188.4" y="677" width="1.6" height="15.0" fill="rgb(247,194,46)" rx="2" ry="2" />
 <text  x="1191.37" y="687.5" ></text>
 </g>
 <g >
@@ -975,8 +975,8 @@
 <text  x="1010.96" y="431.5" ></text>
 </g>
 <g >
-<title>glbx-fwd-0 (3,638,190,500 samples, 99.72%)</title><rect x="10.0" y="677" width="1176.7" height="15.0" fill="rgb(227,101,24)" rx="2" ry="2" />
-<text  x="13.00" y="687.5" >glbx-fwd-0</text>
+<title>ecg-fwd-0 (3,638,190,500 samples, 99.72%)</title><rect x="10.0" y="677" width="1176.7" height="15.0" fill="rgb(227,101,24)" rx="2" ry="2" />
+<text  x="13.00" y="687.5" >ecg-fwd-0</text>
 </g>
 <g >
 <title>__seccomp_filter (5,025,125 samples, 0.14%)</title><rect x="13.3" y="533" width="1.6" height="15.0" fill="rgb(230,116,27)" rx="2" ry="2" />
@@ -1007,7 +1007,7 @@
 <text  x="121.90" y="415.5" >__do_softirq</text>
 </g>
 <g >
-<title>glbx-fwd-1 (5,025,125 samples, 0.14%)</title><rect x="1186.7" y="677" width="1.7" height="15.0" fill="rgb(220,72,17)" rx="2" ry="2" />
+<title>ecg-fwd-1 (5,025,125 samples, 0.14%)</title><rect x="1186.7" y="677" width="1.7" height="15.0" fill="rgb(220,72,17)" rx="2" ry="2" />
 <text  x="1189.75" y="687.5" ></text>
 </g>
 <g >

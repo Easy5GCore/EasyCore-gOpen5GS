@@ -29,7 +29,7 @@
 #include "ogs-gtp.h"
 #include "ogs-pfcp.h"
 #include "ogs-app.h"
-#include "glbx-dataplane.h"
+#include "ecg-dataplane.h"
 
 #include "ipfw/ogs-ipfw.h"
 
@@ -63,7 +63,7 @@ typedef struct upf_context_s {
     ogs_list_t sess_list;
     upf_multicast_config_t multicast;
     /* upf.performance */
-    glbx_dp_io_config_t io;
+    ecg_dp_io_config_t io;
     /* upf.performance.n6_steering: native workers read N6 by flow (fixed)
      * or as the kernel spreads the TUN queues. */
     bool fixed_tun_steering;

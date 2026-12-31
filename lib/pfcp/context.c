@@ -134,7 +134,7 @@ static int ogs_pfcp_context_prepare(void)
 {
     self.pfcp_port = OGS_PFCP_UDP_PORT;
 
-    self.tun_ifname = "glbxtun";
+    self.tun_ifname = "ecgtun";
 
     return OGS_OK;
 }

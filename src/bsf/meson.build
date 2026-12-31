@@ -47,7 +47,7 @@ bsf_sources = files('''
     ../main.c
 '''.split())
 
-executable('globex5gs-bsfd',
+executable('easycore-bsfd',
     sources : bsf_sources,
     c_args : '-DDEFAULT_CONFIG_FILENAME="@0@/bsf.yaml"'.format(open5gs_sysconfdir),
     include_directories : srcinc,

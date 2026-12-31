@@ -104,7 +104,7 @@ def _create_session_from_pdn(pdn):
 
 
 if __name__ == "__main__":
-    myclient = pymongo.MongoClient(os.environ.get("DB_URI", "mongodb://localhost:27017/globex5gs"))
+    myclient = pymongo.MongoClient(os.environ.get("DB_URI", "mongodb://localhost:27017/easycore"))
     mydb = myclient.get_default_database()
 
     migrate_all_subscribers(mycol=mydb["subscribers"])

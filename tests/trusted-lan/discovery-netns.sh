@@ -14,7 +14,7 @@ exec unshare --net --mount --pid --fork --mount-proc --propagation private \
 set -euo pipefail
 test_directory=$1
 mount -t tmpfs -o mode=0755 tmpfs /run
-name=globex-discovery
+name=easycore-discovery
 cleanup() {
     ip netns del "$name-cli" 2>/dev/null || true
     ip netns del "$name-ue" 2>/dev/null || true
@@ -25,10 +25,10 @@ ip netns add "$name-ue"
 ip netns add "$name-lan"
 ip -n "$name-ue" link set lo up
 ip -n "$name-lan" link set lo up
-ip netns exec "$name-ue" ip tuntap add dev glbxtun mode tun
-ip -n "$name-ue" link set glbxtun multicast on up
-ip -n "$name-ue" address add 10.30.100.1/22 dev glbxtun
-ip -n "$name-ue" -6 address add 2001:db8:cafe::1/48 dev glbxtun nodad
+ip netns exec "$name-ue" ip tuntap add dev ecgtun mode tun
+ip -n "$name-ue" link set ecgtun multicast on up
+ip -n "$name-ue" address add 10.30.100.1/22 dev ecgtun
+ip -n "$name-ue" -6 address add 2001:db8:cafe::1/48 dev ecgtun nodad
 ip -n "$name-ue" link add relaylan type veth peer name peerlan netns "$name-lan"
 ip -n "$name-ue" link set relaylan up
 ip -n "$name-lan" link set peerlan up

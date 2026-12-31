@@ -24,7 +24,7 @@
 #include "ogs-pfcp.h"
 #include "ogs-app.h"
 #include "ogs-metrics.h"
-#include "glbx-dataplane.h"
+#include "ecg-dataplane.h"
 
 #include "timer.h"
 #include "sgwu-sm.h"
@@ -47,7 +47,7 @@ typedef struct sgwu_context_s {
     /* sgwu.performance: the native backend relays established S1-U and
      * S5/S8-U G-PDUs on Linux worker threads. The socket backend, the
      * default, relays one datagram per system call. */
-    glbx_dp_io_config_t io;
+    ecg_dp_io_config_t io;
 } sgwu_context_t;
 
 #define SGWU_SESS(pfcp_sess) ogs_container_of(pfcp_sess, sgwu_sess_t, pfcp)

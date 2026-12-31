@@ -1,13 +1,13 @@
 # Linux forwarding and service installation
 
-EasyCore-gOpen5GS uses `glbxtun` for the default routed user plane. The primary IPv4 network is `10.30.100.0/22`, with gateway `10.30.100.1` and broadcast address `10.30.103.255`. The networkd definition gives the `globex5gs` service user and group access to the TUN device. It preserves the existing IPv6 gateway `2001:db8:cafe::1/48`.
+EasyCore-gOpen5GS uses `ecgtun` for the default routed user plane. The primary IPv4 network is `10.30.100.0/22`, with gateway `10.30.100.1` and broadcast address `10.30.103.255`. The networkd definition gives the `easycore` service user and group access to the TUN device. It preserves the existing IPv6 gateway `2001:db8:cafe::1/48`.
 
 ## Installation behavior
 
 | Installation | Persistent forwarding default | Immediate action |
 | --- | --- | --- |
-| Native privileged Linux source install | `/usr/local/lib/sysctl.d/90-globex5gs-forwarding.conf` | Installs the two forwarding defaults, applies effective values, and reads them back. On systemd hosts it also provisions the `globex5gs` account and group, creates private log directories, and installs the service and networkd definitions. |
-| Native Debian package configuration | `/usr/lib/sysctl.d/90-globex5gs-forwarding.conf` | The common package applies and verifies the defaults during configuration. |
+| Native privileged Linux source install | `/usr/local/lib/sysctl.d/90-easycore-forwarding.conf` | Installs the two forwarding defaults, applies effective values, and reads them back. On systemd hosts it also provisions the `easycore` account and group, creates private log directories, and installs the service and networkd definitions. |
+| Native Debian package configuration | `/usr/lib/sysctl.d/90-easycore-forwarding.conf` | The common package applies and verifies the defaults during configuration. |
 | Unprivileged, staged, cross-built, container or chroot installation | Package artifacts can be prepared in the staging tree. | Live kernel and host service configuration are skipped. |
 
 Meson's `install_host_configuration` option defaults to `true`. Set `-Dinstall_host_configuration=false` for a private development build that may be installed with elevated privileges. The live source install applies regardless of the application prefix. WSL is detected as a container by systemd and skips live configuration.
@@ -22,14 +22,14 @@ Source installation places the 18 NF units in the detected system unit directory
 
 Linux UPF attaches to a TUN but relies on the host to configure its gateway addresses. The networkd definitions create the persistent TUN on hosts using networkd. On other hosts, provision it through the existing network manager before starting UPF. Use the account that runs UPF and match the addresses in its YAML configuration. The UPF unit orders itself after networkd when networkd participates in startup.
 
-For a new TUN in an authorized disposable lab using the defaults and the `globex5gs` account, run the following. If the device already exists, verify its ownership and addresses against UPF configuration.
+For a new TUN in an authorized disposable lab using the defaults and the `easycore` account, run the following. If the device already exists, verify its ownership and addresses against UPF configuration.
 
 ```bash
-if ! ip link show dev glbxtun >/dev/null 2>&1; then
-    sudo ip tuntap add name glbxtun mode tun user globex5gs group globex5gs &&
-        sudo ip address add 10.30.100.1/22 dev glbxtun &&
-        sudo ip -6 address add 2001:db8:cafe::1/48 dev glbxtun &&
-        sudo ip link set dev glbxtun mtu 1400 up
+if ! ip link show dev ecgtun >/dev/null 2>&1; then
+    sudo ip tuntap add name ecgtun mode tun user easycore group easycore &&
+        sudo ip address add 10.30.100.1/22 dev ecgtun &&
+        sudo ip -6 address add 2001:db8:cafe::1/48 dev ecgtun &&
+        sudo ip link set dev ecgtun mtu 1400 up
 fi
 ```
 
@@ -39,8 +39,8 @@ This lab setup persists across UPF restarts and requires the network manager to 
 
 ```bash
 sysctl net.ipv4.ip_forward net.ipv6.conf.all.forwarding
-systemctl list-unit-files 'globex5gs-*.service'
-ip -brief address show dev glbxtun
+systemctl list-unit-files 'easycore-*.service'
+ip -brief address show dev ecgtun
 ```
 
 Both effective forwarding values should read `1` when the administrator allows the installer defaults. Run the TUN check after the network manager configures the device. To reverse a source installation's forwarding policy, remove only its drop-in or mask its basename in `/etc/sysctl.d`. Reconcile live forwarding with the site's recorded pre-install settings. Package removal leaves responsibility for the live value with the operator because other routing workloads may depend on it.

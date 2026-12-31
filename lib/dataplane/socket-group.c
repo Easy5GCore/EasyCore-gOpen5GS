@@ -9,7 +9,7 @@
 #include <poll.h>
 #include <sys/socket.h>
 
-void glbx_dp_socket_group_close(ogs_sock_t *worker_socks[],
+void ecg_dp_socket_group_close(ogs_sock_t *worker_socks[],
         unsigned int worker_count)
 {
     unsigned int i;
@@ -27,12 +27,12 @@ void glbx_dp_socket_group_close(ogs_sock_t *worker_socks[],
 
 /*
  * Wait until the socket buffer has room again, or until *deadline, which
- * the first wait of a glbx_dp_send_batch() call sets. Linux reports a UDP
+ * the first wait of a ecg_dp_send_batch() call sets. Linux reports a UDP
  * socket writable once half its send buffer is free again, so a successful
  * wait is always followed by a send that makes progress.
  */
-static bool wait_for_space(glbx_dp_tx_t *tx, ogs_time_t *deadline,
-        glbx_dp_tx_stats_t *stats)
+static bool wait_for_space(ecg_dp_tx_t *tx, ogs_time_t *deadline,
+        ecg_dp_tx_stats_t *stats)
 {
     struct pollfd socket_space = {tx->fd, POLLOUT, 0};
     ogs_time_t now;
@@ -65,8 +65,8 @@ static bool wait_for_space(glbx_dp_tx_t *tx, ogs_time_t *deadline,
     return false;
 }
 
-unsigned int glbx_dp_send_batch(glbx_dp_tx_t *tx, struct mmsghdr *messages,
-        unsigned int count, glbx_dp_tx_stats_t *stats)
+unsigned int ecg_dp_send_batch(ecg_dp_tx_t *tx, struct mmsghdr *messages,
+        unsigned int count, ecg_dp_tx_stats_t *stats)
 {
     unsigned int offset = 0, sent_total = 0, interrupts = 0, i;
     ogs_time_t deadline = 0;
@@ -118,7 +118,7 @@ unsigned int glbx_dp_send_batch(glbx_dp_tx_t *tx, struct mmsghdr *messages,
 #undef OGS_LOG_DOMAIN
 #define OGS_LOG_DOMAIN __ogs_sock_domain
 
-#define GLBX_DP_MAX_INSNS 256
+#define ECG_DP_MAX_INSNS 256
 #define HASH_MULTIPLIER 16777619U
 
 enum {
@@ -128,8 +128,8 @@ enum {
     MEM_NEXT_EXT,
 };
 
-typedef struct glbx_dp_filter_s {
-    struct sock_filter insn[GLBX_DP_MAX_INSNS];
+typedef struct ecg_dp_filter_s {
+    struct sock_filter insn[ECG_DP_MAX_INSNS];
     unsigned int count;
 
     /* Set once the GTP-U header has been read: a failed check from then on
@@ -138,14 +138,14 @@ typedef struct glbx_dp_filter_s {
     /* Set by mix(): on the branch being emitted, MEM_HASH no longer holds
      * the bare TEID. */
     bool mixed;
-    /* GLBX_DP_UNSTEERABLE_BY_TEID: a failed inner check jumps to a TEID-only
+    /* ECG_DP_UNSTEERABLE_BY_TEID: a failed inner check jumps to a TEID-only
      * selection, which build_filter() emits last and points these jumps at. */
     bool unsteerable_by_teid;
-    unsigned int teid_jumps[GLBX_DP_MAX_INSNS];
+    unsigned int teid_jumps[ECG_DP_MAX_INSNS];
     unsigned int teid_jump_count;
-} glbx_dp_filter_t;
+} ecg_dp_filter_t;
 
-static unsigned int emit(glbx_dp_filter_t *filter, uint16_t code, uint32_t k)
+static unsigned int emit(ecg_dp_filter_t *filter, uint16_t code, uint32_t k)
 {
     unsigned int index = filter->count++;
 
@@ -156,7 +156,7 @@ static unsigned int emit(glbx_dp_filter_t *filter, uint16_t code, uint32_t k)
 
 /* Point the true or false branch of the conditional jump at from to the
  * instruction at to. */
-static void patch_jump(glbx_dp_filter_t *filter, unsigned int from,
+static void patch_jump(ecg_dp_filter_t *filter, unsigned int from,
         unsigned int to, bool yes)
 {
     ogs_assert(to > from && to - from - 1 <= UINT8_MAX);
@@ -167,7 +167,7 @@ static void patch_jump(glbx_dp_filter_t *filter, unsigned int from,
 }
 
 /* Point the unconditional jump at from to the instruction at to. */
-static void patch_ja(glbx_dp_filter_t *filter, unsigned int from,
+static void patch_ja(ecg_dp_filter_t *filter, unsigned int from,
         unsigned int to)
 {
     ogs_assert(to > from);
@@ -175,10 +175,10 @@ static void patch_ja(glbx_dp_filter_t *filter, unsigned int from,
 }
 
 /* The verdict for a packet that fails a check: the control socket, or with
- * GLBX_DP_UNSTEERABLE_BY_TEID and an inner-packet check, a jump to the
+ * ECG_DP_UNSTEERABLE_BY_TEID and an inner-packet check, a jump to the
  * TEID-only selection. Both are one instruction, so callers can jump over
  * either. */
-static void unsteered(glbx_dp_filter_t *filter)
+static void unsteered(ecg_dp_filter_t *filter)
 {
     if (filter->checking_inner && filter->unsteerable_by_teid) {
         /* The TEID-only selection reads MEM_HASH as the bare TEID. */
@@ -191,13 +191,13 @@ static void unsteered(glbx_dp_filter_t *filter)
         emit(filter, BPF_RET | BPF_K, 0);
 }
 
-static void require(glbx_dp_filter_t *filter, uint16_t code, uint32_t k)
+static void require(ecg_dp_filter_t *filter, uint16_t code, uint32_t k)
 {
     filter->insn[emit(filter, BPF_JMP | code, k)].jt = 1;
     unsteered(filter);
 }
 
-static void reject(glbx_dp_filter_t *filter, uint16_t code, uint32_t k)
+static void reject(ecg_dp_filter_t *filter, uint16_t code, uint32_t k)
 {
     filter->insn[emit(filter, BPF_JMP | code, k)].jf = 1;
     unsteered(filter);
@@ -205,7 +205,7 @@ static void reject(glbx_dp_filter_t *filter, uint16_t code, uint32_t k)
 
 /* Leaves X pointing to the inner PDU. OOB classic BPF loads return zero,
  * which is the control socket index, never a drop verdict in reuseport. */
-static void emit_gtpu(glbx_dp_filter_t *filter)
+static void emit_gtpu(ecg_dp_filter_t *filter)
 {
     unsigned int bare, no_extensions;
     unsigned int end_of_chain[OGS_GTP2_NUM_OF_EXTENSION_HEADER];
@@ -258,7 +258,7 @@ static void emit_gtpu(glbx_dp_filter_t *filter)
 }
 
 /* One 32-bit fold for each address word, protocol and transport port pair. */
-static void mix(glbx_dp_filter_t *filter)
+static void mix(ecg_dp_filter_t *filter)
 {
     filter->mixed = true;
     emit(filter, BPF_LDX | BPF_MEM, MEM_HASH);
@@ -268,7 +268,7 @@ static void mix(glbx_dp_filter_t *filter)
     emit(filter, BPF_LDX | BPF_MEM, MEM_INNER);
 }
 
-static void emit_ip_proto(glbx_dp_filter_t *filter, uint32_t offset)
+static void emit_ip_proto(ecg_dp_filter_t *filter, uint32_t offset)
 {
     emit(filter, BPF_LD | BPF_B | BPF_IND, offset);
     filter->insn[emit(filter, BPF_JMP | BPF_JEQ | BPF_K, IPPROTO_TCP)].jt = 2;
@@ -278,7 +278,7 @@ static void emit_ip_proto(glbx_dp_filter_t *filter, uint32_t offset)
 
 /* A holds the declared inner size. Trailing bytes and truncated PDUs stay on
  * the ordinary path; the main GTP handler retains validation authority. */
-static void require_inner_size(glbx_dp_filter_t *filter)
+static void require_inner_size(ecg_dp_filter_t *filter)
 {
     emit(filter, BPF_ALU | BPF_ADD | BPF_X, 0);
     emit(filter, BPF_MISC | BPF_TAX, 0);
@@ -287,7 +287,7 @@ static void require_inner_size(glbx_dp_filter_t *filter)
     emit(filter, BPF_LDX | BPF_MEM, MEM_INNER);
 }
 
-static void emit_ipv4(glbx_dp_filter_t *filter)
+static void emit_ipv4(ecg_dp_filter_t *filter)
 {
     /* MF or a nonzero fragment offset sends the entire datagram to socket 0. */
     emit(filter, BPF_LD | BPF_H | BPF_IND, 6);
@@ -307,7 +307,7 @@ static void emit_ipv4(glbx_dp_filter_t *filter)
     mix(filter);
 }
 
-static void emit_ipv6(glbx_dp_filter_t *filter)
+static void emit_ipv6(ecg_dp_filter_t *filter)
 {
     unsigned int offset;
 
@@ -326,7 +326,7 @@ static void emit_ipv6(glbx_dp_filter_t *filter)
     }
 }
 
-static void fold_hash(glbx_dp_filter_t *filter, unsigned int bits)
+static void fold_hash(ecg_dp_filter_t *filter, unsigned int bits)
 {
     emit(filter, BPF_LDX | BPF_MEM, MEM_HASH);
     emit(filter, BPF_ALU | BPF_RSH | BPF_K, bits);
@@ -335,7 +335,7 @@ static void fold_hash(glbx_dp_filter_t *filter, unsigned int bits)
 
 /* MurmurHash3's 32-bit finalizer mixes port bits into the low bucket bits.
  * A single XOR-fold can send every flow in aligned port ranges to one queue. */
-static void finalize_hash(glbx_dp_filter_t *filter)
+static void finalize_hash(ecg_dp_filter_t *filter)
 {
     fold_hash(filter, 16);
     emit(filter, BPF_ALU | BPF_MUL | BPF_K, 0x85ebca6bU);
@@ -346,7 +346,7 @@ static void finalize_hash(glbx_dp_filter_t *filter)
     fold_hash(filter, 16);
 }
 
-static void select_worker(glbx_dp_filter_t *filter, unsigned int worker_count)
+static void select_worker(ecg_dp_filter_t *filter, unsigned int worker_count)
 {
     finalize_hash(filter);
     emit(filter, BPF_ALU | BPF_MOD | BPF_K, worker_count);
@@ -356,7 +356,7 @@ static void select_worker(glbx_dp_filter_t *filter, unsigned int worker_count)
 
 /* Fold the bare TEID in MEM_HASH as mix() folds a word, so it reaches the
  * shared finalizer in the same form, and select its worker. */
-static void select_teid_worker(glbx_dp_filter_t *filter,
+static void select_teid_worker(ecg_dp_filter_t *filter,
         unsigned int worker_count)
 {
     emit(filter, BPF_LD | BPF_MEM, MEM_HASH);
@@ -365,13 +365,13 @@ static void select_teid_worker(glbx_dp_filter_t *filter,
     select_worker(filter, worker_count);
 }
 
-static void build_filter(glbx_dp_filter_t *filter,
-        glbx_dp_steering_e steering, unsigned int worker_count)
+static void build_filter(ecg_dp_filter_t *filter,
+        ecg_dp_steering_e steering, unsigned int worker_count)
 {
     unsigned int ipv4, skip_ipv4, i;
 
     emit_gtpu(filter);
-    if (steering == GLBX_DP_STEER_BY_TEID) {
+    if (steering == ECG_DP_STEER_BY_TEID) {
         /* A G-PDU that passed the GTP-U checks goes to its TEID's worker,
          * whatever the inner packet is. */
         select_teid_worker(filter, worker_count);
@@ -452,11 +452,11 @@ static bool address_in_use(const ogs_sockaddr_t *addr, const char *device)
     return in_use;
 }
 
-int glbx_dp_socket_group_open(ogs_socknode_t *node, unsigned int worker_count,
-        ogs_sock_t *worker_socks[], glbx_dp_steering_e steering,
-        glbx_dp_unsteerable_e unsteerable, const char *label)
+int ecg_dp_socket_group_open(ogs_socknode_t *node, unsigned int worker_count,
+        ogs_sock_t *worker_socks[], ecg_dp_steering_e steering,
+        ecg_dp_unsteerable_e unsteerable, const char *label)
 {
-    glbx_dp_filter_t filter;
+    ecg_dp_filter_t filter;
     struct sock_fprog program;
     ogs_sockaddr_t *addr;
     ogs_sock_t *control = NULL;
@@ -465,9 +465,9 @@ int glbx_dp_socket_group_open(ogs_socknode_t *node, unsigned int worker_count,
     char ip[OGS_ADDRSTRLEN];
 
     ogs_assert(node && node->addr && !node->sock && worker_socks);
-    if (worker_count == 0 || worker_count > GLBX_DP_MAX_WORKERS) {
+    if (worker_count == 0 || worker_count > ECG_DP_MAX_WORKERS) {
         ogs_error("%s socket group requires between 1 and %d workers",
-                label, GLBX_DP_MAX_WORKERS);
+                label, ECG_DP_MAX_WORKERS);
         return OGS_ERROR;
     }
     memset(worker_socks, 0, worker_count * sizeof(*worker_socks));
@@ -495,7 +495,7 @@ int glbx_dp_socket_group_open(ogs_socknode_t *node, unsigned int worker_count,
             goto fail;
     }
     memset(&filter, 0, sizeof(filter));
-    filter.unsteerable_by_teid = unsteerable == GLBX_DP_UNSTEERABLE_BY_TEID;
+    filter.unsteerable_by_teid = unsteerable == ECG_DP_UNSTEERABLE_BY_TEID;
     build_filter(&filter, steering, worker_count);
     program.len = filter.count;
     program.filter = filter.insn;
@@ -509,17 +509,17 @@ int glbx_dp_socket_group_open(ogs_socknode_t *node, unsigned int worker_count,
     node->sock = control;
     ogs_info("%s socket group [%s]:%d, one control socket and %u workers, "
             "steering by %s", label, OGS_ADDR(addr, ip), OGS_PORT(addr),
-            worker_count, steering == GLBX_DP_STEER_BY_TEID ?
+            worker_count, steering == ECG_DP_STEER_BY_TEID ?
                 "TEID" : "TEID and inner flow");
     return OGS_OK;
 
 fail:
-    glbx_dp_socket_group_close(worker_socks, worker_count);
+    ecg_dp_socket_group_close(worker_socks, worker_count);
     ogs_sock_destroy(control);
     return OGS_ERROR;
 }
 
-bool glbx_dp_wait_transmitted(int fd, ogs_time_t deadline)
+bool ecg_dp_wait_transmitted(int fd, ogs_time_t deadline)
 {
     for (;;) {
         int queued = 0;
@@ -529,20 +529,20 @@ bool glbx_dp_wait_transmitted(int fd, ogs_time_t deadline)
             return true;
         if (ogs_get_monotonic_time() >= deadline)
             return false;
-        glbx_dp_idle();
+        ecg_dp_idle();
     }
 }
 
 #else
 
-bool glbx_dp_wait_transmitted(int fd, ogs_time_t deadline)
+bool ecg_dp_wait_transmitted(int fd, ogs_time_t deadline)
 {
     return true;
 }
 
-int glbx_dp_socket_group_open(ogs_socknode_t *node, unsigned int worker_count,
-        ogs_sock_t *worker_socks[], glbx_dp_steering_e steering,
-        glbx_dp_unsteerable_e unsteerable, const char *label)
+int ecg_dp_socket_group_open(ogs_socknode_t *node, unsigned int worker_count,
+        ogs_sock_t *worker_socks[], ecg_dp_steering_e steering,
+        ecg_dp_unsteerable_e unsteerable, const char *label)
 {
     ogs_error("%s socket groups require Linux SO_REUSEPORT steering", label);
     return OGS_ERROR;

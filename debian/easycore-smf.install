@@ -1,0 +1,6 @@
+usr/bin/easycore-smfd
+configs/freeDiameter/smf.* etc/easycore/freeDiameter
+configs/easycore/smf.yaml etc/easycore
+configs/easycore/tls/smf.key etc/easycore/tls
+configs/easycore/tls/smf.crt etc/easycore/tls
+configs/systemd/easycore-smfd.service lib/systemd/system

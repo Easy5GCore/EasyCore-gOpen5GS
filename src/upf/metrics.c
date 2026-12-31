@@ -78,27 +78,27 @@ upf_metrics_spec_def_t upf_metrics_spec_def_global[_UPF_METR_GLOB_MAX] = {
 },
 [UPF_METR_GLOB_CTR_MULTICAST_INGRESS] = {
     .type = OGS_METRICS_METRIC_TYPE_COUNTER,
-    .name = "globex5gs_upf_multicast_ingress_total",
+    .name = "easycore_upf_multicast_ingress_total",
     .description = "Accepted IP multicast packets on trusted UPF tunnels",
 },
 [UPF_METR_GLOB_CTR_MULTICAST_REPLICAS] = {
     .type = OGS_METRICS_METRIC_TYPE_COUNTER,
-    .name = "globex5gs_upf_multicast_replicas_total",
+    .name = "easycore_upf_multicast_replicas_total",
     .description = "Multicast copies handed to PFCP access delivery",
 },
 [UPF_METR_GLOB_CTR_MULTICAST_BUFFERED] = {
     .type = OGS_METRICS_METRIC_TYPE_COUNTER,
-    .name = "globex5gs_upf_multicast_buffered_total",
+    .name = "easycore_upf_multicast_buffered_total",
     .description = "Multicast copies buffered under downlink FAR policy",
 },
 [UPF_METR_GLOB_CTR_MULTICAST_DROPS] = {
     .type = OGS_METRICS_METRIC_TYPE_COUNTER,
-    .name = "globex5gs_upf_multicast_drops_total",
+    .name = "easycore_upf_multicast_drops_total",
     .description = "Multicast ingress or recipient copies denied by policy",
 },
 [UPF_METR_GLOB_CTR_MULTICAST_ERRORS] = {
     .type = OGS_METRICS_METRIC_TYPE_COUNTER,
-    .name = "globex5gs_upf_multicast_errors_total",
+    .name = "easycore_upf_multicast_errors_total",
     .description = "Multicast copy allocation, TUN write or PFCP report errors",
 },
 /* Global Gauges: */
@@ -114,32 +114,32 @@ upf_metrics_spec_def_t upf_metrics_spec_def_global[_UPF_METR_GLOB_MAX] = {
 },
 [UPF_METR_GLOB_CTR_RX_CALLS] = {
     .type = OGS_METRICS_METRIC_TYPE_COUNTER,
-    .name = "globex5gs_upf_gtpu_receive_calls_total",
+    .name = "easycore_upf_gtpu_receive_calls_total",
     .description = "GTP-U socket receive system calls",
 },
 [UPF_METR_GLOB_CTR_RX_DATAGRAMS] = {
     .type = OGS_METRICS_METRIC_TYPE_COUNTER,
-    .name = "globex5gs_upf_gtpu_received_datagrams_total",
+    .name = "easycore_upf_gtpu_received_datagrams_total",
     .description = "GTP-U UDP datagrams received before validation",
 },
 [UPF_METR_GLOB_CTR_RX_DROPS] = {
     .type = OGS_METRICS_METRIC_TYPE_COUNTER,
-    .name = "globex5gs_upf_gtpu_receive_drops_total",
+    .name = "easycore_upf_gtpu_receive_drops_total",
     .description = "GTP-U receive drops for invalid size or buffer exhaustion",
 },
 [UPF_METR_GLOB_CTR_TX_BATCH_CALLS] = {
     .type = OGS_METRICS_METRIC_TYPE_COUNTER,
-    .name = "globex5gs_upf_gtpu_transmit_batch_calls_total",
+    .name = "easycore_upf_gtpu_transmit_batch_calls_total",
     .description = "GTP-U transmit syscalls made by the batch queue",
 },
 [UPF_METR_GLOB_CTR_TX_BATCH_DATAGRAMS] = {
     .type = OGS_METRICS_METRIC_TYPE_COUNTER,
-    .name = "globex5gs_upf_gtpu_transmit_batch_datagrams_total",
+    .name = "easycore_upf_gtpu_transmit_batch_datagrams_total",
     .description = "GTP-U datagrams sent through the transmit batch queue",
 },
 [UPF_METR_GLOB_CTR_TX_BATCH_DROPS] = {
     .type = OGS_METRICS_METRIC_TYPE_COUNTER,
-    .name = "globex5gs_upf_gtpu_transmit_batch_drops_total",
+    .name = "easycore_upf_gtpu_transmit_batch_drops_total",
     .description = "GTP-U batch queue datagrams dropped on send failure",
 },
 };

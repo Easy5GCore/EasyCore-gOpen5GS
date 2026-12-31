@@ -80,7 +80,7 @@ class DiscoveryTests(unittest.TestCase):
 
     def test_scope_rejects_foreign_addresses_and_limits_ipv6_link_local(self):
         prefixes = (ip_network("192.0.2.0/24"), ip_network("2001:db8::/64"))
-        ue = _Link("glbxtun", 10, prefixes)
+        ue = _Link("ecgtun", 10, prefixes)
         lan = _Link("trusted0", 20, prefixes, allow_link_local=True)
         for address in ("192.0.2.254", "2001:db8::10"):
             self.assertTrue(ue.contains(ip_address(address)))
@@ -104,7 +104,7 @@ class DiscoveryTests(unittest.TestCase):
 
     def test_failed_query_send_does_not_authorize_unicast_reply(self):
         relay = DiscoveryRelay(SimpleNamespace(discovery=(), mdns=False, name="unit"))
-        source = _Link("glbxtun", 10, (ip_network("10.30.100.0/22"),))
+        source = _Link("ecgtun", 10, (ip_network("10.30.100.0/22"),))
         peer = _Link("trusted0", 20, (ip_network("192.0.2.0/24"),))
         rule = _Rule(ip_address("224.0.0.251"), 5353, True)
         packet = query("_g5test._tcp.local", unicast=True)

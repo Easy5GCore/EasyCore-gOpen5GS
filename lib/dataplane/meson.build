@@ -7,7 +7,7 @@
 # is unchanged.
 
 libdataplane_sources = files('''
-    glbx-dataplane.h
+    ecg-dataplane.h
     dataplane-limits.h
     io-config.h
     pfcp-rules.h
@@ -27,9 +27,9 @@ endif
 
 libdataplane_inc = include_directories('.')
 
-libdataplane = static_library('glbxdataplane',
+libdataplane = static_library('ecgdataplane',
     sources : libdataplane_sources,
-    c_args : '-DGLBX_DP_COMPILATION',
+    c_args : '-DECG_DP_COMPILATION',
     include_directories : [libdataplane_inc, libinc],
     dependencies : libpfcp_dep,
     install : false)

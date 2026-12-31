@@ -4,7 +4,7 @@
 
 #include <stddef.h>
 
-/* The settings glbx_dp_io_config_parse() has seen, to refuse repeats. */
+/* The settings ecg_dp_io_config_parse() has seen, to refuse repeats. */
 enum {
     SEEN_BACKEND = 1U << 0,
     SEEN_RECEIVE_BATCH = 1U << 1,
@@ -22,22 +22,22 @@ static const struct number_setting {
     unsigned int minimum, maximum;
     size_t offset;
 } number_settings[] = {
-    { "receive_batch", SEEN_RECEIVE_BATCH, 1, GLBX_DP_MAX_BATCH,
-        offsetof(glbx_dp_io_config_t, receive_batch) },
-    { "transmit_batch", SEEN_TRANSMIT_BATCH, 1, GLBX_DP_MAX_BATCH,
-        offsetof(glbx_dp_io_config_t, transmit_batch) },
-    { "receive_buffer", SEEN_RECEIVE_BUFFER, 0, GLBX_DP_MAX_SOCKET_BUFFER,
-        offsetof(glbx_dp_io_config_t, receive_buffer) },
-    { "transmit_buffer", SEEN_TRANSMIT_BUFFER, 0, GLBX_DP_MAX_SOCKET_BUFFER,
-        offsetof(glbx_dp_io_config_t, transmit_buffer) },
-    { "workers", SEEN_WORKERS, 1, GLBX_DP_MAX_WORKERS,
-        offsetof(glbx_dp_io_config_t, workers) },
+    { "receive_batch", SEEN_RECEIVE_BATCH, 1, ECG_DP_MAX_BATCH,
+        offsetof(ecg_dp_io_config_t, receive_batch) },
+    { "transmit_batch", SEEN_TRANSMIT_BATCH, 1, ECG_DP_MAX_BATCH,
+        offsetof(ecg_dp_io_config_t, transmit_batch) },
+    { "receive_buffer", SEEN_RECEIVE_BUFFER, 0, ECG_DP_MAX_SOCKET_BUFFER,
+        offsetof(ecg_dp_io_config_t, receive_buffer) },
+    { "transmit_buffer", SEEN_TRANSMIT_BUFFER, 0, ECG_DP_MAX_SOCKET_BUFFER,
+        offsetof(ecg_dp_io_config_t, transmit_buffer) },
+    { "workers", SEEN_WORKERS, 1, ECG_DP_MAX_WORKERS,
+        offsetof(ecg_dp_io_config_t, workers) },
     { "transmit_wait_us", SEEN_TRANSMIT_WAIT, 0,
-        GLBX_DP_MAX_TRANSMIT_WAIT_USEC,
-        offsetof(glbx_dp_io_config_t, transmit_wait_us) },
+        ECG_DP_MAX_TRANSMIT_WAIT_USEC,
+        offsetof(ecg_dp_io_config_t, transmit_wait_us) },
 };
 
-void glbx_dp_io_config_init(glbx_dp_io_config_t *io)
+void ecg_dp_io_config_init(ecg_dp_io_config_t *io)
 {
     memset(io, 0, sizeof(*io));
     io->receive_batch = 1;
@@ -61,7 +61,7 @@ static bool parse_number(const char *input, unsigned int minimum,
 }
 
 /* A list of distinct CPU numbers, one per worker. */
-static bool parse_affinity(glbx_dp_io_config_t *io, ogs_yaml_iter_t *item)
+static bool parse_affinity(ecg_dp_io_config_t *io, ogs_yaml_iter_t *item)
 {
     ogs_yaml_iter_t list;
 
@@ -72,8 +72,8 @@ static bool parse_affinity(glbx_dp_io_config_t *io, ogs_yaml_iter_t *item)
         unsigned int cpu, i;
 
         if (!ogs_yaml_iter_has_value(&list) ||
-                io->affinity_count == GLBX_DP_MAX_WORKERS ||
-                !parse_number(ogs_yaml_iter_value(&list), 0, GLBX_DP_MAX_CPU,
+                io->affinity_count == ECG_DP_MAX_WORKERS ||
+                !parse_number(ogs_yaml_iter_value(&list), 0, ECG_DP_MAX_CPU,
                     &cpu))
             return false;
         for (i = 0; i < io->affinity_count; i++) {
@@ -97,8 +97,8 @@ static const struct number_setting *find_number_setting(const char *key)
 }
 
 /* Settle what the backend uses once every key has been read. */
-static int settle(glbx_dp_io_config_t *io, unsigned int seen,
-        const glbx_dp_io_options_t *options)
+static int settle(ecg_dp_io_config_t *io, unsigned int seen,
+        const ecg_dp_io_options_t *options)
 {
     unsigned int native_only =
         SEEN_WORKERS | SEEN_CPU_AFFINITY | SEEN_TRANSMIT_WAIT;
@@ -134,16 +134,16 @@ static int settle(glbx_dp_io_config_t *io, unsigned int seen,
     }
 #endif
     if (io->native && !(seen & SEEN_RECEIVE_BATCH))
-        io->receive_batch = GLBX_DP_NATIVE_BATCH;
+        io->receive_batch = ECG_DP_NATIVE_BATCH;
     if (io->native && !(seen & SEEN_TRANSMIT_BATCH))
-        io->transmit_batch = GLBX_DP_NATIVE_BATCH;
+        io->transmit_batch = ECG_DP_NATIVE_BATCH;
     if (io->native && !(seen & SEEN_TRANSMIT_WAIT))
-        io->transmit_wait_us = GLBX_DP_TRANSMIT_WAIT_USEC;
+        io->transmit_wait_us = ECG_DP_TRANSMIT_WAIT_USEC;
     return OGS_OK;
 }
 
-int glbx_dp_io_config_parse(glbx_dp_io_config_t *io, ogs_yaml_iter_t *parent,
-        const glbx_dp_io_options_t *options)
+int ecg_dp_io_config_parse(ecg_dp_io_config_t *io, ogs_yaml_iter_t *parent,
+        const ecg_dp_io_options_t *options)
 {
     ogs_yaml_iter_t item;
     unsigned int seen = 0;
@@ -224,7 +224,7 @@ static int request_buffer(ogs_sock_t *sock, int option, unsigned int requested,
     return OGS_OK;
 }
 
-int glbx_dp_io_config_buffers(const glbx_dp_io_config_t *io,
+int ecg_dp_io_config_buffers(const ecg_dp_io_config_t *io,
         ogs_sock_t *sock, bool worker)
 {
     if (request_buffer(sock, SO_RCVBUF, io->receive_buffer, "receive",

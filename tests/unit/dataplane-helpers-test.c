@@ -3,7 +3,7 @@
 #define _GNU_SOURCE
 #endif
 
-#include "glbx-dataplane.h"
+#include "ecg-dataplane.h"
 #include "core/abts.h"
 
 #include <pthread.h>
@@ -15,13 +15,13 @@ abts_suite *test_dataplane_helpers(abts_suite *suite);
 
 #define KEYS 1000
 
-static size_t find(const glbx_dp_index_t *index, const uint32_t *table,
+static size_t find(const ecg_dp_index_t *index, const uint32_t *table,
         uint32_t key)
 {
     size_t entry, slot;
 
-    for (entry = glbx_dp_index_first(index, &key, sizeof(key), &slot);
-            entry != SIZE_MAX; entry = glbx_dp_index_next(index, &slot)) {
+    for (entry = ecg_dp_index_first(index, &key, sizeof(key), &slot);
+            entry != SIZE_MAX; entry = ecg_dp_index_next(index, &slot)) {
         if (table[entry] == key)
             return entry;
     }
@@ -32,20 +32,20 @@ static size_t find(const glbx_dp_index_t *index, const uint32_t *table,
 static void test_index(abts_case *tc, void *data)
 {
     static uint32_t table[KEYS];
-    glbx_dp_index_t index;
+    ecg_dp_index_t index;
     size_t i, misses = 0, strays = 0;
 
-    ABTS_INT_EQUAL(tc, OGS_OK, glbx_dp_index_init(&index, 0));
+    ABTS_INT_EQUAL(tc, OGS_OK, ecg_dp_index_init(&index, 0));
     ABTS_TRUE(tc, find(&index, table, 1) == SIZE_MAX);
-    glbx_dp_index_free(&index);
+    ecg_dp_index_free(&index);
 
-    ABTS_INT_EQUAL(tc, OGS_OK, glbx_dp_index_init(&index, KEYS));
+    ABTS_INT_EQUAL(tc, OGS_OK, ecg_dp_index_init(&index, KEYS));
     ABTS_TRUE(tc, index.capacity >= 2 * KEYS);
-    ABTS_TRUE(tc, GLBX_DP_RING_SIZE_VALID(index.capacity));
+    ABTS_TRUE(tc, ECG_DP_RING_SIZE_VALID(index.capacity));
     for (i = 0; i < KEYS; i++) {
         /* Strided keys, so many share low bits. */
         table[i] = (uint32_t)(i * 4096 + 1);
-        glbx_dp_index_add(&index, &table[i], sizeof(table[i]), i);
+        ecg_dp_index_add(&index, &table[i], sizeof(table[i]), i);
     }
     for (i = 0; i < KEYS; i++) {
         if (find(&index, table, table[i]) != i)
@@ -55,7 +55,7 @@ static void test_index(abts_case *tc, void *data)
     }
     ABTS_INT_EQUAL(tc, 0, misses);
     ABTS_INT_EQUAL(tc, 0, strays);
-    glbx_dp_index_free(&index);
+    ecg_dp_index_free(&index);
     ABTS_TRUE(tc, index.slots == NULL);
 }
 
@@ -69,8 +69,8 @@ static void test_send_batch(abts_case *tc, void *data)
     socklen_t length = sizeof(to);
     struct mmsghdr messages[3];
     struct iovec iov[3];
-    glbx_dp_tx_stats_t stats = {0};
-    glbx_dp_tx_t tx = {.batch = 3, .wait_usec = 1000};
+    ecg_dp_tx_stats_t stats = {0};
+    ecg_dp_tx_t tx = {.batch = 3, .wait_usec = 1000};
     int receiver, sender;
     unsigned int i;
 
@@ -95,7 +95,7 @@ static void test_send_batch(abts_case *tc, void *data)
         messages[i].msg_len = 99;
     }
     tx.fd = sender;
-    ABTS_INT_EQUAL(tc, 2, glbx_dp_send_batch(&tx, messages, 3, &stats));
+    ABTS_INT_EQUAL(tc, 2, ecg_dp_send_batch(&tx, messages, 3, &stats));
     ABTS_INT_EQUAL(tc, sizeof(small), messages[0].msg_len);
     ABTS_INT_EQUAL(tc, 0, messages[1].msg_len);
     ABTS_INT_EQUAL(tc, sizeof(small), messages[2].msg_len);
@@ -112,7 +112,7 @@ static void test_send_batch(abts_case *tc, void *data)
     tx.batch = 1;
     iov[1].iov_base = small;
     iov[1].iov_len = sizeof(small);
-    ABTS_INT_EQUAL(tc, 3, glbx_dp_send_batch(&tx, messages, 3, &stats));
+    ABTS_INT_EQUAL(tc, 3, ecg_dp_send_batch(&tx, messages, 3, &stats));
     ABTS_INT_EQUAL(tc, 3, stats.calls);
     ABTS_INT_EQUAL(tc, 3, stats.sent);
     ABTS_INT_EQUAL(tc, 0, stats.dropped);
@@ -220,8 +220,8 @@ static void test_send_batch_waits(abts_case *tc, void *data)
     static uint8_t payload[BACKLOG][DATAGRAM];
     struct mmsghdr messages[BACKLOG];
     struct iovec iov[BACKLOG];
-    glbx_dp_tx_stats_t stats = {0};
-    glbx_dp_tx_t tx = {.batch = 16, .wait_usec = 500000};
+    ecg_dp_tx_stats_t stats = {0};
+    ecg_dp_tx_t tx = {.batch = 16, .wait_usec = 500000};
     struct sigaction action = {.sa_handler = ignore_signal}, previous;
     backlog_t backlog;
     pthread_t thread;
@@ -237,7 +237,7 @@ static void test_send_batch_waits(abts_case *tc, void *data)
     ABTS_INT_EQUAL(tc, 0, pthread_create(&thread, NULL, reader, &backlog));
 
     ABTS_INT_EQUAL(tc, BACKLOG,
-            glbx_dp_send_batch(&tx, messages, BACKLOG, &stats));
+            ecg_dp_send_batch(&tx, messages, BACKLOG, &stats));
     pthread_join(thread, NULL);
     sigaction(SIGUSR1, &previous, NULL);
 
@@ -263,8 +263,8 @@ static void test_send_batch_bounded(abts_case *tc, void *data)
     static uint8_t payload[BACKLOG][DATAGRAM];
     struct mmsghdr messages[BACKLOG];
     struct iovec iov[BACKLOG];
-    glbx_dp_tx_stats_t stats = {0};
-    glbx_dp_tx_t tx = {.batch = 16, .wait_usec = 2000};
+    ecg_dp_tx_stats_t stats = {0};
+    ecg_dp_tx_t tx = {.batch = 16, .wait_usec = 2000};
     backlog_t backlog;
     ogs_time_t start, took;
     unsigned int sent, i;
@@ -274,7 +274,7 @@ static void test_send_batch_bounded(abts_case *tc, void *data)
     tx.fd = backlog.sender;
 
     start = ogs_get_monotonic_time();
-    sent = glbx_dp_send_batch(&tx, messages, BACKLOG, &stats);
+    sent = ecg_dp_send_batch(&tx, messages, BACKLOG, &stats);
     took = ogs_get_monotonic_time() - start;
     ABTS_TRUE(tc, sent > 0 && sent < BACKLOG);
     ABTS_TRUE(tc, took >= 2000);
@@ -291,7 +291,7 @@ static void test_send_batch_bounded(abts_case *tc, void *data)
     /* Still full: no second wait. */
     memset(&stats, 0, sizeof(stats));
     start = ogs_get_monotonic_time();
-    ABTS_INT_EQUAL(tc, 0, glbx_dp_send_batch(&tx, messages, 4, &stats));
+    ABTS_INT_EQUAL(tc, 0, ecg_dp_send_batch(&tx, messages, 4, &stats));
     ABTS_TRUE(tc, ogs_get_monotonic_time() - start < 1000);
     ABTS_INT_EQUAL(tc, 0, stats.waits);
     ABTS_INT_EQUAL(tc, 1, stats.eagain);
@@ -302,14 +302,14 @@ static void test_send_batch_bounded(abts_case *tc, void *data)
     ABTS_INT_EQUAL(tc, sent, backlog.received);
     ABTS_INT_EQUAL(tc, 0, backlog.reordered);
     memset(&stats, 0, sizeof(stats));
-    ABTS_INT_EQUAL(tc, 1, glbx_dp_send_batch(&tx, messages, 1, &stats));
+    ABTS_INT_EQUAL(tc, 1, ecg_dp_send_batch(&tx, messages, 1, &stats));
     ABTS_TRUE(tc, !tx.congested);
 
     /* wait_usec 0 drops at once, as before. */
     tx.wait_usec = 0;
     memset(&stats, 0, sizeof(stats));
     start = ogs_get_monotonic_time();
-    sent = glbx_dp_send_batch(&tx, messages, BACKLOG, &stats);
+    sent = ecg_dp_send_batch(&tx, messages, BACKLOG, &stats);
     ABTS_TRUE(tc, sent < BACKLOG);
     ABTS_TRUE(tc, ogs_get_monotonic_time() - start < 1000);
     ABTS_INT_EQUAL(tc, 0, stats.waits);

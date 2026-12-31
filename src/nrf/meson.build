@@ -47,7 +47,7 @@ nrf_sources = files('''
     ../main.c
 '''.split())
 
-executable('globex5gs-nrfd',
+executable('easycore-nrfd',
     sources : nrf_sources,
     c_args : '-DDEFAULT_CONFIG_FILENAME="@0@/nrf.yaml"'.format(open5gs_sysconfdir),
     include_directories : srcinc,

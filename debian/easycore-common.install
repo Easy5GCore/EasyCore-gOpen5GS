@@ -1,0 +1,9 @@
+usr/bin/easycore-dbctl
+usr/lib/*/easycore/libogs*.so*
+usr/lib/*/easycore/libfd*.so*
+usr/lib/*/easycore/freeDiameter/*.fdx
+usr/lib/*/easycore/lib*prom*.so*
+configs/easycore/tls/ca.crt /etc/easycore/tls
+configs/logrotate/easycore /etc/logrotate.d
+usr/lib/sysctl.d/90-easycore-forwarding.conf
+usr/lib/easycore/apply-forwarding.sh

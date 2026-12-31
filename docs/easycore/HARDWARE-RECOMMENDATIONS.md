@@ -4,7 +4,7 @@ Use a dedicated native Linux UPF host and an independent traffic generator to qu
 
 ## Observed Linux development environment
 
-`globex5gs-perfcheck --interface eth0 --inner-mtu 1400 --sample-seconds 0.2` inspected the Ubuntu 22.04.5 WSL2 guest on the Phase 0.7 workstation. The snapshot had kernel `6.18.33.2-microsoft-standard-WSL2`, an Intel Xeon Gold 6222V model string, 16 online logical CPUs and 16 cores presented by the hypervisor, one guest socket, one guest NUMA node and about 23.5 GiB of RAM. The physical CPU topology and NUMA locality were outside the guest view.
+`easycore-perfcheck --interface eth0 --inner-mtu 1400 --sample-seconds 0.2` inspected the Ubuntu 22.04.5 WSL2 guest on the Phase 0.7 workstation. The snapshot had kernel `6.18.33.2-microsoft-standard-WSL2`, an Intel Xeon Gold 6222V model string, 16 online logical CPUs and 16 cores presented by the hypervisor, one guest socket, one guest NUMA node and about 23.5 GiB of RAM. The physical CPU topology and NUMA locality were outside the guest view.
 
 | Observation | Guest report |
 | --- | --- |

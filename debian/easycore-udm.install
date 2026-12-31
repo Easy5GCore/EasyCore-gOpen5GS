@@ -1,0 +1,7 @@
+usr/bin/easycore-udmd
+configs/easycore/udm.yaml etc/easycore
+configs/easycore/tls/udm.key etc/easycore/tls
+configs/easycore/tls/udm.crt etc/easycore/tls
+configs/easycore/hnet/curve25519-*.key /etc/easycore/hnet
+configs/easycore/hnet/secp256r1-*.key /etc/easycore/hnet
+configs/systemd/easycore-udmd.service lib/systemd/system

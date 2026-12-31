@@ -26,8 +26,8 @@ sysctl net.core.netdev_max_backlog net.core.netdev_budget net.core.netdev_budget
 sysctl net.ipv4.udp_mem
 ss -unmp 'sport = :2152'
 nstat -az UdpRcvbufErrors UdpSndbufErrors
-ip -s -details link show dev glbxtun
-globex5gs-perfcheck --interface N3_IFACE --tun glbxtun
+ip -s -details link show dev ecgtun
+easycore-perfcheck --interface N3_IFACE --tun ecgtun
 ~~~
 
 Monitor queue drops and latency before increasing backlog, interrupt moderation or NIC ring sizes. Longer queues can improve burst tolerance and also increase latency under load. Ring settings, RSS, RPS, XPS and busy poll need independent measurements on the actual NIC, driver and IRQ and CPU layout. This phase applies no connection-tracking bypass. The route/firewall owner should confirm reverse-path and conntrack behavior on each trusted interface. A host TCP congestion-control change affects host-owned sockets. It does not reconfigure TCP endpoints whose payloads pass through the UPF. [Linux packet steering](https://docs.kernel.org/networking/scaling.html)

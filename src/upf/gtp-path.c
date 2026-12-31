@@ -61,7 +61,7 @@
 #if defined(__linux__)
 #include "dataplane/worker.h"
 
-static ogs_sock_t *native_sockets[GLBX_DP_MAX_WORKERS];
+static ogs_sock_t *native_sockets[ECG_DP_MAX_WORKERS];
 static ogs_sock_t *native_control;
 static ogs_pfcp_dev_t *native_dev;
 #endif
@@ -119,7 +119,7 @@ static void publish_io_metrics(void *unused)
 }
 
 #if defined(__linux__)
-static ogs_pkbuf_t *receive_slots[GLBX_DP_MAX_BATCH];
+static ogs_pkbuf_t *receive_slots[ECG_DP_MAX_BATCH];
 
 static void free_receive_slots(void)
 {
@@ -137,14 +137,14 @@ static struct {
     bool active;
     unsigned int count;
     ogs_sock_t *sock;
-    ogs_pkbuf_t *packets[GLBX_DP_MAX_BATCH];
-    ogs_sockaddr_t addresses[GLBX_DP_MAX_BATCH];
+    ogs_pkbuf_t *packets[ECG_DP_MAX_BATCH];
+    ogs_sockaddr_t addresses[ECG_DP_MAX_BATCH];
 } transmit;
 
 static void flush_gtpu_batch(void)
 {
-    struct mmsghdr messages[GLBX_DP_MAX_BATCH] = {0};
-    struct iovec vectors[GLBX_DP_MAX_BATCH];
+    struct mmsghdr messages[ECG_DP_MAX_BATCH] = {0};
+    struct iovec vectors[ECG_DP_MAX_BATCH];
     unsigned int i, sent = 0;
     bool interrupted = false;
 
@@ -1287,9 +1287,9 @@ static void receive_gtpu(ogs_socket_t fd, ogs_sock_t *sock)
 #if defined(__linux__)
 static void receive_gtpu_batch(ogs_socket_t fd, ogs_sock_t *sock)
 {
-    struct mmsghdr messages[GLBX_DP_MAX_BATCH] = {0};
-    struct iovec vectors[GLBX_DP_MAX_BATCH];
-    ogs_sockaddr_t peers[GLBX_DP_MAX_BATCH] = {0};
+    struct mmsghdr messages[ECG_DP_MAX_BATCH] = {0};
+    struct iovec vectors[ECG_DP_MAX_BATCH];
+    ogs_sockaddr_t peers[ECG_DP_MAX_BATCH] = {0};
     unsigned int limit = ogs_min(upf_self()->io.receive_batch,
             UPF_SK_DRAIN_BUDGET);
     unsigned int count;
@@ -1426,18 +1426,18 @@ static void _get_dev_mac_addr(char *ifname, uint8_t *mac_addr)
 static ogs_sock_t *open_gtpu(ogs_socknode_t *node)
 {
 #if defined(__linux__)
-    const glbx_dp_io_config_t *io = &upf_self()->io;
+    const ecg_dp_io_config_t *io = &upf_self()->io;
     unsigned int i;
 
     if (!io->native)
         return ogs_gtp_server(node);
-    if (glbx_dp_socket_group_open(node, io->workers, native_sockets,
-                GLBX_DP_STEER_BY_FLOW, GLBX_DP_UNSTEERABLE_TO_CONTROL,
+    if (ecg_dp_socket_group_open(node, io->workers, native_sockets,
+                ECG_DP_STEER_BY_FLOW, ECG_DP_UNSTEERABLE_TO_CONTROL,
                 "UPF N3") != OGS_OK)
         return NULL;
     native_control = node->sock;
     for (i = 0; i < io->workers; i++) {
-        if (glbx_dp_io_config_buffers(io, native_sockets[i], true) != OGS_OK)
+        if (ecg_dp_io_config_buffers(io, native_sockets[i], true) != OGS_OK)
             return NULL;
     }
     return native_control;
@@ -1452,7 +1452,7 @@ int upf_gtp_open(void)
     ogs_pfcp_subnet_t *subnet = NULL;
     ogs_socknode_t *node = NULL;
     ogs_sock_t *sock = NULL;
-    const glbx_dp_io_config_t *io = &upf_self()->io;
+    const ecg_dp_io_config_t *io = &upf_self()->io;
     int rc;
 
     ogs_list_for_each(&ogs_pfcp_self()->dev_list, dev)
@@ -1471,7 +1471,7 @@ int upf_gtp_open(void)
 
     ogs_list_for_each(&ogs_gtp_self()->gtpu_list, node) {
         sock = open_gtpu(node);
-        if (!sock || glbx_dp_io_config_buffers(io, sock, false) != OGS_OK)
+        if (!sock || ecg_dp_io_config_buffers(io, sock, false) != OGS_OK)
             return OGS_ERROR;
 
         if (sock->family == AF_INET)
@@ -1488,12 +1488,12 @@ int upf_gtp_open(void)
 
     /* NOTE : tun device can be created via following command.
      *
-     * $ sudo ip tuntap add name glbxtun mode tun
+     * $ sudo ip tuntap add name ecgtun mode tun
      *
      * Also, before running upf, assign the one IP from IP pool of UE
-     * to glbxtun. The IP should not be assigned to UE
+     * to ecgtun. The IP should not be assigned to UE
      *
-     * $ sudo ifconfig glbxtun 10.30.100.1/22 up
+     * $ sudo ifconfig ecgtun 10.30.100.1/22 up
      *
      */
 
@@ -1582,7 +1582,7 @@ void upf_gtp_close(void)
 #if defined(__linux__)
     if (upf_self()->io.native) {
         upf_native_stop();
-        glbx_dp_socket_group_close(native_sockets, upf_self()->io.workers);
+        ecg_dp_socket_group_close(native_sockets, upf_self()->io.workers);
     }
 #endif
 

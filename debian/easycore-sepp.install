@@ -1,0 +1,5 @@
+usr/bin/easycore-seppd
+configs/easycore/sepp*.yaml etc/easycore
+configs/easycore/tls/sepp*.key etc/easycore/tls
+configs/easycore/tls/sepp*.crt etc/easycore/tls
+configs/systemd/easycore-seppd.service lib/systemd/system

@@ -1,0 +1,5 @@
+usr/bin/easycore-nrfd
+configs/easycore/nrf.yaml etc/easycore
+configs/easycore/tls/nrf.key etc/easycore/tls
+configs/easycore/tls/nrf.crt etc/easycore/tls
+configs/systemd/easycore-nrfd.service lib/systemd/system

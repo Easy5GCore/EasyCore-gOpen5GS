@@ -1,11 +1,11 @@
-name: globex5gs
+name: easycore
 
 services:
   mongodb:
     image: mongo:8.0
     restart: unless-stopped
     environment:
-      MONGO_INITDB_DATABASE: globex5gs
+      MONGO_INITDB_DATABASE: easycore
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "mongodb://mongodb:27017/admin?serverSelectionTimeoutMS=1000", "--eval", "quit(db.adminCommand({ping: 1}).ok === 1 ? 0 : 1)"]
       interval: 3s
@@ -19,14 +19,14 @@ services:
     build:
       context: ../
       dockerfile: docker/webui/Dockerfile
-    image: ${GLOBEX5GS_IMAGE_NAMESPACE:-globex5gs}/globex5gs-webui
+    image: ${EASYCORE_IMAGE_NAMESPACE:-easycore}/easycore-webui
     depends_on:
       mongodb:
         condition: service_healthy
     ports:
-      - "127.0.0.1:${GLOBEX5GS_WEBUI_PORT:-19999}:9999"
+      - "127.0.0.1:${EASYCORE_WEBUI_PORT:-19999}:9999"
     environment:
-      DB_URI: mongodb://mongodb/globex5gs
+      DB_URI: mongodb://mongodb/easycore
       HOSTNAME: 0.0.0.0
 
   base:
@@ -35,7 +35,7 @@ services:
       args:
         dist: ${DIST:-ubuntu}
         tag: ${TAG:-latest}
-    image: ${GLOBEX5GS_IMAGE_NAMESPACE:-globex5gs}/${DIST:-ubuntu}-${TAG:-latest}-globex5gs-base
+    image: ${EASYCORE_IMAGE_NAMESPACE:-easycore}/${DIST:-ubuntu}-${TAG:-latest}-easycore-base
     command: ["/bin/bash", "-c", "echo 'base' service"]
 
   build:
@@ -45,14 +45,14 @@ services:
       args:
         dist: ${DIST:-ubuntu}
         tag: ${TAG:-latest}
-        username: ${GLOBEX5GS_IMAGE_NAMESPACE:-globex5gs}
-    image: ${GLOBEX5GS_IMAGE_NAMESPACE:-globex5gs}/${DIST:-ubuntu}-${TAG:-latest}-globex5gs-build
+        username: ${EASYCORE_IMAGE_NAMESPACE:-easycore}
+    image: ${EASYCORE_IMAGE_NAMESPACE:-easycore}/${DIST:-ubuntu}-${TAG:-latest}-easycore-build
     depends_on:
       - base
     command: ["/bin/bash", "-c", "echo 'build' service"]
 
   run:
-    image: ${GLOBEX5GS_IMAGE_NAMESPACE:-globex5gs}/${DIST:-ubuntu}-${TAG:-latest}-globex5gs-build
+    image: ${EASYCORE_IMAGE_NAMESPACE:-easycore}/${DIST:-ubuntu}-${TAG:-latest}-easycore-build
     depends_on:
       mongodb:
         condition: service_healthy
@@ -64,25 +64,25 @@ services:
       net.ipv4.ip_forward: "1"
       net.ipv6.conf.all.forwarding: "1"
     environment:
-      DB_URI: mongodb://mongodb/globex5gs
+      DB_URI: mongodb://mongodb/easycore
     volumes:
-      - config:/etc/globex5gs
-    hostname: globex5gs-run
+      - config:/etc/easycore
+    hostname: easycore-run
     command: ["/bin/bash", "-c", "/root/setup.sh && exec /bin/bash -i"]
 
   test:
-    image: ${GLOBEX5GS_IMAGE_NAMESPACE:-globex5gs}/${DIST:-ubuntu}-${TAG:-latest}-globex5gs-build
+    image: ${EASYCORE_IMAGE_NAMESPACE:-easycore}/${DIST:-ubuntu}-${TAG:-latest}-easycore-build
     depends_on:
       mongodb:
         condition: service_healthy
     environment:
-      DB_URI: mongodb://mongodb/globex5gs
+      DB_URI: mongodb://mongodb/easycore
     cap_add:
       - NET_ADMIN
     devices:
       - /dev/net/tun:/dev/net/tun
-    hostname: globex5gs-test
-    command: ["/bin/bash", "-c", "/root/setup.sh && exec meson test -C /globex5gs/build -v"]
+    hostname: easycore-test
+    command: ["/bin/bash", "-c", "/root/setup.sh && exec meson test -C /easycore/build -v"]
 
   dev:
     build:
@@ -90,22 +90,22 @@ services:
       args:
         dist: ${DIST:-ubuntu}
         tag: ${TAG:-latest}
-        username: ${GLOBEX5GS_IMAGE_NAMESPACE:-globex5gs}
-    image: ${GLOBEX5GS_IMAGE_NAMESPACE:-globex5gs}/${DIST:-ubuntu}-${TAG:-latest}-globex5gs-dev
+        username: ${EASYCORE_IMAGE_NAMESPACE:-easycore}
+    image: ${EASYCORE_IMAGE_NAMESPACE:-easycore}/${DIST:-ubuntu}-${TAG:-latest}-easycore-dev
     depends_on:
       mongodb:
         condition: service_healthy
     environment:
-      DB_URI: mongodb://mongodb/globex5gs
+      DB_URI: mongodb://mongodb/easycore
     cap_add:
       - NET_ADMIN
     devices:
       - /dev/net/tun:/dev/net/tun
     volumes:
-      - home:/home/${GLOBEX5GS_IMAGE_NAMESPACE:-globex5gs}
+      - home:/home/${EASYCORE_IMAGE_NAMESPACE:-easycore}
       - ..:/mnt
-    hostname: globex5gs-dev
-    user: ${GLOBEX5GS_IMAGE_NAMESPACE:-globex5gs}
+    hostname: easycore-dev
+    user: ${EASYCORE_IMAGE_NAMESPACE:-easycore}
     command: ["/bin/bash", "-c", "sudo /root/setup.sh \"$$(id -u)\" && exec /bin/bash -i"]
 
 volumes:

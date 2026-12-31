@@ -1,0 +1,5 @@
+usr/bin/easycore-nssfd
+configs/easycore/nssf.yaml etc/easycore
+configs/easycore/tls/nssf.key etc/easycore/tls
+configs/easycore/tls/nssf.crt etc/easycore/tls
+configs/systemd/easycore-nssfd.service lib/systemd/system

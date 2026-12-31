@@ -1,0 +1,6 @@
+usr/bin/easycore-eird
+configs/freeDiameter/eir.* etc/easycore/freeDiameter
+configs/easycore/eir.yaml etc/easycore
+configs/easycore/tls/eir.key etc/easycore/tls
+configs/easycore/tls/eir.crt etc/easycore/tls
+configs/systemd/easycore-eird.service lib/systemd/system

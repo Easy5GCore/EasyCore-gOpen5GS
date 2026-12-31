@@ -1,0 +1,5 @@
+usr/bin/easycore-pcfd
+configs/easycore/pcf.yaml etc/easycore
+configs/easycore/tls/pcf.key etc/easycore/tls
+configs/easycore/tls/pcf.crt etc/easycore/tls
+configs/systemd/easycore-pcfd.service lib/systemd/system

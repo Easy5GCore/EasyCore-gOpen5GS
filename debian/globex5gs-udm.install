@@ -1,7 +1,0 @@
-usr/bin/globex5gs-udmd
-configs/globex5gs/udm.yaml etc/globex5gs
-configs/globex5gs/tls/udm.key etc/globex5gs/tls
-configs/globex5gs/tls/udm.crt etc/globex5gs/tls
-configs/globex5gs/hnet/curve25519-*.key /etc/globex5gs/hnet
-configs/globex5gs/hnet/secp256r1-*.key /etc/globex5gs/hnet
-configs/systemd/globex5gs-udmd.service lib/systemd/system

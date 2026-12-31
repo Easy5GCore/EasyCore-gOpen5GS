@@ -651,8 +651,8 @@
 <text  x="1129.60" y="287.5" ></text>
 </g>
 <g >
-<title>globex5gs-upfd (3,366,833,750 samples, 100.00%)</title><rect x="10.0" y="677" width="1180.0" height="15.0" fill="rgb(247,194,46)" rx="2" ry="2" />
-<text  x="13.00" y="687.5" >globex5gs-upfd</text>
+<title>easycore-upfd (3,366,833,750 samples, 100.00%)</title><rect x="10.0" y="677" width="1180.0" height="15.0" fill="rgb(247,194,46)" rx="2" ry="2" />
+<text  x="13.00" y="687.5" >easycore-upfd</text>
 </g>
 <g >
 <title>enqueue_to_backlog (25,125,625 samples, 0.75%)</title><rect x="925.8" y="197" width="8.8" height="15.0" fill="rgb(239,159,38)" rx="2" ry="2" />
@@ -663,7 +663,7 @@
 <text  x="1161.30" y="527.5" ></text>
 </g>
 <g >
-<title>[globex5gs-upfd] (10,050,250 samples, 0.30%)</title><rect x="27.6" y="613" width="3.5" height="15.0" fill="rgb(208,16,3)" rx="2" ry="2" />
+<title>[easycore-upfd] (10,050,250 samples, 0.30%)</title><rect x="27.6" y="613" width="3.5" height="15.0" fill="rgb(208,16,3)" rx="2" ry="2" />
 <text  x="30.61" y="623.5" ></text>
 </g>
 <g >

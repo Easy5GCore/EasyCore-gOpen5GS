@@ -7,7 +7,7 @@
 #include "state.h"
 #include "n6-steering.h"
 #include "ogs-tun.h"
-#include "glbx-dataplane.h"
+#include "ecg-dataplane.h"
 
 #include <fcntl.h>
 #include <limits.h>
@@ -24,7 +24,7 @@
 #define QFI_COUNT 64
 
 /* DROP counts every packet a worker lost, TX_DROPS those it could not
- * send on N3. TX_ATTEMPTS to TX_DROPS mirror glbx_dp_tx_stats_t. */
+ * send on N3. TX_ATTEMPTS to TX_DROPS mirror ecg_dp_tx_stats_t. */
 enum native_metric {
     UPLINK, DOWNLINK, FALLBACK, DROP, RX_BATCH, TX_BATCH, ACCOUNT_STALL,
     UPLINK_BYTES, DOWNLINK_BYTES, TX_ATTEMPTS, TX_SENT, TX_EAGAIN, TX_EINTR,
@@ -34,26 +34,26 @@ enum native_metric {
 static const struct {
     const char *name, *description;
 } metric_info[N_METRICS] = {
-    {"globex5gs_upf_native_uplink_packets", "Packets written to N6 by worker"},
-    {"globex5gs_upf_native_downlink_packets", "Packets sent on N3 by worker"},
-    {"globex5gs_upf_native_fallback_packets", "Packets queued for exceptional forwarding"},
-    {"globex5gs_upf_native_drops", "Local worker packet drops"},
-    {"globex5gs_upf_native_receive_batches", "Worker GTP-U receive calls"},
-    {"globex5gs_upf_native_transmit_batches", "Worker GTP-U transmit calls"},
-    {"globex5gs_upf_native_accounting_stalls", "Worker accounting queue backpressure events"},
-    {"globex5gs_upf_native_uplink_bytes", "Inner bytes written to N6 by worker"},
-    {"globex5gs_upf_native_downlink_bytes", "Inner bytes sent on N3 by worker"},
-    {"globex5gs_upf_native_transmit_attempts", "Datagrams a worker offered for sending on N3"},
-    {"globex5gs_upf_native_transmit_sent", "Datagrams the kernel accepted from a worker on N3"},
-    {"globex5gs_upf_native_transmit_eagain", "Worker N3 transmit calls that found the send buffer full"},
-    {"globex5gs_upf_native_transmit_eintr", "Worker N3 transmit calls or waits a signal interrupted"},
-    {"globex5gs_upf_native_transmit_waits", "Worker waits for N3 send buffer space"},
-    {"globex5gs_upf_native_transmit_wait_timeouts", "Worker waits for N3 send buffer space that ran out"},
-    {"globex5gs_upf_native_transmit_errors", "Datagrams the kernel refused on their own"},
-    {"globex5gs_upf_native_transmit_drops", "Datagrams a worker could not send on N3"},
+    {"easycore_upf_native_uplink_packets", "Packets written to N6 by worker"},
+    {"easycore_upf_native_downlink_packets", "Packets sent on N3 by worker"},
+    {"easycore_upf_native_fallback_packets", "Packets queued for exceptional forwarding"},
+    {"easycore_upf_native_drops", "Local worker packet drops"},
+    {"easycore_upf_native_receive_batches", "Worker GTP-U receive calls"},
+    {"easycore_upf_native_transmit_batches", "Worker GTP-U transmit calls"},
+    {"easycore_upf_native_accounting_stalls", "Worker accounting queue backpressure events"},
+    {"easycore_upf_native_uplink_bytes", "Inner bytes written to N6 by worker"},
+    {"easycore_upf_native_downlink_bytes", "Inner bytes sent on N3 by worker"},
+    {"easycore_upf_native_transmit_attempts", "Datagrams a worker offered for sending on N3"},
+    {"easycore_upf_native_transmit_sent", "Datagrams the kernel accepted from a worker on N3"},
+    {"easycore_upf_native_transmit_eagain", "Worker N3 transmit calls that found the send buffer full"},
+    {"easycore_upf_native_transmit_eintr", "Worker N3 transmit calls or waits a signal interrupted"},
+    {"easycore_upf_native_transmit_waits", "Worker waits for N3 send buffer space"},
+    {"easycore_upf_native_transmit_wait_timeouts", "Worker waits for N3 send buffer space that ran out"},
+    {"easycore_upf_native_transmit_errors", "Datagrams the kernel refused on their own"},
+    {"easycore_upf_native_transmit_drops", "Datagrams a worker could not send on N3"},
 };
 
-_Static_assert(GLBX_DP_RING_SIZE_VALID(RING_SIZE),
+_Static_assert(ECG_DP_RING_SIZE_VALID(RING_SIZE),
         "ring slots wrap with the free-running indexes");
 
 struct exception_packet {
@@ -70,15 +70,15 @@ struct usage_delta {
 struct usage_batch {
     unsigned int direction, count, packets;
     ogs_time_t time;
-    uint16_t sizes[GLBX_DP_MAX_BATCH];
-    struct usage_delta deltas[GLBX_DP_MAX_BATCH];
+    uint16_t sizes[ECG_DP_MAX_BATCH];
+    struct usage_delta deltas[ECG_DP_MAX_BATCH];
 };
 
 struct native_worker {
     unsigned int id;
     int n3, tun;
-    glbx_dp_ring_t exceptions, accounting;
-    glbx_dp_tx_t tx;
+    ecg_dp_ring_t exceptions, accounting;
+    ecg_dp_tx_t tx;
     uint64_t counts[N_METRICS], exported[N_METRICS];
     /* Control thread only: transmit counters at the last drop report. */
     uint64_t reported[N_METRICS];
@@ -92,12 +92,12 @@ struct native_worker {
     uint64_t n3_volume_exported[UPF_DP_DIRECTION_COUNT][QFI_COUNT];
     struct exception_packet exception_data[RING_SIZE];
     struct usage_batch accounting_data[RING_SIZE];
-    uint8_t packets[GLBX_DP_MAX_BATCH][OGS_MAX_PKT_LEN];
+    uint8_t packets[ECG_DP_MAX_BATCH][OGS_MAX_PKT_LEN];
 };
 
 static struct {
-    glbx_dp_pool_t pool;
-    struct native_worker *workers[GLBX_DP_MAX_WORKERS];
+    ecg_dp_pool_t pool;
+    struct native_worker *workers[ECG_DP_MAX_WORKERS];
     ogs_metrics_spec_t *spec[N_METRICS];
     ogs_timer_t *timer;
     ogs_poll_t *poll;
@@ -106,7 +106,7 @@ static struct {
     ogs_pfcp_dev_t *dev;
     unsigned int count, ticks, exports, receive_batch, transmit_batch;
     bool steering_attached;
-} native = {.pool = GLBX_DP_POOL_INITIALIZER};
+} native = {.pool = ECG_DP_POOL_INITIALIZER};
 
 struct ip_view {
     const uint8_t *source, *dest;
@@ -208,7 +208,7 @@ static void enqueue_exception(struct native_worker *worker,
     struct exception_packet *packet;
     unsigned int slot;
 
-    if (!glbx_dp_ring_reserve(&worker->exceptions, RING_SIZE, &slot)) {
+    if (!ecg_dp_ring_reserve(&worker->exceptions, RING_SIZE, &slot)) {
         count[DROP]++;
         return;
     }
@@ -219,7 +219,7 @@ static void enqueue_exception(struct native_worker *worker,
     packet->direction = direction;
     packet->length = length;
     memcpy(packet->data, data, length);
-    glbx_dp_ring_publish(&worker->exceptions);
+    ecg_dp_ring_publish(&worker->exceptions);
     count[FALLBACK]++;
 }
 
@@ -231,9 +231,9 @@ static struct usage_batch *reserve_usage(struct native_worker *worker,
     unsigned int slot;
     struct usage_batch *usage;
 
-    if (!glbx_dp_ring_reserve(&worker->accounting, RING_SIZE, &slot)) {
+    if (!ecg_dp_ring_reserve(&worker->accounting, RING_SIZE, &slot)) {
         count[ACCOUNT_STALL]++;
-        glbx_dp_kick(&native.pool);
+        ecg_dp_kick(&native.pool);
         return NULL;
     }
     usage = &worker->accounting_data[slot];
@@ -283,7 +283,7 @@ static void commit_usage(struct native_worker *worker, struct usage_batch *usage
 {
     if (usage->count) {
         usage->time = ogs_time_now();
-        glbx_dp_ring_publish(&worker->accounting);
+        ecg_dp_ring_publish(&worker->accounting);
     }
 }
 
@@ -299,9 +299,9 @@ static bool same_subnet(const uint8_t *addr, const uint8_t *network,
 static void receive_n3(struct native_worker *worker,
         const upf_dp_state_t *state, uint64_t count[])
 {
-    struct mmsghdr messages[GLBX_DP_MAX_BATCH] = {0};
-    struct iovec iov[GLBX_DP_MAX_BATCH];
-    ogs_sockaddr_t peers[GLBX_DP_MAX_BATCH] = {0};
+    struct mmsghdr messages[ECG_DP_MAX_BATCH] = {0};
+    struct iovec iov[ECG_DP_MAX_BATCH];
+    ogs_sockaddr_t peers[ECG_DP_MAX_BATCH] = {0};
     struct usage_batch *usage = reserve_usage(worker, UPF_DP_UPLINK, count);
     int i, received;
     bool defer = false;
@@ -389,12 +389,12 @@ exception:
 static void transmit_n3(struct native_worker *worker, struct mmsghdr messages[],
         unsigned int size, uint64_t count[])
 {
-    glbx_dp_tx_stats_t tx = {0};
+    ecg_dp_tx_stats_t tx = {0};
     unsigned int i;
 
     if (!size)
         return;
-    glbx_dp_send_batch(&worker->tx, messages, size, &tx);
+    ecg_dp_send_batch(&worker->tx, messages, size, &tx);
     count[TX_BATCH] += tx.calls;
     count[TX_ATTEMPTS] += tx.attempts;
     count[TX_SENT] += tx.sent;
@@ -422,8 +422,8 @@ static void transmit_n3(struct native_worker *worker, struct mmsghdr messages[],
 static void receive_n6(struct native_worker *worker,
         const upf_dp_state_t *state, uint64_t count[])
 {
-    struct mmsghdr messages[GLBX_DP_MAX_BATCH] = {0};
-    struct iovec iov[GLBX_DP_MAX_BATCH];
+    struct mmsghdr messages[ECG_DP_MAX_BATCH] = {0};
+    struct iovec iov[ECG_DP_MAX_BATCH];
     struct usage_batch *usage = reserve_usage(worker, UPF_DP_DOWNLINK, count);
     unsigned int i, queued = 0;
     bool defer = false;
@@ -478,17 +478,17 @@ static void *worker_main(void *arg)
         {native.pool.shutdown, POLLIN, 0},
     };
 
-    while (!glbx_dp_stopped(&native.pool)) {
+    while (!ecg_dp_stopped(&native.pool)) {
         uint64_t count[N_METRICS] = {0};
         const upf_dp_state_t *state;
         unsigned int i;
 
-        if (glbx_dp_paused(&native.pool)) {
-            glbx_dp_idle();
+        if (ecg_dp_paused(&native.pool)) {
+            ecg_dp_idle();
             continue;
         }
-        if (glbx_dp_ring_pending(&worker->exceptions)) {
-            glbx_dp_idle();
+        if (ecg_dp_ring_pending(&worker->exceptions)) {
+            ecg_dp_idle();
             continue;
         }
         if (poll(fds, OGS_ARRAY_SIZE(fds), -1) <= 0)
@@ -497,7 +497,7 @@ static void *worker_main(void *arg)
         if (fds[2].revents & POLLIN)
             break;
 
-        if (!glbx_dp_batch_begin(&native.pool, worker->id))
+        if (!ecg_dp_batch_begin(&native.pool, worker->id))
             continue;
 
         state = native.state;
@@ -511,10 +511,10 @@ static void *worker_main(void *arg)
                 __atomic_add_fetch(&worker->counts[i], count[i], __ATOMIC_RELAXED);
         }
         if (count[FALLBACK])
-            glbx_dp_kick(&native.pool);
-        glbx_dp_batch_end(&native.pool, worker->id);
+            ecg_dp_kick(&native.pool);
+        ecg_dp_batch_end(&native.pool, worker->id);
         if (count[ACCOUNT_STALL])
-            glbx_dp_idle();
+            ecg_dp_idle();
     }
     return NULL;
 }
@@ -522,7 +522,7 @@ static void *worker_main(void *arg)
 static void drain_worker(struct native_worker *worker, unsigned int limit)
 {
     unsigned int tail;
-    unsigned int head = glbx_dp_ring_peek(&worker->accounting, &tail);
+    unsigned int head = ecg_dp_ring_peek(&worker->accounting, &tail);
     unsigned int i, j;
 
     for (; tail != head; tail++) {
@@ -545,15 +545,15 @@ static void drain_worker(struct native_worker *worker, unsigned int limit)
             }
         }
     }
-    glbx_dp_ring_release(&worker->accounting, tail);
+    ecg_dp_ring_release(&worker->accounting, tail);
 
-    head = glbx_dp_ring_peek(&worker->exceptions, &tail);
+    head = ecg_dp_ring_peek(&worker->exceptions, &tail);
     for (i = 0; tail != head && i < limit; tail++, i++) {
         const struct exception_packet *packet = &worker->exception_data[tail % RING_SIZE];
         native.exception(packet->direction == UPF_DP_UPLINK, packet->data,
                 packet->length, &packet->peer);
     }
-    glbx_dp_ring_release(&worker->exceptions, tail);
+    ecg_dp_ring_release(&worker->exceptions, tail);
 }
 
 static void drain_native_events(short when, ogs_socket_t fd, void *unused)
@@ -561,17 +561,17 @@ static void drain_native_events(short when, ogs_socket_t fd, void *unused)
     unsigned int i;
     bool more = false;
 
-    if (!glbx_dp_clear_kicks(&native.pool))
+    if (!ecg_dp_clear_kicks(&native.pool))
         return;
     for (i = 0; i < native.count; i++) {
         struct native_worker *worker = native.workers[i];
 
-        drain_worker(worker, GLBX_DP_MAX_BATCH);
-        if (glbx_dp_ring_ready(&worker->exceptions))
+        drain_worker(worker, ECG_DP_MAX_BATCH);
+        if (ecg_dp_ring_ready(&worker->exceptions))
             more = true;
     }
     if (more)
-        glbx_dp_kick(&native.pool);
+        ecg_dp_kick(&native.pool);
 }
 
 /* Takes what a counter gained since the last export, at most INT_MAX. */
@@ -676,9 +676,9 @@ static void collect_native_metrics(void *unused)
 
 int upf_native_resolve_workers(void)
 {
-    glbx_dp_io_config_t *io = &upf_self()->io;
+    ecg_dp_io_config_t *io = &upf_self()->io;
 
-    return glbx_dp_resolve_workers(&io->workers, io->cpu_affinity,
+    return ecg_dp_resolve_workers(&io->workers, io->cpu_affinity,
             io->affinity_count, "Native UPF");
 }
 
@@ -711,7 +711,7 @@ void upf_native_before_update(void)
 
     if (!native.count)
         return;
-    glbx_dp_pause(&native.pool);
+    ecg_dp_pause(&native.pool);
     for (i = 0; i < native.count; i++)
         drain_worker(native.workers[i], RING_SIZE);
 }
@@ -723,11 +723,11 @@ void upf_native_wait_transmitted(void)
 
     if (!native.count)
         return;
-    ogs_assert(glbx_dp_paused(&native.pool));
+    ogs_assert(ecg_dp_paused(&native.pool));
     deadline = ogs_get_monotonic_time() +
         ogs_time_from_msec(TRANSMIT_WAIT_MSEC);
     for (i = 0; i < native.count; i++) {
-        if (!glbx_dp_wait_transmitted(native.workers[i]->n3, deadline)) {
+        if (!ecg_dp_wait_transmitted(native.workers[i]->n3, deadline)) {
             ogs_warn("Native UPF worker %u is still transmitting after "
                     "%d ms, sending the End Marker anyway",
                     i, TRANSMIT_WAIT_MSEC);
@@ -742,19 +742,19 @@ void upf_native_after_update(void)
 
     if (!native.count)
         return;
-    ogs_assert(glbx_dp_paused(&native.pool));
+    ogs_assert(ecg_dp_paused(&native.pool));
     next = upf_dp_state_build();
     if (!next)
         ogs_error("Native UPF snapshot allocation failed, using exception forwarding until rebuild");
     upf_dp_state_free(native.state);
     native.state = next;
-    glbx_dp_resume(&native.pool);
+    ecg_dp_resume(&native.pool);
 }
 
 int upf_native_start(ogs_sock_t *const sockets[], ogs_pfcp_dev_t *dev,
         upf_native_exception_cb exception)
 {
-    const glbx_dp_io_config_t *io = &upf_self()->io;
+    const ecg_dp_io_config_t *io = &upf_self()->io;
     const char *labels[] = {"worker"};
     unsigned int i, j;
 
@@ -764,7 +764,7 @@ int upf_native_start(ogs_sock_t *const sockets[], ogs_pfcp_dev_t *dev,
     native.exports = 0;
     native.receive_batch = io->receive_batch;
     native.transmit_batch = io->transmit_batch;
-    if (glbx_dp_pool_open(&native.pool) != OGS_OK)
+    if (ecg_dp_pool_open(&native.pool) != OGS_OK)
         goto fail;
     native.poll = ogs_pollset_add(ogs_app()->pollset, OGS_POLLIN,
             native.pool.notify, drain_native_events, NULL);
@@ -784,7 +784,7 @@ int upf_native_start(ogs_sock_t *const sockets[], ogs_pfcp_dev_t *dev,
         char label[12];
         const char *values[] = {label};
 
-        status = posix_memalign((void **)&worker, GLBX_DP_CACHE_LINE,
+        status = posix_memalign((void **)&worker, ECG_DP_CACHE_LINE,
                 sizeof(*worker));
         if (status) {
             errno = status;
@@ -808,7 +808,7 @@ int upf_native_start(ogs_sock_t *const sockets[], ogs_pfcp_dev_t *dev,
         for (j = 0; j < N_METRICS; j++)
             worker->metrics[j] = ogs_metrics_inst_new(native.spec[j], 1, values);
 
-        if (glbx_dp_pool_spawn(&native.pool, i, "glbx-fwd",
+        if (ecg_dp_pool_spawn(&native.pool, i, "ecg-fwd",
                     io->affinity_count ? (int)io->cpu_affinity[i] : -1,
                     worker_main, worker) != OGS_OK)
             goto fail;
@@ -823,7 +823,7 @@ int upf_native_start(ogs_sock_t *const sockets[], ogs_pfcp_dev_t *dev,
     if (!native.state)
         goto fail;
     ogs_timer_start(native.timer, ogs_time_from_msec(ACCOUNT_INTERVAL));
-    glbx_dp_resume(&native.pool);
+    ecg_dp_resume(&native.pool);
     ogs_info("UPF native socket backend, workers %u, N3 reuseport sockets %u, "
             "N6 queues %u on %s, steering %s, receive batch %u, transmit batch %u, "
             "transmit wait %u us",
@@ -844,7 +844,7 @@ void upf_native_stop(void)
 {
     unsigned int i, j;
 
-    glbx_dp_pool_stop(&native.pool);
+    ecg_dp_pool_stop(&native.pool);
     for (i = 0; i < native.count; i++)
         drain_worker(native.workers[i], RING_SIZE);
     if (native.steering_attached) {
@@ -873,7 +873,7 @@ void upf_native_stop(void)
             native.spec[j] = NULL;
         }
     }
-    glbx_dp_pool_close(&native.pool);
+    ecg_dp_pool_close(&native.pool);
     upf_dp_state_free(native.state);
     native.state = NULL;
 }

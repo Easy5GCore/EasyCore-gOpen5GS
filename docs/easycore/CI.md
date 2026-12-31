@@ -8,7 +8,7 @@ GitHub listed all three workflow definitions as active on 2026-12-07. The reposi
 
 | Workflow | Behavior in this checkout | EasyCore-gOpen5GS considerations |
 | --- | --- | --- |
-| [`meson-ci.yml`](../../.github/workflows/meson-ci.yml) | Push and pull request workflow. Builds and tests on `ubuntu-latest` and `macos-latest`. Linux uses `mongo:8.0` and a single-queue dual-stack `glbxtun`. macOS uses MongoDB 8.0 from Homebrew and installs loopback aliases. | Both jobs reference `actions/checkout@main` and use Meson's default build type. The workflow has no dedicated native-worker, sanitizer or packaging job. |
+| [`meson-ci.yml`](../../.github/workflows/meson-ci.yml) | Push and pull request workflow. Builds and tests on `ubuntu-latest` and `macos-latest`. Linux uses `mongo:8.0` and a single-queue dual-stack `ecgtun`. macOS uses MongoDB 8.0 from Homebrew and installs loopback aliases. | Both jobs reference `actions/checkout@main` and use Meson's default build type. The workflow has no dedicated native-worker, sanitizer or packaging job. |
 | [`cifuzz.yml`](../../.github/workflows/cifuzz.yml) | Push to `main` and pull request triggers. The fuzzing job requires `github.repository == 'open5gs/open5gs'`. | OSS-Fuzz project, corpus and SARIF workflow belong to upstream. Verify fork support and data handling before proposing an EasyCore-gOpen5GS job. [OSS-Fuzz CI requirements](https://google.github.io/oss-fuzz/getting-started/continuous-integration/) |
 | [`stale.yml`](../../.github/workflows/stale.yml) | Daily schedule. The issue and pull request job requires `github.repository == 'open5gs/open5gs'`. | The inherited labels and stale policy are upstream-specific. |
 
@@ -19,7 +19,7 @@ For additional jobs, validate the runner image and dependencies against [DEVELOP
 | Job | Proposed coverage |
 | --- | --- |
 | Debug and unit tests | Compile with `meson setup ... --buildtype=debug` and `meson compile -C ...`. Run `meson test -C ... --suite unit --print-errorlogs`. The checked-in suite covers core, crypto, SCTP and focused protocol and application tests. |
-| Linux integration | Run the full Meson test selection with a disposable `glbxtun`, IPv4 and IPv6 addresses, loopback endpoints and a job-local MongoDB instance. Include EPC `attach` and 5G `registration` in the summary. Preserve the suite's serial execution requirements for shared ports and database fixtures. |
+| Linux integration | Run the full Meson test selection with a disposable `ecgtun`, IPv4 and IPv6 addresses, loopback endpoints and a job-local MongoDB instance. Include EPC `attach` and 5G `registration` in the summary. Preserve the suite's serial execution requirements for shared ports and database fixtures. |
 | Native Linux forwarding | On an isolated runner with multiqueue TUN and fixed steering support, run the one-session 32-worker coverage and ordering fixtures. Report kernel or capability limits separately. [Native test commands](../../tests/performance/README.md#check-the-32-worker-limit) |
 | Release build | Compile independently with `--buildtype=release`, stage to a job-local prefix and run unit smoke tests. This catches optimized build and link differences before a release is prepared. |
 | Memory safety | Build independently with `-Db_sanitize=address,undefined` using a compatible toolchain. Start with the unit suite and add integration when test subprocess handling and baseline findings have been verified. Include sanitizer diagnostics in the job log and track any existing findings explicitly. |

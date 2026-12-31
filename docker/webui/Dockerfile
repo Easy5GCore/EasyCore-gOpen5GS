@@ -5,9 +5,9 @@ LABEL org.opencontainers.image.authors="Sukchan Lee <acetcom@gmail.com>" \
       org.opencontainers.image.title="EasyCore-gOpen5GS" \
       org.opencontainers.image.source="https://github.com/Easy5GCore/EasyCore-gOpen5GS"
 
-COPY webui /usr/src/globex5gs/webui
+COPY webui /usr/src/easycore/webui
 
-WORKDIR /usr/src/globex5gs/webui
+WORKDIR /usr/src/easycore/webui
 RUN npm clean-install && \
     npm run build
 

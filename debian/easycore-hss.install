@@ -1,0 +1,6 @@
+usr/bin/easycore-hssd
+configs/freeDiameter/hss.* etc/easycore/freeDiameter
+configs/easycore/hss.yaml etc/easycore
+configs/easycore/tls/hss.key etc/easycore/tls
+configs/easycore/tls/hss.crt etc/easycore/tls
+configs/systemd/easycore-hssd.service lib/systemd/system

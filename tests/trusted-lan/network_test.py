@@ -16,8 +16,8 @@ import time
 
 
 V4, V6 = 0x0800, 0x86DD
-PAYLOAD = b"globex5gs experimental IP protocol"
-APPLICATION_PAYLOAD = b"globex5gs trusted LAN application"
+PAYLOAD = b"easycore experimental IP protocol"
+APPLICATION_PAYLOAD = b"easycore trusted LAN application"
 APPLICATION_PORT = 41043
 
 
@@ -115,7 +115,7 @@ def open_tun(interface):
 
 
 def exercise(blocked=False):
-    tun = open_tun("glbxtun")
+    tun = open_tun("ecgtun")
     try:
         if blocked:
             ue, lan = "10.30.100.2", "192.0.2.9"
@@ -197,7 +197,7 @@ def open_ue_tun():
 
 
 def exercise_applications():
-    core_tun = open_tun("glbxtun")
+    core_tun = open_tun("ecgtun")
     ue_tun = open_ue_tun()
     stop = threading.Event()
 

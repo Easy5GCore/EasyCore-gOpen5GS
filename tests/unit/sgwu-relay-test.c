@@ -2,7 +2,7 @@
 
 #include "sgwu/context.h"
 #include "sgwu/dataplane/relay.h"
-#include "glbx-dataplane.h"
+#include "ecg-dataplane.h"
 #include "core/abts.h"
 
 #include <poll.h>
@@ -66,8 +66,8 @@ static bool open_group(relay_lab_t *lab)
         lab->node = ogs_socknode_new(addr);
         if (!lab->node)
             return false;
-        if (glbx_dp_socket_group_open(lab->node, WORKERS, lab->workers,
-                    GLBX_DP_STEER_BY_TEID, GLBX_DP_UNSTEERABLE_BY_TEID,
+        if (ecg_dp_socket_group_open(lab->node, WORKERS, lab->workers,
+                    ECG_DP_STEER_BY_TEID, ECG_DP_UNSTEERABLE_BY_TEID,
                     "Relay test") == OGS_OK)
             return true;
         ogs_socknode_free(lab->node);
@@ -78,7 +78,7 @@ static bool open_group(relay_lab_t *lab)
 
 static bool open_lab(relay_lab_t *lab)
 {
-    glbx_dp_io_config_t *io = &sgwu_self()->io;
+    ecg_dp_io_config_t *io = &sgwu_self()->io;
     ogs_sockaddr_t pgw;
 
     memset(lab, 0, sizeof(*lab));
@@ -125,7 +125,7 @@ static bool open_lab(relay_lab_t *lab)
 static void close_lab(relay_lab_t *lab)
 {
     sgwu_native_stop();
-    glbx_dp_socket_group_close(lab->workers, WORKERS);
+    ecg_dp_socket_group_close(lab->workers, WORKERS);
     if (lab->node)
         ogs_socknode_free(lab->node);
     if (lab->teid)

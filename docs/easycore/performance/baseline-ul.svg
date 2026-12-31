@@ -964,8 +964,8 @@
 <text  x="148.88" y="311.5" >ip_local_deliver</text>
 </g>
 <g >
-<title>globex5gs-upfd (829,145,625 samples, 100.00%)</title><rect x="10.0" y="765" width="1180.0" height="15.0" fill="rgb(247,194,46)" rx="2" ry="2" />
-<text  x="13.00" y="775.5" >globex5gs-upfd</text>
+<title>easycore-upfd (829,145,625 samples, 100.00%)</title><rect x="10.0" y="765" width="1180.0" height="15.0" fill="rgb(247,194,46)" rx="2" ry="2" />
+<text  x="13.00" y="775.5" >easycore-upfd</text>
 </g>
 <g >
 <title>__netif_receive_skb_one_core (60,301,500 samples, 7.27%)</title><rect x="932.5" y="429" width="85.9" height="15.0" fill="rgb(221,77,18)" rx="2" ry="2" />

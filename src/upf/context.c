@@ -122,7 +122,7 @@ static void upf_sess_clear_ue_ip(upf_sess_t *sess)
 
 static int upf_context_prepare(void)
 {
-    glbx_dp_io_config_init(&upf_self()->io);
+    ecg_dp_io_config_init(&upf_self()->io);
     upf_self()->fixed_tun_steering = false;
     return OGS_OK;
 }
@@ -147,7 +147,7 @@ static int parse_n6_steering(const char *key, const char *value, void *data)
 static int parse_io_config(ogs_yaml_iter_t *parent)
 {
     struct n6_steering_setting steering = { false, false };
-    const glbx_dp_io_options_t options = {
+    const ecg_dp_io_options_t options = {
         .name = "UPF",
         .socket_batches = true,
         .own_key = parse_n6_steering,
@@ -155,7 +155,7 @@ static int parse_io_config(ogs_yaml_iter_t *parent)
     };
     upf_context_t *self = upf_self();
 
-    if (glbx_dp_io_config_parse(&self->io, parent, &options) != OGS_OK)
+    if (ecg_dp_io_config_parse(&self->io, parent, &options) != OGS_OK)
         return OGS_ERROR;
     if (!self->io.native && steering.seen)
         ogs_warn("The UPF socket backend ignores the native setting "

@@ -1,0 +1,21 @@
+# truncate rails logs every day at midnight, keep 14 previous logs, compress previous logs
+#
+# logfilename                         [owner:group] mode count size  when  flags [/pid_file]        [sig_num]
+@localstatedir@/log/easycore/nrf.log               644  14    *     $D0   GZ    @localstatedir@/run/easycore-nrfd/pid`
+@localstatedir@/log/easycore/scp.log               644  14    *     $D0   GZ    @localstatedir@/run/easycore-scpd/pid`
+@localstatedir@/log/easycore/sepp.log               644  14    *     $D0   GZ    @localstatedir@/run/easycore-seppd/pid`
+@localstatedir@/log/easycore/pcrf.log               644  14    *     $D0   GZ    @localstatedir@/run/easycore-pcrfd/pid`
+@localstatedir@/log/easycore/hss.log               644  14    *     $D0   GZ    @localstatedir@/run/easycore-hssd/pid`
+@localstatedir@/log/easycore/ausf.log               644  14    *     $D0   GZ    @localstatedir@/run/easycore-ausfd/pid`
+@localstatedir@/log/easycore/udm.log               644  14    *     $D0   GZ    @localstatedir@/run/easycore-udmd/pid`
+@localstatedir@/log/easycore/udr.log               644  14    *     $D0   GZ    @localstatedir@/run/easycore-udrd/pid`
+@localstatedir@/log/easycore/pcf.log               644  14    *     $D0   GZ    @localstatedir@/run/easycore-pcfd/pid`
+@localstatedir@/log/easycore/nssf.log               644  14    *     $D0   GZ    @localstatedir@/run/easycore-nssfd/pid`
+@localstatedir@/log/easycore/bsf.log               644  14    *     $D0   GZ    @localstatedir@/run/easycore-bsfd/pid`
+@localstatedir@/log/easycore/upf.log               644  14    *     $D0   GZ    @localstatedir@/run/easycore-upfd/pid`
+@localstatedir@/log/easycore/sgwc.log               644  14    *     $D0   GZ    @localstatedir@/run/easycore-sgwcd/pid`
+@localstatedir@/log/easycore/sgwu.log               644  14    *     $D0   GZ    @localstatedir@/run/easycore-sgwud/pid`
+@localstatedir@/log/easycore/smf.log               644  14    *     $D0   GZ    @localstatedir@/run/easycore-smfd/pid`
+@localstatedir@/log/easycore/mme.log               644  14    *     $D0   GZ    @localstatedir@/run/easycore-mmed/pid`
+@localstatedir@/log/easycore/amf.log               644  14    *     $D0   GZ    @localstatedir@/run/easycore-amfd/pid`
+@localstatedir@/log/easycore/eir.log               644  14    *     $D0   GZ    @localstatedir@/run/easycore-eird/pid`

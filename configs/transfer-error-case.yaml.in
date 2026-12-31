@@ -1,4 +1,4 @@
-db_uri: mongodb://localhost/globex5gs
+db_uri: mongodb://localhost/easycore
 
 logger:
 
@@ -118,7 +118,7 @@ amf:
     ciphering_order : [ NEA0, NEA1, NEA2 ]
   network_name:
     full: EasyCore-gOpen5GS
-  amf_name: globex5gs-amf0
+  amf_name: easycore-amf0
   time:
     t3512:
       value: 540     # 9 mintues * 60 = 540 seconds
@@ -163,7 +163,7 @@ amf:
     ciphering_order : [ NEA0, NEA1, NEA2 ]
   network_name:
     full: EasyCore-gOpen5GS
-  amf_name: globex5gs-amf1
+  amf_name: easycore-amf1
   time:
     t3512:
       value: 540     # 9 mintues * 60 = 540 seconds
@@ -208,10 +208,10 @@ udm:
   hnet:
     - id: 1
       scheme: 1
-      key: @build_configs_dir@/globex5gs/hnet/curve25519-1.key
+      key: @build_configs_dir@/easycore/hnet/curve25519-1.key
     - id: 2
       scheme: 2
-      key: @build_configs_dir@/globex5gs/hnet/secp256r1-2.key
+      key: @build_configs_dir@/easycore/hnet/secp256r1-2.key
   sbi:
     server:
       - address: 127.0.0.12

@@ -1,4 +1,4 @@
-Source: globex5gs
+Source: easycore
 Section: net
 Priority: optional
 Maintainer: Harald Welte <laforge@gnumonks.org>
@@ -30,7 +30,7 @@ Homepage: https://github.com/Easy5GCore/EasyCore-gOpen5GS
 Vcs-Browser: https://github.com/Easy5GCore/EasyCore-gOpen5GS
 Vcs-Git: https://github.com/Easy5GCore/EasyCore-gOpen5GS.git
 
-Package: globex5gs-common
+Package: easycore-common
 Architecture: any
 Multi-Arch: same
 Depends: ${shlibs:Depends},
@@ -42,14 +42,14 @@ Description: EasyCore-gOpen5GS 5G Core and EPC (Shared Files)
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package contains some core libraries/plugins required by the other
- binary packages such as globex5gs-{mme,sgwc,sgwu,amf,smf,upf,...}.
+ binary packages such as easycore-{mme,sgwc,sgwu,amf,smf,upf,...}.
 
-Package: globex5gs-mme
+Package: easycore-mme
 Architecture: any
 Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
-         globex5gs-common (= ${binary:Version})
+         easycore-common (= ${binary:Version})
 Description: EasyCore-gOpen5GS MME (Mobility Management Entity)
  EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
@@ -59,12 +59,12 @@ Description: EasyCore-gOpen5GS MME (Mobility Management Entity)
  network, and interfaces via S11 to the SGW-C as well as via S6a to the
  HSS.
 
-Package: globex5gs-sgwc
+Package: easycore-sgwc
 Architecture: any
 Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
-         globex5gs-common (= ${binary:Version})
+         easycore-common (= ${binary:Version})
 Description: EasyCore-gOpen5GS SGW-C (Serving Gateway - Control Plane)
  EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
@@ -73,36 +73,36 @@ Description: EasyCore-gOpen5GS SGW-C (Serving Gateway - Control Plane)
  which is situated between the MME and PGW. It implements the S11 interface
  to the MME, and the S5 interface to the SMF-C.
 
-Package: globex5gs-smf
+Package: easycore-smf
 Architecture: any
 Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
-         globex5gs-common (= ${binary:Version})
+         easycore-common (= ${binary:Version})
 Description: EasyCore-gOpen5GS SMF (Session Management Function)
  EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package provides the SMF (Session Management Function)
 
-Package: globex5gs-amf
+Package: easycore-amf
 Architecture: any
 Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
-         globex5gs-common (= ${binary:Version})
+         easycore-common (= ${binary:Version})
 Description: EasyCore-gOpen5GS AMF (Access and Mobility Management Function)
  EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package provides the AMF (Access and Mobility Management Function)
 
-Package: globex5gs-sgwu
+Package: easycore-sgwu
 Architecture: any
 Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
-         globex5gs-common (= ${binary:Version})
+         easycore-common (= ${binary:Version})
 Description: EasyCore-gOpen5GS SGW-U (Serving Gateway - User Plane)
  EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
@@ -111,7 +111,7 @@ Description: EasyCore-gOpen5GS SGW-U (Serving Gateway - User Plane)
  which is situated between the eNB and UPF. It implements the S1U interface
  to the eNB, and the S5U interface to the SMF-U.
 
-Package: globex5gs-upf
+Package: easycore-upf
 Architecture: any
 Multi-Arch: same
 Depends: ${shlibs:Depends},
@@ -120,7 +120,7 @@ Depends: ${shlibs:Depends},
          iproute2,
          python3 (>= 3.10),
          python3-yaml,
-         globex5gs-common (= ${binary:Version})
+         easycore-common (= ${binary:Version})
 Suggests: nftables, iptables
 Description: EasyCore-gOpen5GS UPF (User Plane Function)
  EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
@@ -128,12 +128,12 @@ Description: EasyCore-gOpen5GS UPF (User Plane Function)
  .
  This package provides the UPF (User Plane Function)
 
-Package: globex5gs-hss
+Package: easycore-hss
 Architecture: any
 Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
-         globex5gs-common (= ${binary:Version})
+         easycore-common (= ${binary:Version})
 Recommends:
          mongodb-org | mongodb
 Description: EasyCore-gOpen5GS HSS (Home Subscriber Server)
@@ -146,12 +146,12 @@ Description: EasyCore-gOpen5GS HSS (Home Subscriber Server)
  information, etc.  It implements the S6a interface towards the MME
  using the DIAMETER protocol.
 
-Package: globex5gs-pcrf
+Package: easycore-pcrf
 Architecture: any
 Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
-         globex5gs-common (= ${binary:Version})
+         easycore-common (= ${binary:Version})
 Recommends:
          mongodb-org | mongodb
 Description: EasyCore-gOpen5GS PCRF (Policy and Charging Rules Function)
@@ -163,72 +163,72 @@ Description: EasyCore-gOpen5GS PCRF (Policy and Charging Rules Function)
  how to account/charge related traffic.  It implements the Gx interface
  towards the SMF-C using the DIAMETER protocol.
 
-Package: globex5gs-nrf
+Package: easycore-nrf
 Architecture: any
 Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
-         globex5gs-common (= ${binary:Version})
+         easycore-common (= ${binary:Version})
 Description: EasyCore-gOpen5GS NRF (Network Repository Function)
  EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package provides the NRF (Network Repository Function)
 
-Package: globex5gs-scp
+Package: easycore-scp
 Architecture: any
 Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
-         globex5gs-common (= ${binary:Version})
+         easycore-common (= ${binary:Version})
 Description: EasyCore-gOpen5GS SCP (Network Repository Function)
  EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package provides the SCP (Service Communication Proxy)
 
-Package: globex5gs-sepp
+Package: easycore-sepp
 Architecture: any
 Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
-         globex5gs-common (= ${binary:Version})
+         easycore-common (= ${binary:Version})
 Description: EasyCore-gOpen5GS SEPP (Security Edge Protection Proxy)
  EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package provides the SEPP (Security Edge Protection Proxy)
 
-Package: globex5gs-ausf
+Package: easycore-ausf
 Architecture: any
 Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
-         globex5gs-common (= ${binary:Version})
+         easycore-common (= ${binary:Version})
 Description: EasyCore-gOpen5GS AUSF (Authentication Server Function)
  EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package provides the AUSF (Authentication Server Function)
 
-Package: globex5gs-udm
+Package: easycore-udm
 Architecture: any
 Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
-         globex5gs-common (= ${binary:Version})
+         easycore-common (= ${binary:Version})
 Description: EasyCore-gOpen5GS UDM (Unified Data Management)
  EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package provides the UDM (Unified Data Managemement)
 
-Package: globex5gs-pcf
+Package: easycore-pcf
 Architecture: any
 Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
-         globex5gs-common (= ${binary:Version})
+         easycore-common (= ${binary:Version})
 Recommends:
          mongodb-org | mongodb
 Description: EasyCore-gOpen5GS PCF (Policy Control Function)
@@ -237,36 +237,36 @@ Description: EasyCore-gOpen5GS PCF (Policy Control Function)
  .
  This package provides the PCF (Policy Control Function)
 
-Package: globex5gs-nssf
+Package: easycore-nssf
 Architecture: any
 Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
-         globex5gs-common (= ${binary:Version})
+         easycore-common (= ${binary:Version})
 Description: EasyCore-gOpen5GS NSSF (Network Slice Selection Function)
  EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package provides the NSSF (Network Slice Selection Function)
 
-Package: globex5gs-bsf
+Package: easycore-bsf
 Architecture: any
 Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
-         globex5gs-common (= ${binary:Version})
+         easycore-common (= ${binary:Version})
 Description: EasyCore-gOpen5GS BSF (Binding Support Function)
  EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package provides the BSF (Binding Support Function)
 
-Package: globex5gs-udr
+Package: easycore-udr
 Architecture: any
 Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
-         globex5gs-common (= ${binary:Version})
+         easycore-common (= ${binary:Version})
 Recommends:
          mongodb-org | mongodb
 Description: EasyCore-gOpen5GS UDR (Unified Data Repository)
@@ -275,12 +275,12 @@ Description: EasyCore-gOpen5GS UDR (Unified Data Repository)
  .
  This package provides the UDR (Unified Data Repository)
 
-Package: globex5gs-eir
+Package: easycore-eir
 Architecture: any
 Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
-         globex5gs-common (= ${binary:Version})
+         easycore-common (= ${binary:Version})
 Recommends:
          mongodb-org | mongodb
 Description: EasyCore-gOpen5GS 5G-EIR (5G Equipment Identity Register)
@@ -289,44 +289,44 @@ Description: EasyCore-gOpen5GS 5G-EIR (5G Equipment Identity Register)
  .
  This package provides the 5G-EIR (5G Equipment Identity Register)
 
-Package: globex5gs
+Package: easycore
 Architecture: any
 Multi-Arch: same
 Depends: ${misc:Depends},
-         globex5gs-common (= ${binary:Version}),
-         globex5gs-mme (= ${binary:Version}),
-         globex5gs-sgwc (= ${binary:Version}),
-         globex5gs-smf (= ${binary:Version}),
-         globex5gs-amf (= ${binary:Version}),
-         globex5gs-sgwu (= ${binary:Version}),
-         globex5gs-upf (= ${binary:Version}),
-         globex5gs-hss (= ${binary:Version}),
-         globex5gs-pcrf (= ${binary:Version}),
-         globex5gs-nrf (= ${binary:Version}),
-         globex5gs-scp (= ${binary:Version}),
-         globex5gs-sepp (= ${binary:Version}),
-         globex5gs-ausf (= ${binary:Version}),
-         globex5gs-udm (= ${binary:Version}),
-         globex5gs-pcf (= ${binary:Version}),
-         globex5gs-nssf (= ${binary:Version}),
-         globex5gs-bsf (= ${binary:Version}),
-         globex5gs-udr (= ${binary:Version})
+         easycore-common (= ${binary:Version}),
+         easycore-mme (= ${binary:Version}),
+         easycore-sgwc (= ${binary:Version}),
+         easycore-smf (= ${binary:Version}),
+         easycore-amf (= ${binary:Version}),
+         easycore-sgwu (= ${binary:Version}),
+         easycore-upf (= ${binary:Version}),
+         easycore-hss (= ${binary:Version}),
+         easycore-pcrf (= ${binary:Version}),
+         easycore-nrf (= ${binary:Version}),
+         easycore-scp (= ${binary:Version}),
+         easycore-sepp (= ${binary:Version}),
+         easycore-ausf (= ${binary:Version}),
+         easycore-udm (= ${binary:Version}),
+         easycore-pcf (= ${binary:Version}),
+         easycore-nssf (= ${binary:Version}),
+         easycore-bsf (= ${binary:Version}),
+         easycore-udr (= ${binary:Version})
 Suggests:
-         globex5gs-eir (= ${binary:Version})
+         easycore-eir (= ${binary:Version})
 Description: EasyCore-gOpen5GS 5G Core and EPC (metapackage)
  EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
- This is a metapackage that depends on all the globex5gs parts.
+ This is a metapackage that depends on all the easycore parts.
  .
- Install globex5gs-eir separately to enable optional equipment identity
+ Install easycore-eir separately to enable optional equipment identity
  checks. The AMF consumer is disabled by default (amf.eir.enabled: false).
 
-Package: globex5gs-dbg
+Package: easycore-dbg
 Architecture: any
 Multi-Arch: same
 Depends: ${misc:Depends},
-         globex5gs (= ${binary:Version})
+         easycore (= ${binary:Version})
 Description: Debug symbols for EasyCore-gOpen5GS
  EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS

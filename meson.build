@@ -15,14 +15,14 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-project('globex5gs', 'c', 'cpp',
+project('easycore', 'c', 'cpp',
     version : '2.8.0',
     license : 'AGPL-3.0-or-later',
     meson_version : '>= 0.43.0',
     default_options : [
         'warning_level=1',
         'c_std=gnu89',
-        'libdir=lib/globex5gs',
+        'libdir=lib/easycore',
     ],
 )
 
@@ -57,7 +57,7 @@ if clangtidy.found() != true
 endif
 
 meson.add_install_script(python3_exe, '-c',
-        mkdir_p, join_paths(localstatedir, 'log', 'globex5gs', 'tls'))
+        mkdir_p, join_paths(localstatedir, 'log', 'easycore', 'tls'))
 
 # Compiler flags
 if cc.get_id() == 'gcc' or cc.get_id() == 'clang'

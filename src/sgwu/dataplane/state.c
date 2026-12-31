@@ -25,7 +25,7 @@ static bool compile_tunnel(sgwu_dp_tunnel_t *entry, const sgwu_sess_t *sess,
     const ogs_gtp_node_t *node;
 
     if (pdr->sess != &sess->pfcp || !far ||
-            !glbx_dp_far_owned(&sess->pfcp, far) || roaming(pdr, far))
+            !ecg_dp_far_owned(&sess->pfcp, far) || roaming(pdr, far))
         return false;
     if (pdr->src_if == OGS_PFCP_INTERFACE_ACCESS &&
             far->dst_if == OGS_PFCP_INTERFACE_CORE)
@@ -36,7 +36,7 @@ static bool compile_tunnel(sgwu_dp_tunnel_t *entry, const sgwu_sess_t *sess,
     else
         return false;
 
-    if (!glbx_dp_pdr_gtpu_in(pdr) || pdr->qfi || pdr->qer || pdr->num_of_urr || pdr->ue_ip_addr_len ||
+    if (!ecg_dp_pdr_gtpu_in(pdr) || pdr->qfi || pdr->qer || pdr->num_of_urr || pdr->ue_ip_addr_len ||
             pdr->ipv4_framed_routes || pdr->ipv6_framed_routes ||
             pdr->sdf_filter_incomplete || ogs_list_first(&pdr->rule_list) ||
             ogs_pfcp_object_find_by_teid(pdr->f_teid.teid) != &pdr->obj)
@@ -48,7 +48,7 @@ static bool compile_tunnel(sgwu_dp_tunnel_t *entry, const sgwu_sess_t *sess,
 
     /* Workers send from the socket group the reference path would use
      * for this node. */
-    node = glbx_dp_far_gtpu_peer(far);
+    node = ecg_dp_far_gtpu_peer(far);
     if (!node || node->sock != sock)
         return false;
 
@@ -78,7 +78,7 @@ sgwu_dp_state_t *sgwu_dp_state_build(const ogs_sock_t *sock)
         goto fail;
     tunnels = calloc(count, sizeof(*tunnels));
     state->tunnels = tunnels;
-    if (!tunnels || glbx_dp_index_init(&state->teid_index, count) != OGS_OK)
+    if (!tunnels || ecg_dp_index_init(&state->teid_index, count) != OGS_OK)
         goto fail;
 
     ogs_list_for_each(&sgwu_self()->sess_list, sess) {
@@ -91,7 +91,7 @@ sgwu_dp_state_t *sgwu_dp_state_build(const ogs_sock_t *sock)
             if (!compile_tunnel(entry, sess, pdr, sock))
                 continue;
             /* The TEID hash holds one PDR per TEID, so keys are unique. */
-            glbx_dp_index_add(&state->teid_index, &entry->teid,
+            ecg_dp_index_add(&state->teid_index, &entry->teid,
                     sizeof(entry->teid), state->count++);
         }
     }
@@ -107,7 +107,7 @@ void sgwu_dp_state_free(sgwu_dp_state_t *state)
     if (!state)
         return;
     free((void *)state->tunnels);
-    glbx_dp_index_free(&state->teid_index);
+    ecg_dp_index_free(&state->teid_index);
     free(state);
 }
 
@@ -118,10 +118,10 @@ const sgwu_dp_tunnel_t *sgwu_dp_lookup_teid(const sgwu_dp_state_t *state,
 
     if (!state)
         return NULL;
-    for (entry = glbx_dp_index_first(&state->teid_index, &teid, sizeof(teid),
+    for (entry = ecg_dp_index_first(&state->teid_index, &teid, sizeof(teid),
                 &slot);
             entry != SIZE_MAX;
-            entry = glbx_dp_index_next(&state->teid_index, &slot)) {
+            entry = ecg_dp_index_next(&state->teid_index, &slot)) {
         if (state->tunnels[entry].teid == teid)
             return &state->tunnels[entry];
     }

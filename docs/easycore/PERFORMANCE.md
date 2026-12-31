@@ -24,7 +24,7 @@ Linux can batch GTP-U receive and send using `recvmmsg` and `sendmmsg`. The defa
 
 The bitrate work corrects numeric range and encoding handling and adds a configurable experimental 20 Gb/s profile. Live decoding confirmed 20 Gb/s in both directions in NAS Session-AMBR, NGAP UE-AMBR and Session-AMBR, and the N4 QER MBR. This verifies provisioning and signaling. The inherited socket UPF stores the QER values and has no per-QER bitrate shaper. [Bitrate provisioning and wire limits](BITRATES.md)
 
-The read-only `globex5gs-perfcheck` command reports CPU and NUMA topology, NIC queues and offloads, RSS, per-process affinity and sockets, TUN queues, drops, and MTU checks. Use the hardware guide before changing any driver, host tuning or hypervisor setting. [Hardware guide](HARDWARE-RECOMMENDATIONS.md) · [Accelerated backend choices](ACCELERATION.md)
+The read-only `easycore-perfcheck` command reports CPU and NUMA topology, NIC queues and offloads, RSS, per-process affinity and sockets, TUN queues, drops, and MTU checks. Use the hardware guide before changing any driver, host tuning or hypervisor setting. [Hardware guide](HARDWARE-RECOMMENDATIONS.md) · [Accelerated backend choices](ACCELERATION.md)
 
 ## Measured before and after
 
@@ -81,9 +81,9 @@ The kernel logged 38,947 UDP receive-buffer errors and 21,304 TUN transmit drops
 | GTP-U header fuzzing | The inherited seeded libFuzzer target completed 10,000 inputs with no ASan or UBSan diagnostic. This focused Clang build instrumented the parser translation unit and harness and linked the supporting release libraries. |
 | Batched multicast | The IPv4/IPv6 forwarding fixture passed. At 1,000 IPv4 inputs per phase the final build delivered 3,000/3,000 GTP-U copies to three sessions, 2,000/2,000 after one release and 999/1,000 to the last session. The one-session sender took 1.877 seconds for the burst. The N3 capture confirmed the original IPv4 and IPv6 multicast groups and the intended recipient TEIDs. This test exercises replication and session release at a low packet rate. |
 | Trusted LAN and service discovery | Separate nftables and iptables namespace fixtures passed, including original source-address verification for bidirectional dual-stack TCP and UDP. Discovery tests exercised mDNS queries, unicast replies, service announcements and withdrawal, IPv6 SSDP, and actual TCP connections to an arbitrary DNS-SD service in both families. |
-| Staged install | Meson `DESTDIR` install staged the annotated UPF YAML and `globex5gs-perfcheck`. The installed utility had mode `0755` and ran its help command. |
+| Staged install | Meson `DESTDIR` install staged the annotated UPF YAML and `easycore-perfcheck`. The installed utility had mode `0755` and ran its help command. |
 
-The stock failures were `eir-4g`, `eir-5g`, `eir-s13`, `eir-n5g`, `registration`, `vonr`, `slice`, `handover-epc`, `handover-5gc`, `transfer` and `transfer-error`. All were also in the Phase 0.6 failure set. Stock registration hit the initial SCTP connection refusal at `127.0.0.5:38412`. Handover and sustained concurrent PFCP updates remain unqualified. The ThreadSanitizer runtime aborted a minimal thread probe with an unexpected memory mapping on this guest, so no TSan result is available for the UPF. The raw suite log, generated Meson logs, and captures are private under `~/globex5gs-phase07/logs`. [Phase 0.6 regression observations](PHASE-0.6.md)
+The stock failures were `eir-4g`, `eir-5g`, `eir-s13`, `eir-n5g`, `registration`, `vonr`, `slice`, `handover-epc`, `handover-5gc`, `transfer` and `transfer-error`. All were also in the Phase 0.6 failure set. Stock registration hit the initial SCTP connection refusal at `127.0.0.5:38412`. Handover and sustained concurrent PFCP updates remain unqualified. The ThreadSanitizer runtime aborted a minimal thread probe with an unexpected memory mapping on this guest, so no TSan result is available for the UPF. The raw suite log, generated Meson logs, and captures are private under `~/easycore-phase07/logs`. [Phase 0.6 regression observations](PHASE-0.6.md)
 
 ## Acceptance status
 

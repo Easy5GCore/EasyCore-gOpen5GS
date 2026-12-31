@@ -92,7 +92,7 @@ amf_sources = files('''
     ../main.c
 '''.split())
 
-executable('globex5gs-amfd',
+executable('easycore-amfd',
     sources : amf_sources,
     c_args : '-DDEFAULT_CONFIG_FILENAME="@0@/amf.yaml"'.format(open5gs_sysconfdir),
     include_directories : srcinc,

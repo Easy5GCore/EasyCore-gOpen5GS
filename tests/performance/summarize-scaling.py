@@ -19,7 +19,7 @@ def rows(directory):
         threads = case["upf_threads"].values()
         worker_cpu = {
             thread["name"]: thread["cpu_percent"] for thread in threads
-            if thread["name"].startswith("glbx-fwd-")
+            if thread["name"].startswith("ecg-fwd-")
         }
         for direction in ("uplink", "downlink"):
             if direction not in case:

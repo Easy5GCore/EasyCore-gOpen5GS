@@ -7,10 +7,10 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 source=$(CDPATH= cd -- "$(dirname -- "$0")/../../.." && pwd)
-app=/usr/lib/node_modules/globex5gs
-unit=/etc/systemd/system/globex5gs-webui.service
-state=/var/lib/globex5gs/webui
-env_file=/etc/globex5gs/webui.env
+app=/usr/lib/node_modules/easycore
+unit=/etc/systemd/system/easycore-webui.service
+state=/var/lib/easycore/webui
+env_file=/etc/easycore/webui.env
 
 for command in node npm systemctl runuser; do
     command -v "$command" >/dev/null || {
@@ -20,13 +20,13 @@ for command in node npm systemctl runuser; do
 done
 test -f "$source/webui/package-lock.json"
 
-getent group globex5gs >/dev/null || groupadd --system globex5gs
-id -u globex5gs >/dev/null 2>&1 ||
-    useradd --system --gid globex5gs --home-dir /var/lib/globex5gs --shell /usr/sbin/nologin globex5gs
-install -d -m 0750 -o globex5gs -g globex5gs "$state"
+getent group easycore >/dev/null || groupadd --system easycore
+id -u easycore >/dev/null 2>&1 ||
+    useradd --system --gid easycore --home-dir /var/lib/easycore --shell /usr/sbin/nologin easycore
+install -d -m 0750 -o easycore -g easycore "$state"
 install -d "$(dirname -- "$app")" "$(dirname -- "$env_file")"
 
-work=$(mktemp -d "$(dirname -- "$app")/.globex5gs-webui.XXXXXX")
+work=$(mktemp -d "$(dirname -- "$app")/.easycore-webui.XXXXXX")
 was_running=false
 app_installed=false
 unit_installed=false
@@ -45,7 +45,7 @@ cleanup() {
             mv -- "$work/previous" "$app" || exit "$status"
         fi
         if [ "$was_running" = true ]; then
-            systemctl start globex5gs-webui.service || :
+            systemctl start easycore-webui.service || :
         fi
     fi
     rm -rf -- "$work"
@@ -57,8 +57,8 @@ install -d "$work/app"
 for entry in .babelrc package.json package-lock.json pages server src static; do
     cp -R -- "$source/webui/$entry" "$work/app/"
 done
-chown -R globex5gs:globex5gs "$work"
-runuser -u globex5gs -- sh -ec '
+chown -R easycore:easycore "$work"
+runuser -u easycore -- sh -ec '
     cd "$1/app"
     npm ci --ignore-scripts --cache "$1/npm-cache"
     npm run build
@@ -67,9 +67,9 @@ chown -R root:root "$work/app"
 
 if [ ! -e "$env_file" ]; then
     if command -v mongosh >/dev/null; then
-        mongosh --quiet mongodb://127.0.0.1/globex5gs "$source/docs/assets/webui/mongo-init.js"
+        mongosh --quiet mongodb://127.0.0.1/easycore "$source/docs/assets/webui/mongo-init.js"
     elif command -v mongo >/dev/null; then
-        mongo --quiet mongodb://127.0.0.1/globex5gs "$source/docs/assets/webui/mongo-init.js"
+        mongo --quiet mongodb://127.0.0.1/easycore "$source/docs/assets/webui/mongo-init.js"
     else
         echo "Install mongosh and initialize the EasyCore-gOpen5GS WebUI administrator before signing in." >&2
     fi
@@ -83,13 +83,13 @@ After=network.target mongod.service mongodb.service
 
 [Service]
 Type=exec
-User=globex5gs
-Group=globex5gs
-WorkingDirectory=/usr/lib/node_modules/globex5gs
+User=easycore
+Group=easycore
+WorkingDirectory=/usr/lib/node_modules/easycore
 Environment=NODE_ENV=production
 Environment=HOSTNAME=127.0.0.1
-Environment=GLOBEX5GS_WEBUI_ENV=/var/lib/globex5gs/webui/.env
-EnvironmentFile=-/etc/globex5gs/webui.env
+Environment=EASYCORE_WEBUI_ENV=/var/lib/easycore/webui/.env
+EnvironmentFile=-/etc/easycore/webui.env
 ExecStart=/usr/bin/env node server/index.js
 Restart=on-failure
 
@@ -102,8 +102,8 @@ if [ -L "$app" ] || { [ -e "$app" ] && [ ! -d "$app" ]; }; then
     echo "Review the existing EasyCore-gOpen5GS WebUI path before replacing it." >&2
     exit 1
 fi
-if systemctl is-active --quiet globex5gs-webui.service; then
-    systemctl stop globex5gs-webui.service
+if systemctl is-active --quiet easycore-webui.service; then
+    systemctl stop easycore-webui.service
     was_running=true
 fi
 if [ -d "$app" ]; then
@@ -118,7 +118,7 @@ fi
 
 systemctl daemon-reload
 if [ "$was_running" = true ]; then
-    systemctl start globex5gs-webui.service
+    systemctl start easycore-webui.service
 else
-    echo "Review the WebUI bind address, port and database before starting globex5gs-webui.service."
+    echo "Review the WebUI bind address, port and database before starting easycore-webui.service."
 fi

@@ -1,5 +1,0 @@
-usr/bin/globex5gs-amfd
-configs/globex5gs/amf.yaml etc/globex5gs
-configs/globex5gs/tls/amf.key etc/globex5gs/tls
-configs/globex5gs/tls/amf.crt etc/globex5gs/tls
-configs/systemd/globex5gs-amfd.service lib/systemd/system

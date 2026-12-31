@@ -1,6 +1,0 @@
-usr/bin/globex5gs-eird
-configs/freeDiameter/eir.* etc/globex5gs/freeDiameter
-configs/globex5gs/eir.yaml etc/globex5gs
-configs/globex5gs/tls/eir.key etc/globex5gs/tls
-configs/globex5gs/tls/eir.crt etc/globex5gs/tls
-configs/systemd/globex5gs-eird.service lib/systemd/system

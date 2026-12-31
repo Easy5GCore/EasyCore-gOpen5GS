@@ -1,5 +1,0 @@
-usr/bin/globex5gs-scpd
-configs/globex5gs/scp.yaml etc/globex5gs
-configs/globex5gs/tls/scp.key etc/globex5gs/tls
-configs/globex5gs/tls/scp.crt etc/globex5gs/tls
-configs/systemd/globex5gs-scpd.service lib/systemd/system

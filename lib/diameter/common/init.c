@@ -141,7 +141,7 @@ static void diam_log_func(int printlevel, const char *format, va_list ap)
         if (!strcmp(buffer, " - The certificate is expired.")) {
             ogs_error("You can renew CERT as follows:");
             ogs_error("./support/freeDiameter/make_certs.sh "
-                    "./install/etc/globex5gs/freeDiameter");
+                    "./install/etc/easycore/freeDiameter");
         }
         break;
     case FD_LOG_FATAL:

@@ -1,0 +1,5 @@
+usr/bin/easycore-scpd
+configs/easycore/scp.yaml etc/easycore
+configs/easycore/tls/scp.key etc/easycore/tls
+configs/easycore/tls/scp.crt etc/easycore/tls
+configs/systemd/easycore-scpd.service lib/systemd/system

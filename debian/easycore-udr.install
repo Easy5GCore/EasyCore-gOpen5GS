@@ -1,0 +1,5 @@
+usr/bin/easycore-udrd
+configs/easycore/udr.yaml etc/easycore
+configs/easycore/tls/udr.key etc/easycore/tls
+configs/easycore/tls/udr.crt etc/easycore/tls
+configs/systemd/easycore-udrd.service lib/systemd/system

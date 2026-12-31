@@ -1,4 +1,4 @@
-db_uri: mongodb://localhost/globex5gs
+db_uri: mongodb://localhost/easycore
 
 logger:
 
@@ -168,7 +168,7 @@ amf:
     ciphering_order : [ NEA0, NEA1, NEA2 ]
   network_name:
     full: EasyCore-gOpen5GS
-  amf_name: globex5gs-amf0
+  amf_name: easycore-amf0
   time:
     t3512:
       value: 540     # 9 mintues * 60 = 540 seconds

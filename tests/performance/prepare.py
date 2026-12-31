@@ -10,7 +10,7 @@ import subprocess
 
 AMBR_OVERRIDE = """
         {
-            const char *configured = getenv("GLOBEX5GS_PERF_AMBR_GBPS");
+            const char *configured = getenv("EASYCORE_PERF_AMBR_GBPS");
 
             if (configured && *configured) {
                 const char *paths[] = {
@@ -41,8 +41,8 @@ AMBR_OVERRIDE = """
 
 ADAPTER = """
     {
-        const char *ready = getenv("GLOBEX5GS_PERF_READY");
-        const char *done = getenv("GLOBEX5GS_PERF_DONE");
+        const char *ready = getenv("EASYCORE_PERF_READY");
+        const char *done = getenv("EASYCORE_PERF_DONE");
         struct sockaddr_in local;
         socklen_t length = sizeof(local);
         char ue[INET_ADDRSTRLEN], gnb[INET_ADDRSTRLEN], upf[INET_ADDRSTRLEN];
@@ -77,8 +77,8 @@ ADAPTER = """
 # generator replaces the eNB S1-U socket. QFI 0 selects the plain G-PDU header.
 EPC_ADAPTER = """
     {
-        const char *ready = getenv("GLOBEX5GS_PERF_READY");
-        const char *done = getenv("GLOBEX5GS_PERF_DONE");
+        const char *ready = getenv("EASYCORE_PERF_READY");
+        const char *done = getenv("EASYCORE_PERF_DONE");
         struct sockaddr_in local;
         socklen_t length = sizeof(local);
         char ue[INET_ADDRSTRLEN], enb[INET_ADDRSTRLEN], sgwu[INET_ADDRSTRLEN];

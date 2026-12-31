@@ -280,7 +280,7 @@ static void parse_config_logger_file(ogs_yaml_iter_t *logger_iter,
 
     /* Legacy format:
      *   logger:
-     *     file: /var/log/globex5gs/mme.log */
+     *     file: /var/log/easycore/mme.log */
     if (!strcmp(logger_key, "file") && ogs_yaml_iter_has_value(logger_iter)) {
         ogs_app()->logger.file = ogs_yaml_iter_value(logger_iter);
 
@@ -301,7 +301,7 @@ static void parse_config_logger_file(ogs_yaml_iter_t *logger_iter,
      *     default:
      *       timestamp: false
      *     file:
-     *       path: /var/log/globex5gs/mme.log
+     *       path: /var/log/easycore/mme.log
      *       timestamp: true */
     ogs_yaml_iter_recurse(logger_iter, &iter);
     while (ogs_yaml_iter_next(&iter)) {

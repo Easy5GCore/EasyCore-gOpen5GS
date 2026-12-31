@@ -1,9 +1,0 @@
-usr/bin/globex5gs-dbctl
-usr/lib/*/globex5gs/libogs*.so*
-usr/lib/*/globex5gs/libfd*.so*
-usr/lib/*/globex5gs/freeDiameter/*.fdx
-usr/lib/*/globex5gs/lib*prom*.so*
-configs/globex5gs/tls/ca.crt /etc/globex5gs/tls
-configs/logrotate/globex5gs /etc/logrotate.d
-usr/lib/sysctl.d/90-globex5gs-forwarding.conf
-usr/lib/globex5gs/apply-forwarding.sh

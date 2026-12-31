@@ -83,10 +83,10 @@ jobs:
     steps:
     - name: Configure the EasyCore-gOpen5GS TUN interface
       run: |
-          sudo ip tuntap add name glbxtun mode tun user "$(id -u)"
-          sudo ip addr add 10.30.100.1/22 dev glbxtun
-          sudo ip addr add 2001:db8:cafe::1/48 dev glbxtun
-          sudo ip link set glbxtun up
+          sudo ip tuntap add name ecgtun mode tun user "$(id -u)"
+          sudo ip addr add 10.30.100.1/22 dev ecgtun
+          sudo ip addr add 2001:db8:cafe::1/48 dev ecgtun
+          sudo ip link set ecgtun up
     - name: Install the dependencies for building the source code.
       run: |
           sudo apt update

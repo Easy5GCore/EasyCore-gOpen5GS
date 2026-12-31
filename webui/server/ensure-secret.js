@@ -2,7 +2,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const path = require('path');
 
-const envPath = process.env.GLOBEX5GS_WEBUI_ENV || path.join(__dirname, '../.env');
+const envPath = process.env.EASYCORE_WEBUI_ENV || path.join(__dirname, '../.env');
 
 // SECRET_KEY signs the session cookie and JWT_SECRET_KEY signs the bearer
 // token that /api/db accepts, so .env must not be readable by other local

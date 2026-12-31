@@ -25,7 +25,7 @@ if [ -n "${container:-}" ] || [ -f /.dockerenv ] || [ -f /run/.containerenv ] ||
     exit 0
 fi
 
-name=90-globex5gs-forwarding.conf
+name=90-easycore-forwarding.conf
 
 install_services() {
     generated=$1
@@ -43,13 +43,13 @@ install_services() {
         unit_dir=/usr/lib/systemd/system
     fi
 
-    printf '%s\n' 'g globex5gs -' 'u globex5gs - "EasyCore-gOpen5GS core" /nonexistent' | systemd-sysusers -
-    install -d -m 0750 -o globex5gs -g globex5gs "$log_dir" "$log_dir/tls"
+    printf '%s\n' 'g easycore -' 'u easycore - "EasyCore-gOpen5GS core" /nonexistent' | systemd-sysusers -
+    install -d -m 0750 -o easycore -g easycore "$log_dir" "$log_dir/tls"
     (umask 022; mkdir -p "$unit_dir" /usr/lib/systemd/network)
-    install -m 0644 "$generated"/globex5gs-*.service "$unit_dir/"
-    install -m 0644 "$generated"/99-globex5gs.netdev "$generated"/99-globex5gs.network \
+    install -m 0644 "$generated"/easycore-*.service "$unit_dir/"
+    install -m 0644 "$generated"/99-easycore.netdev "$generated"/99-easycore.network \
         /usr/lib/systemd/network/
-    message 'Installed EasyCore-gOpen5GS units and glbxtun network definitions.'
+    message 'Installed EasyCore-gOpen5GS units and ecgtun network definitions.'
 }
 
 case $#:${1:-} in

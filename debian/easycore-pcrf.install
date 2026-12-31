@@ -1,0 +1,6 @@
+usr/bin/easycore-pcrfd
+configs/freeDiameter/pcrf.* etc/easycore/freeDiameter
+configs/easycore/pcrf.yaml etc/easycore
+configs/easycore/tls/pcrf.key etc/easycore/tls
+configs/easycore/tls/pcrf.crt etc/easycore/tls
+configs/systemd/easycore-pcrfd.service lib/systemd/system

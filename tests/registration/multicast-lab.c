@@ -65,7 +65,7 @@ static bool proxy_source_on_tun(int family, const uint8_t *source)
     if (getifaddrs(&list) < 0)
         return false;
     for (entry = list; entry; entry = entry->ifa_next) {
-        if (strcmp(entry->ifa_name, "glbxtun") || !entry->ifa_addr ||
+        if (strcmp(entry->ifa_name, "ecgtun") || !entry->ifa_addr ||
                 entry->ifa_addr->sa_family != family)
             continue;
         if (family == AF_INET6) {

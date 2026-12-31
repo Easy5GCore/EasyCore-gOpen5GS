@@ -6,12 +6,12 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 
-unit=/etc/systemd/system/globex5gs-webui.service
+unit=/etc/systemd/system/easycore-webui.service
 if [ -e "$unit" ]; then
-    systemctl disable --now globex5gs-webui.service
+    systemctl disable --now easycore-webui.service
     rm -f -- "$unit"
     systemctl daemon-reload
 fi
 
 # Keep administrator configuration, secrets and MongoDB contents.
-rm -rf -- /usr/lib/node_modules/globex5gs
+rm -rf -- /usr/lib/node_modules/easycore
