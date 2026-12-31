@@ -1,5 +1,12 @@
 # Globex5GS changelog
 
+## Unreleased · S2a trusted WLAN · 2026-12-31
+
+- The SMF accepts GTP-based S2a from a TWAN (Hotspot 2.0 TWAG) next to S2b. A Create Session Request with RAT type WLAN and the S2a-U TWAN F-TEID (bearer context instance 6) is an S2a session. Its response carries the S2a interface types at the TS 29.274 instances: PGW S2a GTP-C (36) at instance 1, S2a-U PGW (37) at bearer instance 5. In transparent single-connection mode it also carries the Trusted WLAN IPv4 Parameters. S6b and Gx are those of S2b, with AN-Trusted `TRUSTED`. The S2b path is unchanged, byte for byte. [Guide](../_docs/guide/06-s2a-trusted-wlan.md)
+- One UE can hold an S2b and an S2a session for the same APN. A Create Session Request replaces only a session of its own access. An S2a session without the Handover Indication leaves the UE's E-UTRAN session in place.
+- Added `smf.s2a`, the `smf.s2b` peer options for TWAN nodes, off by default. A TWAN's restart or path failure releases only its S2a sessions.
+- The SMF's `/pdu-info` reports `access` (`S2b` or `S2a`) for WLAN sessions.
+
 ## Unreleased · S2b peers · 2026-12-28
 
 - Added opt-in handling of several ePDG nodes in the SMF, under `smf.s2b`, off by default. With `replace_cross_peer`, a WLAN attach through another ePDG node, or through a restarted one, releases the old session only after the new session's Gx CCR-I. The old session gets its PFCP deletion, Gx CCR-T and S6b STR, with nothing sent on S2b. The PCRF keeps the P-CSCF's Rx sessions when the UE address stays the same. With `peer_restart_cleanup`, a new Restart Counter from an ePDG releases its earlier sessions. With `path_failure_hold`, the SMF sends Echo Requests to ePDG nodes and releases the sessions of a node that stays unreachable. [Guide](../_docs/guide/05-s2b-peer-handling.md)

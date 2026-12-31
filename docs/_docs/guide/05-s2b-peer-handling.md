@@ -21,8 +21,10 @@ PCRF and the AAA. Three SMF options, all off by default, handle that:
 Each release is local. It sends the PFCP Session Deletion, then the Gx
 CCR-T (and the Gy CCR-T) and the S6b STR. It sends nothing on S2b.
 
-Only S2b sessions are concerned: EPC sessions over GTPv2 with RAT type WLAN.
-S2b peers are the GTP-C nodes that created them. S5/S8 and 5GC sessions,
+Only S2b sessions are concerned: EPC sessions over GTPv2 with RAT type WLAN
+and the S2b-U ePDG F-TEID. S2b peers are the GTP-C nodes that created them.
+S2a sessions from a TWAN (trusted WLAN) have the same options of their own
+under `smf.s2a` ([S2a](06-s2a-trusted-wlan.md)). S5/S8 and 5GC sessions,
 and the SGW-C peers, keep the stock behaviour. With the three options off,
 the SMF behaves as before.
 
@@ -51,7 +53,7 @@ S2b peers: replace_cross_peer [true] peer_restart_cleanup [true] path_failure_ho
 ---
 
 A Create Session Request collides with an existing session when the IMSI,
-APN and RAT type (WLAN) match. The stock SMF dropped the old context at once.
+APN, RAT type (WLAN) and access (S2b) match. The stock SMF dropped the old context at once.
 It sent no PFCP Session Deletion, no Gx CCR-T and no S6b STR, so the UPF,
 PCRF and AAA sessions stayed behind. With `replace_cross_peer`, an old
 session that is established and came from another ePDG (or from the same
