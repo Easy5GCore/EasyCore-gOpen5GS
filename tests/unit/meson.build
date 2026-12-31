@@ -95,6 +95,15 @@ testunit_smf_exe = executable('smf-unit',
 
 test('smf-unit', testunit_smf_exe, is_parallel : false, suite: 'unit')
 
+# HSS SWx EAP-AKA' key derivation links libhss alone; no database.
+testunit_hss_exe = executable('hss-unit',
+    sources : files('hss-abts-main.c', 'hss-swx-test.c'),
+    c_args : testunit_core_cc_flags,
+    include_directories : [srcinc, include_directories('../../src/hss')],
+    dependencies : [libhss_dep])
+
+test('hss-unit', testunit_hss_exe, is_parallel : false, suite: 'unit')
+
 # UDM N13 request-boundary tests link libudm alone.
 testunit_udm_exe = executable('udm-unit',
     sources : files('udm-abts-main.c', 'udm-auth-test.c'),

@@ -32,6 +32,7 @@ abts_suite *test_s2a(abts_suite *suite);
 #define TEST_NON3GPP_CONFIG "non3gpp-s2a.yaml"
 #else
 abts_suite *test_epdg(abts_suite *suite);
+abts_suite *test_swx(abts_suite *suite);
 #define TEST_NON3GPP_CONFIG "non3gpp.yaml"
 #endif
 
@@ -44,6 +45,7 @@ const struct testlist {
     {test_s2a},
 #else
     {test_epdg},
+    {test_swx},
 #endif
     {NULL},
 };

@@ -30,6 +30,7 @@ testapp_non3gpp_common_sources = files('''
 
 testapp_non3gpp_sources = testapp_non3gpp_common_sources + files('''
     epdg-test.c
+    swx-test.c
 '''.split())
 
 testapp_non3gpp_exe = executable('non3gpp',
