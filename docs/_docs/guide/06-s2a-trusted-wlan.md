@@ -86,7 +86,38 @@ of `UNTRUSTED` (1).
 The SMF's `/pdu-info` reports `"access": "S2a"` or `"access": "S2b"` for
 WLAN sessions.
 
-## 6. TWAN peers
+## 6. Releases and bearers towards the TWAN
+---
+
+What the SMF sends to the TWAN on S2a:
+
+| Message | When | If the TWAN never answers |
+|---|---|---|
+| Delete Session Response | answer to the TWAN's Delete Session Request | - |
+| Delete Bearer Request, Linked EBI (whole PDN connection) | handover to E-UTRAN (Handover Indication on S5/S8), GTP-U Error Indication from the TWAN on the default bearer, UPF restart | after the GTP-C retries the session is released locally: PFCP deletion, Gx CCR-T, S6b STR |
+| Delete Bearer Request, EPS Bearer ID (dedicated bearer) | Gx Charging-Rule-Remove (for example at the end of an Rx session), GTP-U Error Indication on that bearer | the bearer is removed from the UPF |
+| Create Bearer Request | Gx Charging-Rule-Install (PCC rule, Rx) | the bearer is removed from the UPF; the PDN connection stays on its default bearer. The PCRF is not told. |
+| Update Bearer Request | Gx QoS change of a bearer | logged only |
+
+The retries are `N3` = 3 every `T3` = `time.message.duration` / 4
+(2.5 s by default): the SMF gives up about 7.5 s after the first request.
+
+```
+[<imsi>] No Delete Bearer Response
+[<imsi>] No Create Bearer Response
+```
+
+Releases under `smf.s2a` (replace, TWAN restart, path failure) send
+nothing on S2a.
+
+The APN-AMBR of the Create Session Request is only a starting value: the
+PCRF's APN-AMBR from the Gx CCA replaces it, goes back in the Create Session
+Response and sets the session QER at the UPF. A request with an APN-AMBR of
+0 and no APN-AMBR from the PCRF gets no QER, so no rate limit. The PDN Type
+IE is not read (the PAA gives the PDN type), and the Serving Network is
+taken as given, without checks beyond its length.
+
+## 7. TWAN peers
 ---
 
 `smf.s2a` takes the options of `smf.s2b`
@@ -111,7 +142,7 @@ S2a GTP-C path to [<TWAN>] still down after [60 s] : [3] session(s) released loc
 A TWAN's restart or path failure releases only its S2a sessions. An ePDG's
 releases only its S2b sessions.
 
-## 7. What the TWAN must send
+## 8. What the TWAN must send
 ---
 
 TS 29.274 Table 7.2.1-1 and 7.2.1-2, as the SMF reads them:
@@ -127,7 +158,7 @@ TS 29.274 Table 7.2.1-1 and 7.2.1-2, as the SMF reads them:
 - A PGW-initiated release is a Delete Bearer Request with the Linked EBI
   (TS 29.274 7.2.9.2), which the TWAN answers.
 
-## 8. Tests
+## 9. Tests
 ---
 
 - `tests/unit/smf-s2a-test.c` (`meson test smf-unit`), no database: the
@@ -140,4 +171,5 @@ TS 29.274 Table 7.2.1-1 and 7.2.1-2, as the SMF reads them:
   (`tests/non3gpp/twag-frame.h`). It covers the attach and its response
   IEs, a ping through the TWAN's GTP-U F-TEID, the detach, an S2b and an S2a
   session of one UE for one APN in both orders, a TWAN restart and a TWAN
-  path failure next to an ePDG session that stays.
+  path failure next to an ePDG session that stays, a Delete Bearer Request
+  and a Create Bearer Request the TWAN never answers.

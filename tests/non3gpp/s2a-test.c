@@ -67,7 +67,10 @@ static void peer_close(peer_t *peer)
         ogs_gtp_node_remove_all(&twan_gnode_list);
 }
 
-static test_ue_t *ue_add(abts_case *tc, const char *msin)
+/* A subscriber with the APNs of new_doc (test_db_new_non3gpp() and
+ * test_db_new_session() both have "internet") */
+static test_ue_t *ue_add_doc(abts_case *tc, const char *msin,
+        bson_t *(*new_doc)(test_ue_t *test_ue))
 {
     ogs_nas_5gs_mobile_identity_suci_t mobile_identity_suci;
     test_ue_t *test_ue = NULL;
@@ -89,11 +92,16 @@ static test_ue_t *ue_add(abts_case *tc, const char *msin)
     test_ue->k_string = "465b5ce8b199b49faa5f0a2ee238a6bc";
     test_ue->opc_string = "e8ed289deba952e4283b54e88e6183ca";
 
-    doc = test_db_new_non3gpp(test_ue);
+    doc = new_doc(test_ue);
     ABTS_PTR_NOTNULL(tc, doc);
     ABTS_INT_EQUAL(tc, OGS_OK, test_db_insert_ue(test_ue, doc));
 
     return test_ue;
+}
+
+static test_ue_t *ue_add(abts_case *tc, const char *msin)
+{
+    return ue_add_doc(tc, msin, test_db_new_non3gpp);
 }
 
 static void ue_remove(abts_case *tc, test_ue_t *test_ue)
@@ -122,7 +130,7 @@ static int twan_send_create_session_request(
     ogs_assert(bearer);
 
     len = test_twag_csr_payload(body, sizeof(body), sess->test_ue->imsi,
-            test_echo_peer_recovery, sess->epdg_s2b_c_teid,
+            sess->apn, test_echo_peer_recovery, sess->epdg_s2b_c_teid,
             bearer->enb_s1u_teid, TEST_TWAG_IPV4);
 
     pkbuf = ogs_pkbuf_alloc(NULL, OGS_TLV_MAX_HEADROOM + len);
@@ -243,6 +251,14 @@ static void twan_recv_create_session_response(abts_case *tc,
         ABTS_TRUE(tc, memcmp(v + 1, &addr, OGS_IPV4_LEN) == 0);
     }
 
+    /* The TWAG's APN-AMBR 0/0 is replaced by the PCRF's (Gx CCA) */
+    v = test_gtp2_ie_find(ies, len, OGS_GTP2_AMBR_TYPE, 0, &l);
+    ABTS_TRUE(tc, v && l == 8);
+    if (v && l == 8) {
+        ABTS_TRUE(tc, v[0] | v[1] | v[2] | v[3]);
+        ABTS_TRUE(tc, v[4] | v[5] | v[6] | v[7]);
+    }
+
     v = test_gtp2_ie_find(ies, len, OGS_GTP2_PAA_TYPE, 0, &l);
     ABTS_TRUE(tc, v && l == OGS_PAA_IPV4_LEN);
     if (v && l == OGS_PAA_IPV4_LEN) {
@@ -266,13 +282,13 @@ static void twan_recv_create_session_response(abts_case *tc,
 }
 
 /* WLAN attach through the TWAN: SWx, then the TWAG's Create Session */
-static test_sess_t *twan_attach(abts_case *tc, test_ue_t *test_ue,
-        peer_t *twan)
+static test_sess_t *twan_attach_apn(abts_case *tc, test_ue_t *test_ue,
+        peer_t *twan, char *apn)
 {
     test_sess_t *sess = NULL;
     ogs_pkbuf_t *recvbuf = NULL;
 
-    sess = test_sess_add_by_apn(test_ue, "internet", OGS_GTP2_RAT_TYPE_WLAN);
+    sess = test_sess_add_by_apn(test_ue, apn, OGS_GTP2_RAT_TYPE_WLAN);
     ogs_assert(sess);
     OGS_SETUP_GTP_NODE(sess, twan->gnode);
 
@@ -287,6 +303,12 @@ static test_sess_t *twan_attach(abts_case *tc, test_ue_t *test_ue,
     ABTS_TRUE(tc, sess->ue_ip.ipv4);
 
     return sess;
+}
+
+static test_sess_t *twan_attach(abts_case *tc, test_ue_t *test_ue,
+        peer_t *twan)
+{
+    return twan_attach_apn(tc, test_ue, twan, (char *)"internet");
 }
 
 /* WLAN attach through the ePDG, same APN as the TWAN's */
@@ -578,6 +600,162 @@ static void test4_func(abts_case *tc, void *data)
     peer_close(&epdg);
 }
 
+/*
+ * A bearer request to the TWAN: its type, the TWAN's S2a GTP-C TEID and
+ * the Linked EBI; the TWAG answers neither (it is left unanswered here).
+ */
+static void check_bearer_request(abts_case *tc, test_sess_t *sess,
+        ogs_pkbuf_t *pkbuf, uint8_t type)
+{
+    uint8_t *ies = (uint8_t *)pkbuf->data + TEST_GTP2_HEADER_LEN;
+    int len = pkbuf->len - TEST_GTP2_HEADER_LEN;
+    uint8_t *v = NULL;
+    uint32_t teid;
+    int l = 0;
+
+    ABTS_TRUE(tc, len > 0);
+    ABTS_INT_EQUAL(tc, type, ((uint8_t *)pkbuf->data)[1]);
+    memcpy(&teid, (uint8_t *)pkbuf->data + 4, 4);
+    ABTS_INT_EQUAL(tc, sess->epdg_s2b_c_teid, be32toh(teid));
+
+    v = test_gtp2_ie_find(ies, len, OGS_GTP2_EBI_TYPE, 0, &l);
+    ABTS_TRUE(tc, v && l == 1 && v[0] == 5);
+}
+
+/*
+ * The SMF releases the PDN connection (a GTP-U Error Indication from the
+ * TWAN on the default bearer, TS 23.007) with a Delete Bearer Request,
+ * Linked EBI 5, that the TWAN never answers: the session is released
+ * locally (PFCP, Gx, S6b STR) after the GTP-C retries.
+ */
+static void test5_func(abts_case *tc, void *data)
+{
+    peer_t twan;
+    test_ue_t *test_ue = NULL;
+    test_sess_t *sess = NULL;
+    test_bearer_t *bearer = NULL;
+    ogs_pkbuf_t *recvbuf = NULL;
+    ogs_time_t deadline;
+    char sid[128];
+    int requests = 0;
+
+    peer_open(&twan, true);
+    test_ue = ue_add(tc, "1032548691");
+    test_s6b_events_reset();
+
+    sess = twan_attach(tc, test_ue, &twan);
+    last_aar_sid(sid, sizeof(sid));
+    ping(tc, &twan, sess);
+
+    bearer = test_bearer_find_by_sess_ebi(sess, 5);
+    ogs_assert(bearer);
+    ABTS_INT_EQUAL(tc, OGS_OK,
+            test_gtpu_send_error_indication(twan.u, bearer));
+
+    deadline = ogs_get_monotonic_time() + ogs_time_from_sec(40);
+    while (ogs_get_monotonic_time() < deadline &&
+            s6b_event_index('S', sid) < 0) {
+        recvbuf = test_epdg_read_timeout(twan.c, 200);
+        if (!recvbuf)
+            continue;
+        check_bearer_request(tc, sess, recvbuf,
+                OGS_GTP2_DELETE_BEARER_REQUEST_TYPE);
+        requests++;
+        ogs_pkbuf_free(recvbuf);
+    }
+    ABTS_TRUE(tc, s6b_event_index('S', sid) >= 0);
+    ABTS_TRUE(tc, requests >= 1);
+
+    /* No user plane left: the UPF answers the old TEID with an Error
+     * Indication, never with the ping's reply */
+    ABTS_INT_EQUAL(tc, OGS_OK,
+            test_gtpu_send_ping(twan.u, bearer, TEST_PING_IPV4));
+    recvbuf = test_epdg_read_timeout(twan.u, 1000);
+    if (recvbuf) {
+        ABTS_INT_EQUAL(tc, OGS_GTPU_MSGTYPE_ERR_IND,
+                ((uint8_t *)recvbuf->data)[1]);
+        ogs_pkbuf_free(recvbuf);
+    }
+
+    ue_remove(tc, test_ue);
+    peer_close(&twan);
+}
+
+/*
+ * A dedicated bearer from a PCC rule (test_db_new_session(), APN ims): the
+ * Create Bearer Request carries the S2a-U PGW F-TEID at instance 5 (type
+ * 37). The TWAN never answers it: after the GTP-C retries the SMF removes
+ * the bearer from the UPF ("No Create Bearer Response") and the PDN
+ * connection stays on its default bearer.
+ */
+static void test6_func(abts_case *tc, void *data)
+{
+    peer_t twan;
+    test_ue_t *test_ue = NULL;
+    test_sess_t *sess = NULL;
+    ogs_pkbuf_t *recvbuf = NULL;
+    ogs_time_t deadline;
+    uint8_t *bc = NULL, *v = NULL, interface_type;
+    uint32_t teid, ipv4;
+    char sid[128];
+    int bc_len = 0, l = 0, requests = 0;
+
+    peer_open(&twan, true);
+    test_ue = ue_add_doc(tc, "1032548691", test_db_new_session);
+    test_s6b_events_reset();
+
+    sess = twan_attach_apn(tc, test_ue, &twan, (char *)"ims");
+    last_aar_sid(sid, sizeof(sid));
+
+    recvbuf = test_epdg_read_timeout(twan.c, 5000);
+    ABTS_PTR_NOTNULL(tc, recvbuf);
+    if (recvbuf) {
+        check_bearer_request(tc, sess, recvbuf,
+                OGS_GTP2_CREATE_BEARER_REQUEST_TYPE);
+        bc = test_gtp2_ie_find(
+                (uint8_t *)recvbuf->data + TEST_GTP2_HEADER_LEN,
+                recvbuf->len - TEST_GTP2_HEADER_LEN,
+                OGS_GTP2_BEARER_CONTEXT_TYPE, 0, &bc_len);
+        ABTS_PTR_NOTNULL(tc, bc);
+        if (bc) {
+            v = test_gtp2_ie_find(bc, bc_len, OGS_GTP2_F_TEID_TYPE, 5, &l);
+            ABTS_TRUE(tc, test_gtp2_f_teid_read(
+                        v, l, &interface_type, &teid, &ipv4));
+            ABTS_INT_EQUAL(tc, OGS_GTP2_F_TEID_S2A_PGW_GTP_U, interface_type);
+            ABTS_PTR_EQUAL(tc, NULL, test_gtp2_ie_find(bc, bc_len,
+                        OGS_GTP2_F_TEID_TYPE, 1, NULL));
+            ABTS_PTR_NOTNULL(tc, test_gtp2_ie_find(bc, bc_len,
+                        OGS_GTP2_BEARER_TFT_TYPE, 0, NULL));
+        }
+        requests++;
+        ogs_pkbuf_free(recvbuf);
+    }
+
+    /* Retransmissions of that request only, until the SMF gives up */
+    deadline = ogs_get_monotonic_time() + ogs_time_from_sec(40);
+    while (ogs_get_monotonic_time() < deadline) {
+        recvbuf = test_epdg_read_timeout(twan.c, 6000);
+        if (!recvbuf)
+            break;
+        check_bearer_request(tc, sess, recvbuf,
+                OGS_GTP2_CREATE_BEARER_REQUEST_TYPE);
+        requests++;
+        ogs_pkbuf_free(recvbuf);
+    }
+    ABTS_TRUE(tc, ogs_get_monotonic_time() < deadline);
+    ABTS_TRUE(tc, requests > 1);
+
+    /* The PDN connection is still up */
+    ABTS_INT_EQUAL(tc, 0, test_s6b_events_count('S'));
+    ping(tc, &twan, sess);
+
+    detach(tc, &twan, sess, true);
+    ABTS_TRUE(tc, wait_str(tc, &twan, NULL, sid, 5000) >= 0);
+
+    ue_remove(tc, test_ue);
+    peer_close(&twan);
+}
+
 abts_suite *test_s2a(abts_suite *suite)
 {
     suite = ADD_SUITE(suite)
@@ -587,6 +765,8 @@ abts_suite *test_s2a(abts_suite *suite)
     abts_run_test(suite, test2_func, (void *)"twan first");
     abts_run_test(suite, test3_func, NULL);
     abts_run_test(suite, test4_func, NULL);
+    abts_run_test(suite, test5_func, NULL);
+    abts_run_test(suite, test6_func, NULL);
 
     return suite;
 }

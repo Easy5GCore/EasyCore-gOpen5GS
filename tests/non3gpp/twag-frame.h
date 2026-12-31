@@ -18,7 +18,8 @@
  *   type 34 S2a-U TWAN, Bearer QoS QCI 9), MSISDN.
  *
  * The Delete Session Request carries the Linked EBI 5 alone. Tests patch
- * the IMSI, Recovery, TEIDs and addresses with test_twag_csr_payload().
+ * the IMSI, APN, Recovery, TEIDs and addresses with
+ * test_twag_csr_payload().
  */
 
 #ifndef TEST_TWAG_FRAME_H
@@ -97,47 +98,70 @@ static inline void test_gtp2_f_teid_patch(uint8_t *v,
 }
 
 /*
- * The TWAG's Create Session Request body (without the header) for imsi,
- * with its Recovery, TEIDs and TWAN address. Returns the length.
+ * The TWAG's Create Session Request body (without the header) for imsi and
+ * apn (NULL: the frame's own), with its Recovery, TEIDs and TWAN address.
+ * Returns the length.
  */
 static inline int test_twag_csr_payload(uint8_t *out, int out_len,
-        const char *imsi, uint8_t recovery,
+        const char *imsi, const char *apn, uint8_t recovery,
         uint32_t c_teid, uint32_t u_teid, const char *ipv4)
 {
     uint8_t frame[256];
     uint8_t *body = frame + TEST_GTP2_HEADER_LEN;
     uint8_t *v = NULL;
-    int len, body_len, l, imsi_len = 0;
+    int len, body_len, l, pos, n, imsi_len = 0;
 
     len = strlen(TEST_TWAG_CSR_HEX) / 2;
     ogs_assert(len <= (int)sizeof(frame));
     ogs_ascii_to_hex((char *)TEST_TWAG_CSR_HEX,
             strlen(TEST_TWAG_CSR_HEX), frame, sizeof(frame));
     body_len = len - TEST_GTP2_HEADER_LEN;
-    ogs_assert(body_len <= out_len);
 
-    v = test_gtp2_ie_find(body, body_len, OGS_GTP2_IMSI_TYPE, 0, &l);
+    /* The IEs in their order, the APN re-encoded */
+    pos = n = 0;
+    while (pos + TEST_GTP2_IE_HDR_LEN <= body_len) {
+        l = (body[pos+1] << 8) | body[pos+2];
+        ogs_assert(pos + TEST_GTP2_IE_HDR_LEN + l <= body_len);
+        if (body[pos] == OGS_GTP2_APN_TYPE && apn) {
+            char fqdn[OGS_MAX_APN_LEN+1];
+            int fqdn_len = ogs_fqdn_build(fqdn, apn, strlen(apn));
+
+            ogs_assert(n + TEST_GTP2_IE_HDR_LEN + fqdn_len <= out_len);
+            out[n] = OGS_GTP2_APN_TYPE;
+            out[n+1] = fqdn_len >> 8;
+            out[n+2] = fqdn_len;
+            out[n+3] = body[pos+3];
+            memcpy(out + n + TEST_GTP2_IE_HDR_LEN, fqdn, fqdn_len);
+            n += TEST_GTP2_IE_HDR_LEN + fqdn_len;
+        } else {
+            ogs_assert(n + TEST_GTP2_IE_HDR_LEN + l <= out_len);
+            memcpy(out + n, body + pos, TEST_GTP2_IE_HDR_LEN + l);
+            n += TEST_GTP2_IE_HDR_LEN + l;
+        }
+        pos += TEST_GTP2_IE_HDR_LEN + l;
+    }
+
+    v = test_gtp2_ie_find(out, n, OGS_GTP2_IMSI_TYPE, 0, &l);
     ogs_assert(v);
     ogs_assert(strlen(imsi) == strlen(TEST_TWAG_IMSI));
     ogs_bcd_to_buffer(imsi, v, &imsi_len);
     ogs_assert(imsi_len == l);
 
-    v = test_gtp2_ie_find(body, body_len, OGS_GTP2_RECOVERY_TYPE, 0, &l);
+    v = test_gtp2_ie_find(out, n, OGS_GTP2_RECOVERY_TYPE, 0, &l);
     ogs_assert(v && l == 1);
     v[0] = recovery;
 
-    v = test_gtp2_ie_find(body, body_len, OGS_GTP2_F_TEID_TYPE, 0, &l);
+    v = test_gtp2_ie_find(out, n, OGS_GTP2_F_TEID_TYPE, 0, &l);
     ogs_assert(v && l == 9);
     test_gtp2_f_teid_patch(v, c_teid, ipv4);
 
-    v = test_gtp2_ie_find(body, body_len, OGS_GTP2_BEARER_CONTEXT_TYPE, 0, &l);
+    v = test_gtp2_ie_find(out, n, OGS_GTP2_BEARER_CONTEXT_TYPE, 0, &l);
     ogs_assert(v);
     v = test_gtp2_ie_find(v, l, OGS_GTP2_F_TEID_TYPE, 6, &l);
     ogs_assert(v && l == 9);
     test_gtp2_f_teid_patch(v, u_teid, ipv4);
 
-    memcpy(out, body, body_len);
-    return body_len;
+    return n;
 }
 
 #ifdef __cplusplus
