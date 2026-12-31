@@ -4,9 +4,9 @@ ARG username=globex5gs
 FROM ${username}/${dist}-${tag}-globex5gs-base
 
 LABEL org.opencontainers.image.authors="Sukchan Lee <acetcom@gmail.com>" \
-      org.opencontainers.image.vendor="Globex Industries" \
-      org.opencontainers.image.title="Globex5GS" \
-      org.opencontainers.image.source="https://github.com/GLOBEXIndustries/Globex5GS"
+      org.opencontainers.image.vendor="Easy5GCore" \
+      org.opencontainers.image.title="EasyCore-gOpen5GS" \
+      org.opencontainers.image.source="https://github.com/Easy5GCore/EasyCore-gOpen5GS"
 
 COPY setup.sh /root
 

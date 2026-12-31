@@ -19,7 +19,7 @@ const propTypes = {
 }
 
 const defaultProps = {
-  title: `Globex5GS ${Package.version}`
+  title: `EasyCore-gOpen5GS ${Package.version}`
 }
 
 const Layout = ({ title, children }) => (

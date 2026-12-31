@@ -3,7 +3,7 @@ title: Now in the Github Issue
 head_inline: "<style> .blue { color: blue; } </style>"
 ---
 
-> **Upstream Open5GS reference.** These instructions and observations describe the upstream stack. Use the [Globex5GS installation and migration guide]({{ '/globex5gs/INSTALLATION.md' | relative_url }}) for this fork's names, paths and defaults.
+> **Upstream Open5GS reference.** These instructions and observations describe the upstream stack. Use the [EasyCore-gOpen5GS installation and migration guide]({{ '/easycore/INSTALLATION.md' | relative_url }}) for this fork's names, paths and defaults.
 
 <style>
   img {

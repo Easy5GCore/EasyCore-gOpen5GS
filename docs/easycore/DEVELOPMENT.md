@@ -9,7 +9,7 @@ Use a clean checkout of the target revision on the Linux filesystem. The build p
 | Item | Observed environment |
 | --- | --- |
 | Host | Windows 11 Education x86-64, build 26200. Intel Xeon Gold 6222V, 16 cores and 16 logical processors visible. About 48 GiB RAM, with about 24 GiB free at discovery. The `C:` drive had about 7.32 TiB total and 6.12 TiB free. |
-| Primary worktree | `C:\Users\imchale\Documents\ChatGPT\Globex5GS`. The directory contained an empty Git repository on an unborn `main`. Phase 0 initialized it in place from the fork. |
+| Primary worktree | `C:\Users\imchale\Documents\ChatGPT\EasyCore-gOpen5GS`. The directory contained an empty Git repository on an unborn `main`. Phase 0 initialized it in place from the fork. |
 | Linux | Existing `Ubuntu-22.04` distribution under WSL2 2.7.10, Ubuntu 22.04.5 LTS, kernel `6.18.33.2-microsoft-standard-WSL2`, 16 CPUs, 23 GiB RAM, 6 GiB swap, and about 437 GiB free on the ext4 root filesystem at discovery. |
 | Baseline workspace | `/home/zoidberg/globex5gs-phase0`. The clean detached clone is in `source`. The work area contains separate build trees, private tools, installation prefixes and logs. |
 | Other tooling | Ubuntu 24.04 and 26.04 and `docker-desktop` appeared as stopped WSL2 distributions. Hyper-V inventory showed one running and 40 stopped VMs. Docker 29.1.3 was reachable over the Jammy local Unix socket, but its registry credential helper could not reach its credential service. Windows already had Git, Git Credential Manager, GitHub CLI, WinGet, Chocolatey, Scoop, Python, node/npm, Meson, Ninja, CMake, GCC and Clang. |
@@ -19,7 +19,7 @@ The run reused the existing Jammy distribution while keeping the source and test
 
 ## Phase 0.5 private build
 
-Phase 0.5 used the Windows branch `feature/rebranding-and-network-defaults` and a separate ext4 source snapshot at `~/globex5gs-phase05/source`. The pinned upstream baseline below is available for historical comparison. Use a current Globex5GS source snapshot on ext4 and set `-Dinstall_host_configuration=false` for local installs.
+Phase 0.5 used the Windows branch `feature/rebranding-and-network-defaults` and a separate ext4 source snapshot at `~/globex5gs-phase05/source`. The pinned upstream baseline below is available for historical comparison. Use a current EasyCore-gOpen5GS source snapshot on ext4 and set `-Dinstall_host_configuration=false` for local installs.
 
 ```sh
 cd ~/globex5gs-phase05
@@ -27,7 +27,7 @@ meson setup build-debug source --buildtype=debug --prefix="$PWD/install/debug" \
   --wrap-mode=nodownload -Dinstall_host_configuration=false
 ninja -C build-debug -j8
 meson install -C build-debug --no-rebuild --destdir "$PWD/stage"
-bash source/docs/globex5gs/run-baseline-tests.sh build-debug \
+bash source/docs/easycore/run-baseline-tests.sh build-debug \
   "$HOME/globex5gs-phase0/tools/mongo-apt/mongodb-8.0.38/usr/bin/mongod" logs
 ```
 
@@ -35,13 +35,13 @@ The test runner detects the installed product identity from the build and derive
 
 ## Git and GitHub
 
-The Windows worktree uses `origin` to fetch from and push to `https://github.com/GLOBEXIndustries/Globex5GS.git`. `upstream` fetches `https://github.com/open5gs/open5gs.git` and has `https://invalid.invalid/upstream-push-disabled` as its push URL. `remote.pushDefault` is `origin`. Fetch upstream for comparison without merging it automatically.
+The Windows worktree uses `origin` to fetch from and push to `https://github.com/Easy5GCore/EasyCore-gOpen5GS.git`. `upstream` fetches `https://github.com/open5gs/open5gs.git` and has `https://invalid.invalid/upstream-push-disabled` as its push URL. `remote.pushDefault` is `origin`. Fetch upstream for comparison without merging it automatically.
 
 `main` tracks `origin/main` and contains the integrated native UPF. The local `feature/native-multithreaded-upf-v2` branch tracked `origin/multithreaded-upf` during Phase 0.8 development. The historical Linux baseline clone is detached at the exact baseline commit with an invalid origin push URL to protect it from accidental publication.
 
 Windows Git `2.55.0.windows.2` resolved an effective name and organization-domain email via `git var GIT_AUTHOR_IDENT` and `git var GIT_COMMITTER_IDENT`. The inspected Git configuration did not define `user.name` or `user.email`. Confirm the intended public commit identity before creating the first commit. The system already had Git Credential Manager `2.8.0`, with no GitHub accounts listed during discovery.
 
-GitHub CLI `2.96.0` was already installed. The user authorized the official browser/device login over HTTPS. `gh auth status` shows the account `GLOBEXIndustries` and secure keyring storage. Repository-local Git credential configuration resets the inherited GitHub helper list and selects `!gh auth git-credential`. The global Git helper setup was retained.
+GitHub CLI `2.96.0` was already installed. The user authorized the official browser/device login over HTTPS. `gh auth status` shows the maintainer account and secure keyring storage. Repository-local Git credential configuration resets the inherited GitHub helper list and selects `!gh auth git-credential`. The global Git helper setup was retained.
 
 Phase 0 verified GitHub read access and a dry-run push. Use `gh auth status --hostname github.com`, `gh repo view --json viewerPermission,defaultBranchRef` and `git ls-remote --heads origin` to check current access and refs. Check workflow definitions and run results separately. [GitHub CLI authentication](https://docs.github.com/en/github-cli/github-cli/authenticating-with-github-cli) · [CI workflow coverage](CI.md)
 
@@ -50,8 +50,8 @@ For a fresh writable clone on Windows, use PowerShell 7 and authorize through Gi
 ```powershell
 gh auth login --hostname github.com --git-protocol https --web --skip-ssh-key
 gh auth status --hostname github.com
-git clone https://github.com/GLOBEXIndustries/Globex5GS.git Globex5GS
-Set-Location Globex5GS
+git clone https://github.com/Easy5GCore/EasyCore-gOpen5GS.git EasyCore-gOpen5GS
+Set-Location EasyCore-gOpen5GS
 git remote add upstream https://github.com/open5gs/open5gs.git
 git remote set-url --push upstream https://invalid.invalid/upstream-push-disabled
 git config --local remote.pushDefault origin
@@ -86,7 +86,7 @@ umask 077
 export PHASE0_ROOT="$HOME/globex5gs-phase0"
 mkdir -p "$PHASE0_ROOT"/{logs,tools}
 cd "$PHASE0_ROOT"
-git clone --no-checkout https://github.com/GLOBEXIndustries/Globex5GS.git source
+git clone --no-checkout https://github.com/Easy5GCore/EasyCore-gOpen5GS.git source
 git -C source remote set-url --push origin https://invalid.invalid/baseline-read-only
 git -C source checkout --detach 78f1b0af7d79049796158e0fe1ad8147b59f8a7a
 git -C source status --porcelain
@@ -151,7 +151,7 @@ export PHASE0_MONGOD="$PWD/mongodb-8.0.38/usr/bin/mongod"
 Use the runner from the Phase 0 worktree as the Linux build user. Run one build flavor at a time without concurrent builds. The runner lists the native Meson tests and uses `sudo unshare` to give each entry a fresh database, TUN interface, and private network, mount and PID namespaces. This also removes network-function child processes if a test aborts. The 2 GiB tmpfs cap gives MongoDB room to allocate its journal and retain the minimum 500 MiB free for EIR index builds. The test harness provisions shipped synthetic subscriber fixtures when needed. Mongod binds to namespace loopback only. Tests and MongoDB run as the unprivileged build user. Logs remain under the private `logs` directory and each build's `meson-logs`. The tmpfs database and network devices are removed with the namespace.
 
 ```bash
-runner=/absolute/path/to/current/Globex5GS/docs/globex5gs/run-baseline-tests.sh
+runner=/absolute/path/to/current/EasyCore-gOpen5GS/docs/easycore/run-baseline-tests.sh
 for flavor in debug release sanitize; do
   bash "$runner" "$PHASE0_ROOT/build-$flavor" "$PHASE0_MONGOD" "$PHASE0_ROOT/logs"
 done

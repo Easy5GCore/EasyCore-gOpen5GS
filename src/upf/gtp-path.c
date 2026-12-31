@@ -1539,10 +1539,10 @@ int upf_gtp_open(void)
 
     /*
      * On Linux, it is possible to create a persistent tun/tap
-     * interface which will continue to exist even if Globex5GS exits,
+     * interface which will continue to exist even if EasyCore-gOpen5GS exits,
      * although this is normally not required.
      * It can be useful to set up a tun/tap interface owned
-     * by a non-root user, so Globex5GS can be started without
+     * by a non-root user, so EasyCore-gOpen5GS can be started without
      * needing any root privileges at all.
      */
 

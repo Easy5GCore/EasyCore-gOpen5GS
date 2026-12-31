@@ -1,6 +1,6 @@
 # Linux networking and MTU
 
-The opt-in UPF performance settings apply socket buffering changes only to Globex5GS GTP-U sockets. Host forwarding, queue, offload and firewall settings remain site-managed.
+The opt-in UPF performance settings apply socket buffering changes only to EasyCore-gOpen5GS GTP-U sockets. Host forwarding, queue, offload and firewall settings remain site-managed.
 
 ## Socket backend profiles
 
@@ -18,7 +18,7 @@ upf:
 
 Merge the block into the existing UPF map. Buffer values are requested socket bytes, with a supported configuration maximum of 16 MiB per direction and `0` to leave the system default. Linux typically reports twice the accepted value through `getsockopt`, with the request clamped by `net.core.rmem_max` or `net.core.wmem_max`. The UPF logs requested and effective values and identifies a clamp. The native backend accepts the same buffer keys for every worker socket and the control socket. A 32-worker setup applies them to 33 sockets. Size the requests for the aggregate memory budget. [Native UPF settings](UPF-V2-DEPLOYMENT.md#upf-configuration) · [Acceleration assessment](ACCELERATION.md)
 
-If a dedicated UPF host consistently reports receive-buffer drops, measure a larger socket capacity before changing the host ceiling. Estimate the queue memory across every affected socket and preserve headroom for control-plane and host services. Document the original and proposed values. Any site-managed persistent sysctl drop-in should contain only proven changes. Remove it and restore the recorded values to reverse the tuning. Globex5GS does not install a performance sysctl drop-in. [Socket buffer semantics](https://man7.org/linux/man-pages/man7/socket.7.html) · [Kernel IP sysctls](https://docs.kernel.org/networking/ip-sysctl.html)
+If a dedicated UPF host consistently reports receive-buffer drops, measure a larger socket capacity before changing the host ceiling. Estimate the queue memory across every affected socket and preserve headroom for control-plane and host services. Document the original and proposed values. Any site-managed persistent sysctl drop-in should contain only proven changes. Remove it and restore the recorded values to reverse the tuning. EasyCore-gOpen5GS does not install a performance sysctl drop-in. [Socket buffer semantics](https://man7.org/linux/man-pages/man7/socket.7.html) · [Kernel IP sysctls](https://docs.kernel.org/networking/ip-sysctl.html)
 
 ~~~bash
 sysctl net.core.rmem_max net.core.wmem_max net.core.rmem_default net.core.wmem_default

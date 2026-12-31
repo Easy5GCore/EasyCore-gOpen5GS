@@ -40,7 +40,7 @@ mme:
     integrity_order : [ EIA2, EIA1, EIA0 ]
     ciphering_order : [ EEA0, EEA1, EEA2 ]
   network_name:
-    full: Globex5GS
+    full: EasyCore-gOpen5GS
     short: Next
   mme_name: globex5gs-mme0
 #  eir:                            # ME Identity Check over S13 (attach only)

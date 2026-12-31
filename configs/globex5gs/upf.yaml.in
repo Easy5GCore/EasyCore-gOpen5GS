@@ -36,7 +36,7 @@ upf:
 #          udp_port: 3702
 # Omitting multicast disables it. Use one trusted DNN per TUN and explicit
 # family switches. Linux-side LAN routing or scoped proxying is configured
-# separately. See the Globex5GS multicast guide before enabling a domain.
+# separately. See the EasyCore-gOpen5GS multicast guide before enabling a domain.
 #  performance:
 #    backend: socket
 #    receive_batch: 16     # Linux, maximum 32. Default 1.

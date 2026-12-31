@@ -1,5 +1,5 @@
 [Unit]
-Description=Globex5GS NSSF Daemon
+Description=EasyCore-gOpen5GS NSSF Daemon
 After=network-online.target
 
 [Service]

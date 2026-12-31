@@ -17,7 +17,7 @@ Think of it like a phone's IMEI blocklist: every device has a unique hardware id
 **You can skip this if:**
 - You're just running a lab/test core, or your subscriber database is already enough access control for your use case.
 
-Globex5GS ships this as its own small network function, `globex5gs-eird`, and it is **completely optional and off by default** — if you don't configure it, your core behaves exactly as it always has.
+EasyCore-gOpen5GS ships this as its own small network function, `globex5gs-eird`, and it is **completely optional and off by default** — if you don't configure it, your core behaves exactly as it always has.
 
 ## 2. How it fits into a registration
 ---
@@ -45,7 +45,7 @@ For Debian/Ubuntu packages, install the optional NF explicitly:
 $ sudo apt install ./globex5gs-common_*.deb ./globex5gs-eir_*.deb
 ```
 
-It uses the same MongoDB database as the rest of Globex5GS. For a source installation, start it with:
+It uses the same MongoDB database as the rest of EasyCore-gOpen5GS. For a source installation, start it with:
 
 ```bash
 $ globex5gs-eird -c /etc/globex5gs/eir.yaml
@@ -155,7 +155,7 @@ with `allow`, registration can still proceed.
 
 After connecting to the database configured in `eir.yaml`, the 5G-EIR checks and
 prepares its collection before opening its SBI service. Only the EIR NF performs
-this setup; starting other Globex5GS NFs does not create EIR constraints.
+this setup; starting other EasyCore-gOpen5GS NFs does not create EIR constraints.
 
 - If the `eir` collection is absent, EIR creates it with the default validator.
 - If a suitable unique index on `(pei, supi)` is absent, EIR attempts to add it.

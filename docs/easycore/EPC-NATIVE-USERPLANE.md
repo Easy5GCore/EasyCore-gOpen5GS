@@ -162,7 +162,7 @@ Recorded on 2026-12-18 at commit `798925cc3`, on base `2c5579575`. Release build
 | Known baseline failure | `vonr`, `transfer-error` and `eir-n5g` intermittently fail because the fixed 3-second test startup wait expires before the AMF listens on NGAP. In the earlier run, the frozen base build failed 3 of 6 repetitions, all with the same SCTP refusal. |
 | Flow order, `worker-order.csv` | Pass through native SGW-U and UPF: no reordering, duplicates or invalid packets. |
 
-The sanitizer runs set ASan's `use_sigaltstack=0`, because this GCC 11 runtime fails its own stack check when a thread exits on this kernel. They also suppressed LeakSanitizer reports from freeDiameter's `libfdproto` and `libfdcore`, whose startup dictionary allocations are never freed. Neither change hides an error in Globex5GS code.
+The sanitizer runs set ASan's `use_sigaltstack=0`, because this GCC 11 runtime fails its own stack check when a thread exits on this kernel. They also suppressed LeakSanitizer reports from freeDiameter's `libfdproto` and `libfdcore`, whose startup dictionary allocations are never freed. Neither change hides an error in EasyCore-gOpen5GS code.
 
 The native Meson runs used `n6_steering: kernel`, because the unprivileged test user cannot load the fixed steering program on this host. The benchmark runs used `fixed`. The test procedures send ICMP, which reached the SGW-U relay workers through the TEID fallback and now reaches them by TEID.
 

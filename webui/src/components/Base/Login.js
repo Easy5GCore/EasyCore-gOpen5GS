@@ -168,7 +168,7 @@ const Login = ({
 }) => (
   <div>
     <Head>
-    <title>Globex5GS - Login</title>
+    <title>EasyCore-gOpen5GS - Login</title>
     </Head>
     <Wrapper id='nprogress-base-login' width={width}>
       <ErrorBar 

@@ -12,7 +12,7 @@ head_inline: "<style> ul { padding-bottom: 1em; } </style>"
 
 - User's Guide
   - [Quickstart](guide/01-quickstart)
-  - [Build Globex5GS from Source](guide/02-building-open5gs-from-sources)
+  - [Build EasyCore-gOpen5GS from Source](guide/02-building-open5gs-from-sources)
 
 - Tutorials
   - [Your First LTE](tutorial/01-your-first-lte)

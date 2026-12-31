@@ -9,5 +9,5 @@ subprojects/.wraplock
 
 webui/.next
 
-# Globex5GS local-only configuration and lab data
+# EasyCore-gOpen5GS local-only configuration and lab data
 /.globex5gs-local/

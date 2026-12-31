@@ -2,7 +2,7 @@
 set -eu
 
 if [ "$(id -u)" -ne 0 ]; then
-    echo "Run this installer as root from a Globex5GS source checkout." >&2
+    echo "Run this installer as root from an EasyCore-gOpen5GS source checkout." >&2
     exit 1
 fi
 
@@ -14,7 +14,7 @@ env_file=/etc/globex5gs/webui.env
 
 for command in node npm systemctl runuser; do
     command -v "$command" >/dev/null || {
-        echo "Install $command before installing the Globex5GS WebUI." >&2
+        echo "Install $command before installing the EasyCore-gOpen5GS WebUI." >&2
         exit 1
     }
 done
@@ -71,14 +71,14 @@ if [ ! -e "$env_file" ]; then
     elif command -v mongo >/dev/null; then
         mongo --quiet mongodb://127.0.0.1/globex5gs "$source/docs/assets/webui/mongo-init.js"
     else
-        echo "Install mongosh and initialize the Globex5GS WebUI administrator before signing in." >&2
+        echo "Install mongosh and initialize the EasyCore-gOpen5GS WebUI administrator before signing in." >&2
     fi
 fi
 
 if [ ! -e "$unit" ]; then
     install -m 0644 /dev/stdin "$work/service" <<'UNIT'
 [Unit]
-Description=Globex5GS WebUI
+Description=EasyCore-gOpen5GS WebUI
 After=network.target mongod.service mongodb.service
 
 [Service]
@@ -99,7 +99,7 @@ UNIT
 fi
 
 if [ -L "$app" ] || { [ -e "$app" ] && [ ! -d "$app" ]; }; then
-    echo "Review the existing Globex5GS WebUI path before replacing it." >&2
+    echo "Review the existing EasyCore-gOpen5GS WebUI path before replacing it." >&2
     exit 1
 fi
 if systemctl is-active --quiet globex5gs-webui.service; then

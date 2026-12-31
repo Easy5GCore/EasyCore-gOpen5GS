@@ -1,5 +1,5 @@
 [Unit]
-Description=Globex5GS SGW-U Daemon
+Description=EasyCore-gOpen5GS SGW-U Daemon
 After=network-online.target
 
 [Service]

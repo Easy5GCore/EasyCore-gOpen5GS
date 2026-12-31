@@ -1,6 +1,6 @@
-# Install Globex5GS
+# Install EasyCore-gOpen5GS
 
-Use a dedicated Linux host or VM for an operational lab core. The commands below assume a reviewed Globex5GS checkout and Ubuntu 22.04 on x86-64, the environment used for package and staged-install validation. Build packages for the same distribution release and architecture as the target. For WSL2, containers, CI, or a build workstation, use the private build and isolated tests. [Development environment](DEVELOPMENT.md) · [Package validation](PHASE-0.5.md#core-build-and-installation-evidence)
+Use a dedicated Linux host or VM for an operational lab core. The commands below assume a reviewed EasyCore-gOpen5GS checkout and Ubuntu 22.04 on x86-64, the environment used for package and staged-install validation. Build packages for the same distribution release and architecture as the target. For WSL2, containers, CI, or a build workstation, use the private build and isolated tests. [Development environment](DEVELOPMENT.md) · [Package validation](PHASE-0.5.md#core-build-and-installation-evidence)
 
 ## Choose an installation path
 
@@ -46,7 +46,7 @@ mapfile -t packages < <(find .. -maxdepth 1 -type f -name 'globex5gs*.deb' \
 if ((${#packages[@]})); then
   sudo apt install "${packages[@]}"
 else
-  printf '%s\n' 'No Globex5GS binary packages found in the parent directory.' >&2
+  printf '%s\n' 'No EasyCore-gOpen5GS binary packages found in the parent directory.' >&2
 fi
 ~~~
 
@@ -189,7 +189,7 @@ sudo python3 /usr/local/lib/globex5gs/trusted-lan/relay.py \
   /etc/globex5gs/trusted-lan.yaml --upf-config /etc/globex5gs/upf.yaml --check
 ~~~
 
-Continue only when the helper reports `Globex5GS trusted LAN configuration is valid.`. Restart the UPF to apply the matching configuration, then start the relay with `sudo systemctl enable --now globex5gs-trusted-land.service`.
+Continue only when the helper reports `EasyCore-gOpen5GS trusted LAN configuration is valid.`. Restart the UPF to apply the matching configuration, then start the relay with `sudo systemctl enable --now globex5gs-trusted-land.service`.
 
 The UPF uses `backend: socket` by default, with optional GTP-U batching on Linux. Use `globex5gs-perfcheck --tun glbxtun` for read-only diagnostics. [Socket profiles](KERNEL-TUNING.md#socket-backend-profiles)
 
@@ -219,6 +219,6 @@ The default URL is `http://127.0.0.1:9999`. Change the initial administrator pas
 
 Before upgrading, record the installed revision and enabled services, back up private configuration and the database, and compare new templates to the existing site configuration. Source reinstall preserves existing configs, and the package manager handles DEB conffiles. Review configuration prompts and restart affected services in an approved window. Recheck the TUN, session establishment, and routed traffic. [Package reinstall validation](PHASE-0.5.md#core-build-and-installation-evidence)
 
-For a migration from Open5GS, copy the required site settings to the new configuration and migrate subscriber data through a planned database export and restore. Keep separate database names, service credentials, PLMNs, UE prefixes, and RAN associations. For cores sharing a host, separate bind addresses for SBI, metrics, Diameter, NGAP, S1AP, PFCP, GTP-U, and WebUI, or use separate network namespaces or VMs. The legacy `Open5GS` Python import is a compatibility alias for `Globex5GS`.
+For a migration from Open5GS, copy the required site settings to the new configuration and migrate subscriber data through a planned database export and restore. Keep separate database names, service credentials, PLMNs, UE prefixes, and RAN associations. For cores sharing a host, separate bind addresses for SBI, metrics, Diameter, NGAP, S1AP, PFCP, GTP-U, and WebUI, or use separate network namespaces or VMs. The legacy `Open5GS` Python import is a compatibility alias for `EasyCore-gOpen5GS`.
 
-For removal, stop the Globex5GS services you enabled, including the trusted LAN service if in use. Remove the applicable component packages along with the metapackage. Review purge separately because it can delete administrator configuration and logs. For a source install, use the installation paths and host-integration records to identify files to remove. Coordinate removing the forwarding policy and restoring live settings with the host operator. `sudo sh docs/assets/webui/uninstall` removes the WebUI app and unit and retains operator configuration, secrets, and MongoDB contents. [Forwarding rollback](FORWARDING.md#verify-on-the-intended-lab-machine) · [WebUI uninstaller](../../docs/assets/webui/uninstall)
+For removal, stop the EasyCore-gOpen5GS services you enabled, including the trusted LAN service if in use. Remove the applicable component packages along with the metapackage. Review purge separately because it can delete administrator configuration and logs. For a source install, use the installation paths and host-integration records to identify files to remove. Coordinate removing the forwarding policy and restoring live settings with the host operator. `sudo sh docs/assets/webui/uninstall` removes the WebUI app and unit and retains operator configuration, secrets, and MongoDB contents. [Forwarding rollback](FORWARDING.md#verify-on-the-intended-lab-machine) · [WebUI uninstaller](../../docs/assets/webui/uninstall)

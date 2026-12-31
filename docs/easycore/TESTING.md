@@ -1,4 +1,4 @@
-# Globex5GS testing
+# EasyCore-gOpen5GS testing
 
 ## Inherited tests
 
@@ -16,7 +16,7 @@ The inherited [EPC simple attach case](../../tests/attach/simple-test.c) request
 
 - `upf-unit` allocates all 1,021 dynamic IPv4 addresses from the default `/22`, verifies their order and checks exhaustion. This covers exclusion of the network, gateway and broadcast addresses. [UPF context tests](../../tests/unit/upf-context-test.c)
 - `attach` checks the assigned IPv4 address and decodes both DNS values from the EPS bearer response's IPCP options. `registration` exercises the IPv4v6, IPv4-only and IPv6-only sessions in `simple-test`, `simple-ipv4-test` and `simple-ipv6-test`, respectively. Each case checks the DNS containers and sends user-plane traffic for the selected mode. The IPv6-only case requests an IPv6 DNS server and expects no DNS address in the default profile. The laboratory checks provisioning over NAS, with no network path to the enterprise resolvers. [EPC attach test](../../tests/attach/simple-test.c) · [5G registration test](../../tests/registration/simple-test.c) · [Phase 0.5 results](PHASE-0.5.md)
-- The isolated runner uses the built UPF's tunnel identity and the IPv4 and IPv6 gateway CIDRs in generated `sample.yaml`. It supports the Phase 0 Open5GS build and the Phase 0.5 Globex5GS build. [Runner](run-baseline-tests.sh)
+- The isolated runner uses the built UPF's tunnel identity and the IPv4 and IPv6 gateway CIDRs in generated `sample.yaml`. It supports the Phase 0 Open5GS build and the Phase 0.5 EasyCore-gOpen5GS build. [Runner](run-baseline-tests.sh)
 
 ## Experimental networking
 
@@ -141,11 +141,11 @@ LAB
 
 ## UE and gNB simulator assessment
 
-Documentation and source were checked on 2026-11-26. The following capabilities are documented or visible in source. Phase 0 did not run a simulator against Globex5GS.
+Documentation and source were checked on 2026-11-26. The following capabilities are documented or visible in source. Phase 0 did not run a simulator against EasyCore-gOpen5GS.
 
 | Tool | Ethernet PDU evidence and appropriate use |
 | --- | --- |
-| OpenAirInterface NR UE and gNB with RFsim | The inspected `develop` revision exposes `Ethernet` in nrUE PDU configuration and presents the session as an `oaitap` device. Its Ethernet feature change describes an RFsim test with the OAI core. This is the lead candidate for independent UE/gNB interoperability testing once Globex5GS implements an Ethernet session. [Pinned nrUE documentation](https://github.com/openairinterface/openairinterface5g/blob/75d439de6f4fb37c7e53b21774273f172f18cecb/doc/runmodem-nrue.md) · [Ethernet implementation change](https://gitlab.eurecom.fr/oai/openairinterface5g/-/merge_requests/3769) |
+| OpenAirInterface NR UE and gNB with RFsim | The inspected `develop` revision exposes `Ethernet` in nrUE PDU configuration and presents the session as an `oaitap` device. Its Ethernet feature change describes an RFsim test with the OAI core. This is the lead candidate for independent UE/gNB interoperability testing once EasyCore-gOpen5GS implements an Ethernet session. [Pinned nrUE documentation](https://github.com/openairinterface/openairinterface5g/blob/75d439de6f4fb37c7e53b21774273f172f18cecb/doc/runmodem-nrue.md) · [Ethernet implementation change](https://gitlab.eurecom.fr/oai/openairinterface5g/-/merge_requests/3769) |
 | Stock UERANSIM | The inspected stock UE session establishment path accepts IPv4 only. The proposed TAP/Ethernet support was still an open pull request. Stock UERANSIM is useful for IPv4 regressions. A pinned review of the patch would be a possible fallback for Ethernet interoperability work. [Pinned UE establishment code](https://github.com/aligungr/UERANSIM/blob/4f45e18f80b0684f7d6e29f1fea0f579e9243d68/src/ue/nas/sm/establishment.cpp#L50-L55) · [TAP pull request](https://github.com/aligungr/UERANSIM/pull/783) |
 | PacketRusher | Its documented UE session choices are IPv4, IPv6 and IPv4v6. These cover independent IP regression candidates. [Session type documentation](https://github.com/HewlettPackard/PacketRusher#ipv6-and-dual-stack-pdu-sessions) |
 | SD-Core gNBSim | Supports UE registration, NAS/NGAP procedures and IP ICMP data-plane probes. Its feature list gives no Ethernet PDU or TAP support. [Supported features](https://github.com/omec-project/gnbsim#supported-features) |

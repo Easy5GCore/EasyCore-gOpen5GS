@@ -567,7 +567,7 @@ def main():
     warnings = [f'{name} is not visible in this network namespace.' for name in
                 dict.fromkeys(selected + args.tun) if name not in current]
 
-    print('Globex5GS performance diagnostics (read-only)')
+    print('EasyCore-gOpen5GS performance diagnostics (read-only)')
     cpu_topology()
     print('\nKernel networking and profiler access')
     for key in NET_SETTINGS:

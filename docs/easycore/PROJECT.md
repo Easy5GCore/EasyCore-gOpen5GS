@@ -1,6 +1,6 @@
-# Globex5GS
+# EasyCore-gOpen5GS
 
-Globex Industries maintains Globex5GS, an independent fork of Open5GS for private enterprise LTE and 5G SA. The first development objective is Ethernet PDU sessions for compatible 5G SA UEs on an enterprise Layer 2 data network. Intended use cases include transparent frame transport, external DHCP, broadcast and multicast, and VLAN integration without mandatory NAT. Existing IPv4, IPv6, and IPv4v6 sessions are compatibility requirements.
+Easy5GCore maintains EasyCore-gOpen5GS, an independent fork of Open5GS for private enterprise LTE and 5G SA. The first development objective is Ethernet PDU sessions for compatible 5G SA UEs on an enterprise Layer 2 data network. Intended use cases include transparent frame transport, external DHCP, broadcast and multicast, and VLAN integration without mandatory NAT. Existing IPv4, IPv6, and IPv4v6 sessions are compatibility requirements.
 
 The intended physical RAN is Nokia AirScale. The experimental core and PLMN will be separate from the existing operational Open5GS deployment. Phase 0 used local software tests and private Linux namespaces. AirScale integration, compatible UE selection and PLMN assignment require a separate engineering and lab effort.
 
@@ -8,7 +8,7 @@ The intended physical RAN is Nokia AirScale. The experimental core and PLMN will
 
 | Role | Repository |
 | --- | --- |
-| Globex Industries origin | [GLOBEXIndustries/Globex5GS](https://github.com/GLOBEXIndustries/Globex5GS) |
+| Easy5GCore origin | [Easy5GCore/EasyCore-gOpen5GS](https://github.com/Easy5GCore/EasyCore-gOpen5GS) |
 | Open5GS upstream | [open5gs/open5gs](https://github.com/open5gs/open5gs) |
 
 The fork and upstream shared commit `78f1b0af7d79049796158e0fe1ad8147b59f8a7a` at the Phase 0 review on 2026-11-26. The project version in Meson is `2.8.0`, based on upstream tag `v2.8.0`. Use `git describe --tags --long` to identify a specific checkout. [Phase 0 baseline](BASELINE.md)
@@ -17,7 +17,7 @@ The Phase 0.8 integration on `main` includes the native UPF through `6eaede5aa`.
 
 ## Licensing and distribution
 
-The checked-out `meson.build` declares `AGPL-3.0-or-later`. The inherited [license](../../LICENSE) contains the AGPL v3 text. The [Debian copyright inventory](../../debian/copyright) records ownership and per-path terms, including third-party code, Meson dependencies and 3GPP-derived materials. Preserve these files and original notices. Review third-party terms, generated materials and the actual packaged dependency set before distribution. The project README links to upstream commercial support and the Open5GS contributor agreement. [Globex5GS README](../../README.md#upstream-and-licensing)
+The checked-out `meson.build` declares `AGPL-3.0-or-later`. The inherited [license](../../LICENSE) contains the AGPL v3 text. The [Debian copyright inventory](../../debian/copyright) records ownership and per-path terms, including third-party code, Meson dependencies and 3GPP-derived materials. Preserve these files and original notices. Review third-party terms, generated materials and the actual packaged dependency set before distribution. The project README links to upstream commercial support and the Open5GS contributor agreement. [EasyCore-gOpen5GS README](../../README.md#upstream-and-licensing)
 
 Before future distribution, review AGPL §§4–6 for license and notice preservation, marking changes, and providing Corresponding Source for covered object code. Review §13 for a prominent, no-charge Corresponding Source offer to remote users of a modified program that supports network interaction. Confirm how the obligations apply to the proposed distribution, hosted services and included components during release review. [GNU AGPL v3](https://www.gnu.org/licenses/agpl-3.0.en.html)
 
@@ -26,7 +26,7 @@ Before future distribution, review AGPL §§4–6 for license and notice preserv
 | Document | Contents |
 | --- | --- |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Workstation, Git, package setup and baseline reproduction |
-| [INSTALLATION.md](INSTALLATION.md) | Globex5GS defaults, package and source installs, and migration |
+| [INSTALLATION.md](INSTALLATION.md) | EasyCore-gOpen5GS defaults, package and source installs, and migration |
 | [FORWARDING.md](FORWARDING.md) | Native forwarding installation, administrator overrides and isolation |
 | [NETWORK-DEFAULTS.md](NETWORK-DEFAULTS.md) | UE address allocation and DNS behavior |
 | [MULTICAST.md](MULTICAST.md) | Routed trusted LAN access, multicast, discovery and lab evidence |
@@ -49,4 +49,4 @@ Before future distribution, review AGPL §§4–6 for license and notice preserv
 | [ETHERNET-PDU.md](ETHERNET-PDU.md) | Standards and open design questions |
 | [CI.md](CI.md) | Current workflows and proposed validation jobs |
 | [ROADMAP.md](ROADMAP.md) | Phase boundaries and Phase 1 deliverables |
-| [CHANGELOG.md](CHANGELOG.md) | Globex5GS integration history |
+| [CHANGELOG.md](CHANGELOG.md) | EasyCore-gOpen5GS integration history |

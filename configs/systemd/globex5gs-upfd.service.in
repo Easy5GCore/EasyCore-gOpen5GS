@@ -1,5 +1,5 @@
 [Unit]
-Description=Globex5GS UPF Daemon
+Description=EasyCore-gOpen5GS UPF Daemon
 After=network-online.target systemd-networkd.service
 
 [Service]

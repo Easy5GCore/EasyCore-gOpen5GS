@@ -175,7 +175,7 @@ class MulticastRelay:
         try:
             attach_multicast_filter(sock)
         except OSError as error:
-            print(f"Globex5GS trusted LAN {self.domain.name}/{interface}: "
+            print(f"EasyCore-gOpen5GS trusted LAN {self.domain.name}/{interface}: "
                   f"kernel multicast filter unavailable, applying packet policy in userspace ({error})",
                   file=sys.stderr, flush=True)
         try:
@@ -231,12 +231,12 @@ class MulticastRelay:
                     result = sock.getsockopt(SOL_PACKET, PACKET_STATISTICS, 8)
                     self.counters[counter] += struct.unpack("=II", result)[1]
             except OSError as error:
-                print(f"Globex5GS trusted LAN {self.domain.name}: packet queue statistics "
+                print(f"EasyCore-gOpen5GS trusted LAN {self.domain.name}: packet queue statistics "
                       f"unavailable ({error})", file=sys.stderr, flush=True)
                 self.queue_stats = False
         if self.counters != self.reported:
             statistics = " ".join(f"{key}={value}" for key, value in self.counters.items())
-            print(f"Globex5GS trusted LAN {self.domain.name} multicast: {statistics}", flush=True)
+            print(f"EasyCore-gOpen5GS trusted LAN {self.domain.name} multicast: {statistics}", flush=True)
             self.reported = self.counters.copy()
 
     def close(self):
@@ -279,7 +279,7 @@ def run(site, firewall):
                     discovery.append(proxy)
                     proxy.register(selector)
             firewall.change("apply")
-            print("Globex5GS trusted LAN active: " + ", ".join(domain.name for domain in site.domains), flush=True)
+            print("EasyCore-gOpen5GS trusted LAN active: " + ", ".join(domain.name for domain in site.domains), flush=True)
             next_report = time.monotonic() + COUNTER_INTERVAL
             while not stopped:
                 for key, _ in selector.select(timeout=1):
@@ -309,13 +309,13 @@ def main():
     try:
         site = load_site(args.config, args.upf_config, check_upf=not args.cleanup)
         if not site.enabled:
-            print("Globex5GS trusted LAN is disabled.")
+            print("EasyCore-gOpen5GS trusted LAN is disabled.")
             return 0
         firewall = ManagedFirewall(site)
         if args.check:
             verify_links(site.domains)
             firewall.change("check")
-            print("Globex5GS trusted LAN configuration is valid.")
+            print("EasyCore-gOpen5GS trusted LAN configuration is valid.")
             return 0
         fd = hold_lock()
         try:
@@ -329,7 +329,7 @@ def main():
             os.close(fd)
         return 0
     except (OSError, ConfigurationError, subprocess.CalledProcessError) as error:
-        print(f"Globex5GS trusted LAN: {error}", file=sys.stderr)
+        print(f"EasyCore-gOpen5GS trusted LAN: {error}", file=sys.stderr)
         return 1
 
 

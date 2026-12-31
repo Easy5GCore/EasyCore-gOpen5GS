@@ -1,5 +1,5 @@
 [Unit]
-Description=Globex5GS PCRF Daemon
+Description=EasyCore-gOpen5GS PCRF Daemon
 Wants=mongodb.service mongod.service
 
 [Service]

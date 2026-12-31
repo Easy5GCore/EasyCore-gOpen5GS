@@ -2,7 +2,7 @@
 title: Simple Issue
 ---
 
-> **Upstream Open5GS reference.** These instructions and observations describe the upstream stack. Use the [Globex5GS installation and migration guide]({{ '/globex5gs/INSTALLATION.md' | relative_url }}) for this fork's names, paths and defaults.
+> **Upstream Open5GS reference.** These instructions and observations describe the upstream stack. Use the [EasyCore-gOpen5GS installation and migration guide]({{ '/easycore/INSTALLATION.md' | relative_url }}) for this fork's names, paths and defaults.
 
 **Note:** This guide assumes you've already installed Open5GS and it's running with it's default values. If you're new to Open5GS check out the [Quickstart Guide]({{ site.url }}{{ site.baseurl }}/docs/guide/01-quickstart)
 {: .notice--warning}

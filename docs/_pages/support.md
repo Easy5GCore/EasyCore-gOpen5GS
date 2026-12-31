@@ -5,7 +5,7 @@ subject: Support
 permalink: /support/
 ---
 
-These resources support upstream Open5GS. Globex5GS installation and migration are documented in the [Globex5GS project guide]({{ '/globex5gs/INSTALLATION.md' | relative_url }}).
+These resources support upstream Open5GS. EasyCore-gOpen5GS installation and migration are documented in the [EasyCore-gOpen5GS project guide]({{ '/easycore/INSTALLATION.md' | relative_url }}).
 
 Open5GS receives strong and ongoing support from [NewPlane Inc.](https://newplane.io), which proudly backs the project and contributes to its continuous development and success.
 

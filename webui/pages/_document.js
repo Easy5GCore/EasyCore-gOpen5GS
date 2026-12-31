@@ -1,7 +1,7 @@
 import Document, { Head, Main, NextScript } from 'next/document'
 import { ServerStyleSheet } from 'styled-components'
 
-const description = 'Administration for the Globex5GS 5G core and EPC'
+const description = 'Administration for the EasyCore-gOpen5GS 5G core and EPC'
 
 export default class MyDocument extends Document {
   render () {
@@ -11,13 +11,13 @@ export default class MyDocument extends Document {
     return (
       <html>
         <Head>
-          <title>Globex5GS</title>
+          <title>EasyCore-gOpen5GS</title>
 
           <meta charSet="utf-8" />
           <meta httpEquiv="X-UA-Compatible" content="IE=edge,chrome=1" />
           <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
 
-          <meta name="author" content="Globex Industries" />
+          <meta name="author" content="Easy5GCore" />
           <meta name="description" content={description} />
 
           <link rel='icon' href='/static/favicon.ico'/>

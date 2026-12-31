@@ -51,7 +51,7 @@ const Header = ({ onSidebarToggle, onLogoutRequest }) => (
       <MenuIcon/>
     </Menu>
     <Title>
-      Globex5GS
+      EasyCore-gOpen5GS
     </Title>
     <Thumbnail onClick={onLogoutRequest}>
       <Tooltip bottom content='Logout' width="60px">

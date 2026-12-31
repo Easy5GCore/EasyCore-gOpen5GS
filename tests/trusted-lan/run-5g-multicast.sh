@@ -132,7 +132,7 @@ domains:
     mdns: true
 YAML
 chown "$test_uid:$test_gid" "$lab/core.yaml"
-tag='Globex5GS trusted LAN active'
+tag='EasyCore-gOpen5GS trusted LAN active'
 python3 "$source_dir/misc/trusted-lan/relay.py" "$lab/site.yaml" \
     --upf-config "$lab/core.yaml" > "$lab/relay.log" 2>&1 &
 relay_pid=$!

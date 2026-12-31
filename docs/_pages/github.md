@@ -1,5 +1,5 @@
 ---
 title: GitHub
 redirect_to:
-  - https://github.com/GLOBEXIndustries/Globex5GS
+  - https://github.com/Easy5GCore/EasyCore-gOpen5GS
 ---

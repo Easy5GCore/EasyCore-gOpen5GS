@@ -139,7 +139,7 @@ int ogs_app_initialize(
      */
     if (ogs_app()->version) {
         ogs_log_print(OGS_LOG_INFO,
-                "Globex5GS daemon %s\n\n", ogs_app()->version);
+                "EasyCore-gOpen5GS daemon %s\n\n", ogs_app()->version);
 
         ogs_info("Configuration: '%s'", ogs_app()->file);
 

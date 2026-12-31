@@ -72,7 +72,7 @@ ePDG B            SMF                     AAA / PCRF / UPF
 ```
 
 - The PCRF sees the new CCR-I for the UE address before the old CCR-T.
-  The Globex5GS PCRF then keeps the address binding and the Rx sessions on it.
+  The EasyCore-gOpen5GS PCRF then keeps the address binding and the Rx sessions on it.
   The P-CSCF registration of the phone is not aborted by an ASR.
 - If the new session asks for the old address, it gets it. The old session's
   pool entry passes to the new session, so the address is not freed while in
@@ -134,7 +134,7 @@ S2b GTP-C path to [<ePDG>] still down after [60 s] : [12] session(s) released lo
   Session-Id. It must not deregister the PGW that the new AAR registered
   towards the HSS (SWx).
 - **PCRF (Gx)**: a CCR-T for a Gx session whose UE address another Gx session
-  already holds. The Globex5GS PCRF keeps the address binding and its Rx
+  already holds. The EasyCore-gOpen5GS PCRF keeps the address binding and its Rx
   sessions.
 - **The old ePDG**, if it is still alive, hears nothing. A later Delete Session
   Request from it is answered with Context Not Found.

@@ -1,5 +1,5 @@
 [Unit]
-Description=Globex5GS NRF Daemon
+Description=EasyCore-gOpen5GS NRF Daemon
 Wants=mongodb.service mongod.service
 
 [Service]

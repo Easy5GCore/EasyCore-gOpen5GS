@@ -1,9 +1,9 @@
 ARG tag=22.04
 FROM ubuntu:${tag}
 
-LABEL org.opencontainers.image.vendor="Globex Industries" \
-      org.opencontainers.image.title="Globex5GS" \
-      org.opencontainers.image.source="https://github.com/GLOBEXIndustries/Globex5GS"
+LABEL org.opencontainers.image.vendor="Easy5GCore" \
+      org.opencontainers.image.title="EasyCore-gOpen5GS" \
+      org.opencontainers.image.source="https://github.com/Easy5GCore/EasyCore-gOpen5GS"
 
 COPY ./*.deb /tmp/globex5gs-packages/
 RUN apt-get update && \

@@ -1,4 +1,4 @@
-name: Globex5GS Meson Continuous Integration
+name: EasyCore-gOpen5GS Meson Continuous Integration
 on: [push, pull_request]
 
 jobs:
@@ -67,9 +67,9 @@ jobs:
           meson setup build
       env:
         CC: gcc
-    - name: Build Globex5GS
+    - name: Build EasyCore-gOpen5GS
       run: ninja -C build
-    - name: Test Globex5GS
+    - name: Test EasyCore-gOpen5GS
       run: sudo meson test -C build -v -t 3
 
   ubuntu-latest:
@@ -81,7 +81,7 @@ jobs:
         ports:
           - 27017:27017
     steps:
-    - name: Configure the Globex5GS TUN interface
+    - name: Configure the EasyCore-gOpen5GS TUN interface
       run: |
           sudo ip tuntap add name glbxtun mode tun user "$(id -u)"
           sudo ip addr add 10.30.100.1/22 dev glbxtun
@@ -97,7 +97,7 @@ jobs:
       run: meson setup build
       env:
         CC: gcc
-    - name: Build Globex5GS
+    - name: Build EasyCore-gOpen5GS
       run: ninja -C build
-    - name: Test Globex5GS
+    - name: Test EasyCore-gOpen5GS
       run: meson test -C build -v -t 3

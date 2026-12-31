@@ -26,7 +26,7 @@ case "$1" in
         ! systemd-detect-virt --quiet --container &&
         systemctl --quiet is-active systemd-networkd; then
         if ! networkctl reload; then
-            echo 'Globex5GS: unable to reload networkd; check glbxtun before starting globex5gs-upfd.' >&2
+            echo 'EasyCore-gOpen5GS: unable to reload networkd; check glbxtun before starting globex5gs-upfd.' >&2
         fi
     fi
     ;;

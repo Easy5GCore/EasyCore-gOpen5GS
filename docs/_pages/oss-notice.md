@@ -5,7 +5,7 @@ subject: OSS Notice
 permalink: /oss-notice/
 ---
 
-This page records attribution and license information for third-party code and assets inherited from Open5GS by Globex5GS and for libraries used by its builds.
+This page records attribution and license information for third-party code and assets inherited from Open5GS by EasyCore-gOpen5GS and for libraries used by its builds.
 
 If you have any questions or concerns, please contact us at <a href="mailto:acetcom@gmail.com">acetcom@gmail.com</a>.
 

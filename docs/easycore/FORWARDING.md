@@ -1,6 +1,6 @@
 # Linux forwarding and service installation
 
-Globex5GS uses `glbxtun` for the default routed user plane. The primary IPv4 network is `10.30.100.0/22`, with gateway `10.30.100.1` and broadcast address `10.30.103.255`. The networkd definition gives the `globex5gs` service user and group access to the TUN device. It preserves the existing IPv6 gateway `2001:db8:cafe::1/48`.
+EasyCore-gOpen5GS uses `glbxtun` for the default routed user plane. The primary IPv4 network is `10.30.100.0/22`, with gateway `10.30.100.1` and broadcast address `10.30.103.255`. The networkd definition gives the `globex5gs` service user and group access to the TUN device. It preserves the existing IPv6 gateway `2001:db8:cafe::1/48`.
 
 ## Installation behavior
 

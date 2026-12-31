@@ -1,5 +1,5 @@
 [Unit]
-Description=Globex5GS trusted LAN forwarding and discovery
+Description=EasyCore-gOpen5GS trusted LAN forwarding and discovery
 Wants=network-online.target
 Requires=globex5gs-upfd.service
 After=network-online.target globex5gs-upfd.service nftables.service netfilter-persistent.service firewalld.service

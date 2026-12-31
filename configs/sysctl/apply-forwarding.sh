@@ -2,7 +2,7 @@
 set -eu
 
 message() {
-    printf 'Globex5GS: %s\n' "$*" >&2
+    printf 'EasyCore-gOpen5GS: %s\n' "$*" >&2
 }
 
 same_inode() {
@@ -43,13 +43,13 @@ install_services() {
         unit_dir=/usr/lib/systemd/system
     fi
 
-    printf '%s\n' 'g globex5gs -' 'u globex5gs - "Globex5GS core" /nonexistent' | systemd-sysusers -
+    printf '%s\n' 'g globex5gs -' 'u globex5gs - "EasyCore-gOpen5GS core" /nonexistent' | systemd-sysusers -
     install -d -m 0750 -o globex5gs -g globex5gs "$log_dir" "$log_dir/tls"
     (umask 022; mkdir -p "$unit_dir" /usr/lib/systemd/network)
     install -m 0644 "$generated"/globex5gs-*.service "$unit_dir/"
     install -m 0644 "$generated"/99-globex5gs.netdev "$generated"/99-globex5gs.network \
         /usr/lib/systemd/network/
-    message 'Installed Globex5GS units and glbxtun network definitions.'
+    message 'Installed EasyCore-gOpen5GS units and glbxtun network definitions.'
 }
 
 case $#:${1:-} in

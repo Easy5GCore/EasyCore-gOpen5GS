@@ -1,6 +1,6 @@
 # Ethernet PDU session discovery
 
-Globex5GS aims to let compatible 5G SA UEs exchange Ethernet frames with an enterprise data network. The target use cases include external DHCP, unicast, broadcast and multicast, VLAN integration, and operation without mandatory NAT. Existing IPv4, IPv6 and IPv4v6 sessions are regression requirements.
+EasyCore-gOpen5GS aims to let compatible 5G SA UEs exchange Ethernet frames with an enterprise data network. The target use cases include external DHCP, unicast, broadcast and multicast, VLAN integration, and operation without mandatory NAT. Existing IPv4, IPv6 and IPv4v6 sessions are regression requirements.
 
 The Phase 0 source review found protocol definitions for Ethernet and an IP-oriented TAP path. The application-level session selection, establishment, rule processing and forwarding paths do not provide an end-to-end Ethernet PDU session. [Architecture findings](ARCHITECTURE.md)
 

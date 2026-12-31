@@ -423,7 +423,7 @@
 ]]>
 </script>
 <rect x="0.0" y="0" width="1200.0" height="894.0" fill="url(#background)"  />
-<text id="title" x="600.00" y="24" >Globex5GS Phase 0.6 UPF dl baseline</text>
+<text id="title" x="600.00" y="24" >EasyCore-gOpen5GS Phase 0.6 UPF dl baseline</text>
 <text id="subtitle" x="600.00" y="48" >WSL2 CPU-clock sampling, one established session</text>
 <text id="details" x="10.00" y="877" > </text>
 <text id="unzoom" x="10.00" y="24" class="hide">Reset Zoom</text>

@@ -1,5 +1,5 @@
 [Unit]
-Description=Globex5GS AMF Daemon
+Description=EasyCore-gOpen5GS AMF Daemon
 After=network-online.target
 
 [Service]

@@ -1,6 +1,6 @@
 # User-plane architecture
 
-Globex5GS offers two UPF backends for IP PDU sessions. Both use the same PFCP control plane. Trusted LAN routing, DNN isolation, multicast and discovery continue to use the existing policy. [Trusted LAN architecture](MULTICAST.md)
+EasyCore-gOpen5GS offers two UPF backends for IP PDU sessions. Both use the same PFCP control plane. Trusted LAN routing, DNN isolation, multicast and discovery continue to use the existing policy. [Trusted LAN architecture](MULTICAST.md)
 
 | Backend | Processing model | Use |
 | --- | --- | --- |

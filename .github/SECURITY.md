@@ -2,9 +2,9 @@
 
 ## Reporting a Vulnerability
 
-Report security issues in Globex5GS privately to Globex Industries and allow time for coordinated review before public disclosure. For upstream-specific issues, follow the [Open5GS security policy](https://github.com/open5gs/open5gs/security/policy).
+Report security issues in EasyCore-gOpen5GS privately to Easy5GCore and allow time for coordinated review before public disclosure. For upstream-specific issues, follow the [Open5GS security policy](https://github.com/open5gs/open5gs/security/policy).
 
-Use GitHub's "Report a vulnerability" button on the Globex5GS Security tab when available. Otherwise, contact a Globex Industries maintainer through an established private channel.
+Use GitHub's "Report a vulnerability" button on the EasyCore-gOpen5GS Security tab when available. Otherwise, contact a Easy5GCore maintainer through an established private channel.
 
 When reporting a vulnerability, please include:
 
@@ -17,19 +17,19 @@ When reporting a vulnerability, please include:
 ## Scope
 
 This policy covers security vulnerabilities in the source code of the
-GLOBEXIndustries/Globex5GS repository, including the network function implementations and
+Easy5GCore/EasyCore-gOpen5GS repository, including the network function implementations and
 the bundled WebUI.
 
 The following are generally considered out of scope:
 
 * Vulnerabilities in third-party software or dependencies
-* Issues caused by deployment or configuration choices outside Globex5GS
+* Issues caused by deployment or configuration choices outside EasyCore-gOpen5GS
 * Reports generated only by automated scanners without demonstrated impact
 * Theoretical issues without a realistic threat model or attack scenario
 
 ## Supported Versions
 
-Use the latest maintained Globex5GS version for validation.
+Use the latest maintained EasyCore-gOpen5GS version for validation.
 
 Security fixes are generally applied to actively maintained versions.
 

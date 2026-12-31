@@ -1,5 +1,5 @@
 [Unit]
-Description=Globex5GS BSF Daemon
+Description=EasyCore-gOpen5GS BSF Daemon
 Wants=mongodb.service mongod.service
 
 [Service]

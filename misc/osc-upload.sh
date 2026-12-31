@@ -4,7 +4,7 @@ for arg in "$@"; do
   if [ "$arg" = "-h" ]; then
     echo "Usage: ./misc/osc-upload.sh OBS_PROJECT"
     echo ""
-    echo "  Provide an authorized Globex5GS OBS project."
+    echo "  Provide an authorized EasyCore-gOpen5GS OBS project."
     echo ""
     echo "  This script is used to upload a source package to OBS(OpenSUSE Build Service)."
     echo ""
@@ -40,7 +40,7 @@ DT="$(date +%Y%m%d)+git$(git rev-parse --short HEAD)"
 TOP=$(pwd)
 
 OGS_REPO=$TOP/build/obs-repo
-PROJECT=${1:?Provide the authorized Globex5GS OBS project}
+PROJECT=${1:?Provide the authorized EasyCore-gOpen5GS OBS project}
 OBS_DIR=$OGS_REPO/$PROJECT/$PACKAGE
 
 prepare() {

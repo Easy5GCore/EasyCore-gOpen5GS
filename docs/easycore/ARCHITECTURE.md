@@ -1,4 +1,4 @@
-# Open5GS architecture at the Globex5GS baseline
+# Open5GS architecture at the EasyCore-gOpen5GS baseline
 
 Phase 0 traced the source at commit `78f1b0af7d79049796158e0fe1ad8147b59f8a7a`. The root Meson project declares Open5GS `2.8.0`. This review follows a registered UE establishing a 5G SA PDU session using the local SMF and UPF. [BASELINE.md](BASELINE.md) records build and runtime evidence.
 

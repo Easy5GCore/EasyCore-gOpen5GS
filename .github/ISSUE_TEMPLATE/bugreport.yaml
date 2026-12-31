@@ -9,17 +9,17 @@ body:
       value: > 
         **Please note**
         
-        Report reproducible issues in the current Globex5GS revision. See the
-        [installation guide](https://github.com/GLOBEXIndustries/Globex5GS/blob/main/docs/globex5gs/INSTALLATION.md)
+        Report reproducible issues in the current EasyCore-gOpen5GS revision. See the
+        [installation guide](https://github.com/Easy5GCore/EasyCore-gOpen5GS/blob/main/docs/easycore/INSTALLATION.md)
         for fork setup and the [upstream discussion forum](https://github.com/open5gs/open5gs/discussions)
         for upstream Open5GS questions.
         
         **This form is not for support requests.**
   - type: input
     attributes:
-      label: Globex5GS release, revision, or tag
+      label: EasyCore-gOpen5GS release, revision, or tag
       description: Please check if your issue has been resolved in the latest release.
-      placeholder: Git commit or Globex5GS version
+      placeholder: Git commit or EasyCore-gOpen5GS version
     validations:
       required: true
   - type: textarea
@@ -27,7 +27,7 @@ body:
       label: Steps to reproduce
       description: >
         Please describe in detail the steps needed to reproduce this bug. These steps
-        should reproduce the issue on the most current Globex5GS revision. Be sure to
+        should reproduce the issue on the most current EasyCore-gOpen5GS revision. Be sure to
         include configuration and platform details.
         Please include logs from the relevant daemons as well as any relevant packet captures.
     validations:

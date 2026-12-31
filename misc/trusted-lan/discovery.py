@@ -1,4 +1,4 @@
-"""Link-scoped UDP discovery for the opt-in Globex5GS trusted LAN relay."""
+"""Link-scoped UDP discovery for the opt-in EasyCore-gOpen5GS trusted LAN relay."""
 
 from collections import OrderedDict
 from dataclasses import dataclass

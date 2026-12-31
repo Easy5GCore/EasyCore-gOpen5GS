@@ -13,14 +13,14 @@
 # you will see them accessed via {{ site.title }}, {{ site.email }}, and so on.
 # You can create any custom variable you would like, and they will be accessible
 # in the templates via {{ site.myvariable }}.
-title: Globex5GS
+title: EasyCore-gOpen5GS
 description: >- # this means to ignore newlines until "baseurl:"
-  Globex5GS is Globex Industries' independent Open5GS fork for private LTE and 5G SA,
+  EasyCore-gOpen5GS is Easy5GCore's independent Open5GS fork for private LTE and 5G SA,
   i.e. the core network of NR/LTE network (Release-19)
 baseurl: "" # the subpath of your site, e.g. /blog
 url: "" # the base hostname & protocol for your site, e.g. http://example.com
-author: "Globex Industries"
-github_username: GLOBEXIndustries
+author: "Easy5GCore"
+github_username: Easy5GCore
 
 # Build settings
 markdown: kramdown
@@ -53,8 +53,8 @@ minima_reboot:
   date_format: "%Y-%m-%d %H:%M"
 
 footer_icons:
-  - username: GLOBEXIndustries
-    url: https://github.com/GLOBEXIndustries/Globex5GS
+  - username: Easy5GCore
+    url: https://github.com/Easy5GCore/EasyCore-gOpen5GS
     icon: icon-github.svg
 
 header_pages:

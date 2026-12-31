@@ -26,9 +26,9 @@ Build-Depends: debhelper (>= 11),
                libc-ares-dev,
 Standards-Version: 4.3.0
 Rules-Requires-Root: no
-Homepage: https://github.com/GLOBEXIndustries/Globex5GS
-Vcs-Browser: https://github.com/GLOBEXIndustries/Globex5GS
-Vcs-Git: https://github.com/GLOBEXIndustries/Globex5GS.git
+Homepage: https://github.com/Easy5GCore/EasyCore-gOpen5GS
+Vcs-Browser: https://github.com/Easy5GCore/EasyCore-gOpen5GS
+Vcs-Git: https://github.com/Easy5GCore/EasyCore-gOpen5GS.git
 
 Package: globex5gs-common
 Architecture: any
@@ -37,8 +37,8 @@ Depends: ${shlibs:Depends},
          ${misc:Depends},
          adduser,
          procps
-Description: Globex5GS 5G Core and EPC (Shared Files)
- Globex5GS is Globex Industries' 5G Core and EPC for private
+Description: EasyCore-gOpen5GS 5G Core and EPC (Shared Files)
+ EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package contains some core libraries/plugins required by the other
@@ -50,8 +50,8 @@ Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
          globex5gs-common (= ${binary:Version})
-Description: Globex5GS MME (Mobility Management Entity)
- Globex5GS is Globex Industries' 5G Core and EPC for private
+Description: EasyCore-gOpen5GS MME (Mobility Management Entity)
+ EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package provides the MME (Mobility Management Engine), which
@@ -65,8 +65,8 @@ Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
          globex5gs-common (= ${binary:Version})
-Description: Globex5GS SGW-C (Serving Gateway - Control Plane)
- Globex5GS is Globex Industries' 5G Core and EPC for private
+Description: EasyCore-gOpen5GS SGW-C (Serving Gateway - Control Plane)
+ EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package provides the SGW-C (Serving Gateway - Control Plane)
@@ -79,8 +79,8 @@ Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
          globex5gs-common (= ${binary:Version})
-Description: Globex5GS SMF (Session Management Function)
- Globex5GS is Globex Industries' 5G Core and EPC for private
+Description: EasyCore-gOpen5GS SMF (Session Management Function)
+ EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package provides the SMF (Session Management Function)
@@ -91,8 +91,8 @@ Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
          globex5gs-common (= ${binary:Version})
-Description: Globex5GS AMF (Access and Mobility Management Function)
- Globex5GS is Globex Industries' 5G Core and EPC for private
+Description: EasyCore-gOpen5GS AMF (Access and Mobility Management Function)
+ EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package provides the AMF (Access and Mobility Management Function)
@@ -103,8 +103,8 @@ Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
          globex5gs-common (= ${binary:Version})
-Description: Globex5GS SGW-U (Serving Gateway - User Plane)
- Globex5GS is Globex Industries' 5G Core and EPC for private
+Description: EasyCore-gOpen5GS SGW-U (Serving Gateway - User Plane)
+ EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package provides the SGW-U (Serving Gateway - User Plane)
@@ -122,8 +122,8 @@ Depends: ${shlibs:Depends},
          python3-yaml,
          globex5gs-common (= ${binary:Version})
 Suggests: nftables, iptables
-Description: Globex5GS UPF (User Plane Function)
- Globex5GS is Globex Industries' 5G Core and EPC for private
+Description: EasyCore-gOpen5GS UPF (User Plane Function)
+ EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package provides the UPF (User Plane Function)
@@ -136,8 +136,8 @@ Depends: ${shlibs:Depends},
          globex5gs-common (= ${binary:Version})
 Recommends:
          mongodb-org | mongodb
-Description: Globex5GS HSS (Home Subscriber Server)
- Globex5GS is Globex Industries' 5G Core and EPC for private
+Description: EasyCore-gOpen5GS HSS (Home Subscriber Server)
+ EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package provides the HSS (Home Subscriber Server) element of the
@@ -154,8 +154,8 @@ Depends: ${shlibs:Depends},
          globex5gs-common (= ${binary:Version})
 Recommends:
          mongodb-org | mongodb
-Description: Globex5GS PCRF (Policy and Charging Rules Function)
- Globex5GS is Globex Industries' 5G Core and EPC for private
+Description: EasyCore-gOpen5GS PCRF (Policy and Charging Rules Function)
+ EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package contains the PCRF (Policy and Charging Rules Function),
@@ -169,8 +169,8 @@ Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
          globex5gs-common (= ${binary:Version})
-Description: Globex5GS NRF (Network Repository Function)
- Globex5GS is Globex Industries' 5G Core and EPC for private
+Description: EasyCore-gOpen5GS NRF (Network Repository Function)
+ EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package provides the NRF (Network Repository Function)
@@ -181,8 +181,8 @@ Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
          globex5gs-common (= ${binary:Version})
-Description: Globex5GS SCP (Network Repository Function)
- Globex5GS is Globex Industries' 5G Core and EPC for private
+Description: EasyCore-gOpen5GS SCP (Network Repository Function)
+ EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package provides the SCP (Service Communication Proxy)
@@ -193,8 +193,8 @@ Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
          globex5gs-common (= ${binary:Version})
-Description: Globex5GS SEPP (Security Edge Protection Proxy)
- Globex5GS is Globex Industries' 5G Core and EPC for private
+Description: EasyCore-gOpen5GS SEPP (Security Edge Protection Proxy)
+ EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package provides the SEPP (Security Edge Protection Proxy)
@@ -205,8 +205,8 @@ Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
          globex5gs-common (= ${binary:Version})
-Description: Globex5GS AUSF (Authentication Server Function)
- Globex5GS is Globex Industries' 5G Core and EPC for private
+Description: EasyCore-gOpen5GS AUSF (Authentication Server Function)
+ EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package provides the AUSF (Authentication Server Function)
@@ -217,8 +217,8 @@ Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
          globex5gs-common (= ${binary:Version})
-Description: Globex5GS UDM (Unified Data Management)
- Globex5GS is Globex Industries' 5G Core and EPC for private
+Description: EasyCore-gOpen5GS UDM (Unified Data Management)
+ EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package provides the UDM (Unified Data Managemement)
@@ -231,8 +231,8 @@ Depends: ${shlibs:Depends},
          globex5gs-common (= ${binary:Version})
 Recommends:
          mongodb-org | mongodb
-Description: Globex5GS PCF (Policy Control Function)
- Globex5GS is Globex Industries' 5G Core and EPC for private
+Description: EasyCore-gOpen5GS PCF (Policy Control Function)
+ EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package provides the PCF (Policy Control Function)
@@ -243,8 +243,8 @@ Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
          globex5gs-common (= ${binary:Version})
-Description: Globex5GS NSSF (Network Slice Selection Function)
- Globex5GS is Globex Industries' 5G Core and EPC for private
+Description: EasyCore-gOpen5GS NSSF (Network Slice Selection Function)
+ EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package provides the NSSF (Network Slice Selection Function)
@@ -255,8 +255,8 @@ Multi-Arch: same
 Depends: ${shlibs:Depends},
          ${misc:Depends},
          globex5gs-common (= ${binary:Version})
-Description: Globex5GS BSF (Binding Support Function)
- Globex5GS is Globex Industries' 5G Core and EPC for private
+Description: EasyCore-gOpen5GS BSF (Binding Support Function)
+ EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package provides the BSF (Binding Support Function)
@@ -269,8 +269,8 @@ Depends: ${shlibs:Depends},
          globex5gs-common (= ${binary:Version})
 Recommends:
          mongodb-org | mongodb
-Description: Globex5GS UDR (Unified Data Repository)
- Globex5GS is Globex Industries' 5G Core and EPC for private
+Description: EasyCore-gOpen5GS UDR (Unified Data Repository)
+ EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package provides the UDR (Unified Data Repository)
@@ -283,8 +283,8 @@ Depends: ${shlibs:Depends},
          globex5gs-common (= ${binary:Version})
 Recommends:
          mongodb-org | mongodb
-Description: Globex5GS 5G-EIR (5G Equipment Identity Register)
- Globex5GS is Globex Industries' 5G Core and EPC for private
+Description: EasyCore-gOpen5GS 5G-EIR (5G Equipment Identity Register)
+ EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This package provides the 5G-EIR (5G Equipment Identity Register)
@@ -313,8 +313,8 @@ Depends: ${misc:Depends},
          globex5gs-udr (= ${binary:Version})
 Suggests:
          globex5gs-eir (= ${binary:Version})
-Description: Globex5GS 5G Core and EPC (metapackage)
- Globex5GS is Globex Industries' 5G Core and EPC for private
+Description: EasyCore-gOpen5GS 5G Core and EPC (metapackage)
+ EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
  This is a metapackage that depends on all the globex5gs parts.
@@ -327,8 +327,8 @@ Architecture: any
 Multi-Arch: same
 Depends: ${misc:Depends},
          globex5gs (= ${binary:Version})
-Description: Debug symbols for Globex5GS
- Globex5GS is Globex Industries' 5G Core and EPC for private
+Description: Debug symbols for EasyCore-gOpen5GS
+ EasyCore-gOpen5GS is Easy5GCore's 5G Core and EPC for private
  enterprise LTE and 5G SA, derived from upstream Open5GS
  .
- This package contains debug symbols for Globex5GS.
+ This package contains debug symbols for EasyCore-gOpen5GS.

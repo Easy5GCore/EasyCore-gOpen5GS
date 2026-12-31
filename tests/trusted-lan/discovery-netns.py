@@ -333,8 +333,8 @@ def verify_routed_application(core_namespace, lan_namespace, ue_namespace):
         connection.connect_ex(advertised)
         accepted, actual_peer = receive(service, lambda sock: sock.accept(), "discovered connection")
         assert actual_peer[0] == ("10.30.100.2" if kind == 1 else "2001:db8:cafe::2"), actual_peer
-        accepted.sendall(b"Globex5GS discovered service worked")
-        assert receive(connection, lambda sock: sock.recv(9000), "application data") == b"Globex5GS discovered service worked"
+        accepted.sendall(b"EasyCore-gOpen5GS discovered service worked")
+        assert receive(connection, lambda sock: sock.recv(9000), "application data") == b"EasyCore-gOpen5GS discovered service worked"
         accepted.close()
         print(f"IPv{4 if kind == 1 else 6}: {name} discovered {advertised}, TCP payload delivered from routed UE {actual_peer[0]}")
     relay.close()

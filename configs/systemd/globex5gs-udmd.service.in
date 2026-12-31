@@ -1,5 +1,5 @@
 [Unit]
-Description=Globex5GS UDM Daemon
+Description=EasyCore-gOpen5GS UDM Daemon
 After=network-online.target
 
 [Service]

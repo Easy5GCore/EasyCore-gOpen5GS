@@ -1,3 +1,3 @@
 # Administrator opt-in. The audited example and required host routes are in
-# docs/globex5gs/MULTICAST.md. Configure the matching domain in upf.yaml.
+# docs/easycore/MULTICAST.md. Configure the matching domain in upf.yaml.
 enabled: false

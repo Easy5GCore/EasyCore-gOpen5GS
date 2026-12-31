@@ -1,5 +1,5 @@
 [Unit]
-Description=Globex5GS MME Daemon
+Description=EasyCore-gOpen5GS MME Daemon
 After=network-online.target
 
 [Service]

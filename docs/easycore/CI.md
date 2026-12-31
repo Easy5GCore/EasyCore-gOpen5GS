@@ -4,12 +4,12 @@ The checked-in Meson workflow exercises the default socket profile. Local releas
 
 ## Current workflows
 
-GitHub listed all three workflow definitions as active on 2026-12-07. The repository guards below still restrict the OSS-Fuzz and stale jobs to `open5gs/open5gs`. Check the run list for the commit under review. [Globex5GS workflow runs](https://github.com/GLOBEXIndustries/Globex5GS/actions)
+GitHub listed all three workflow definitions as active on 2026-12-07. The repository guards below still restrict the OSS-Fuzz and stale jobs to `open5gs/open5gs`. Check the run list for the commit under review. [EasyCore-gOpen5GS workflow runs](https://github.com/Easy5GCore/EasyCore-gOpen5GS/actions)
 
-| Workflow | Behavior in this checkout | Globex5GS considerations |
+| Workflow | Behavior in this checkout | EasyCore-gOpen5GS considerations |
 | --- | --- | --- |
 | [`meson-ci.yml`](../../.github/workflows/meson-ci.yml) | Push and pull request workflow. Builds and tests on `ubuntu-latest` and `macos-latest`. Linux uses `mongo:8.0` and a single-queue dual-stack `glbxtun`. macOS uses MongoDB 8.0 from Homebrew and installs loopback aliases. | Both jobs reference `actions/checkout@main` and use Meson's default build type. The workflow has no dedicated native-worker, sanitizer or packaging job. |
-| [`cifuzz.yml`](../../.github/workflows/cifuzz.yml) | Push to `main` and pull request triggers. The fuzzing job requires `github.repository == 'open5gs/open5gs'`. | OSS-Fuzz project, corpus and SARIF workflow belong to upstream. Verify fork support and data handling before proposing a Globex5GS job. [OSS-Fuzz CI requirements](https://google.github.io/oss-fuzz/getting-started/continuous-integration/) |
+| [`cifuzz.yml`](../../.github/workflows/cifuzz.yml) | Push to `main` and pull request triggers. The fuzzing job requires `github.repository == 'open5gs/open5gs'`. | OSS-Fuzz project, corpus and SARIF workflow belong to upstream. Verify fork support and data handling before proposing an EasyCore-gOpen5GS job. [OSS-Fuzz CI requirements](https://google.github.io/oss-fuzz/getting-started/continuous-integration/) |
 | [`stale.yml`](../../.github/workflows/stale.yml) | Daily schedule. The issue and pull request job requires `github.repository == 'open5gs/open5gs'`. | The inherited labels and stale policy are upstream-specific. |
 
 ## Proposed validation jobs

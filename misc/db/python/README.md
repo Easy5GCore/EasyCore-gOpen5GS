@@ -1,6 +1,6 @@
-## Globex5GS Python library
+## EasyCore-gOpen5GS Python library
 
-Basic Python library to interface with MongoDB subscriber DB in Globex5GS HSS and PCRF. Requires Python 3+, pymongo and bson. (All available through PIP)
+Basic Python library to interface with MongoDB subscriber DB in EasyCore-gOpen5GS HSS and PCRF. Requires Python 3+, pymongo and bson. (All available through PIP)
 
 If you are planning to run this on a different machine other than localhost (the machine hosting the MongoDB service) you will need to enable remote access to MongoDB by binding it's IP to 0.0.0.0:
 
@@ -14,8 +14,8 @@ Restart MongoDB for changes to take effect.
 
 Basic Example:
 ```
-from Globex5GS import Globex5GS
-core = Globex5GS("localhost", 27017)
+from EasyCore-gOpen5GS import EasyCore-gOpen5GS
+core = EasyCore-gOpen5GS("localhost", 27017)
 
 slice_data = [
     {

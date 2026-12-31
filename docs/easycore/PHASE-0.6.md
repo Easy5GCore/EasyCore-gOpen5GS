@@ -1,6 +1,6 @@
 # Phase 0.6 engineering and validation record
 
-Development is on `feature/transparent-lan-multicast`, based on published Globex5GS `main` at `7f36a522e9443b76f299ac90c1a0e34c5b640c2c`. Validation used Ubuntu 22.04.5 WSL2 on the native ext4 filesystem, GCC 11.4, Meson 0.61.2, Ninja 1.10.1, Python 3.10 and MongoDB 8.0.38. Logs and packet captures remain private under `~/globex5gs-phase06/logs`. The production core, LAN, gateways and RAN were outside the test topology.
+Development is on `feature/transparent-lan-multicast`, based on published EasyCore-gOpen5GS `main` at `7f36a522e9443b76f299ac90c1a0e34c5b640c2c`. Validation used Ubuntu 22.04.5 WSL2 on the native ext4 filesystem, GCC 11.4, Meson 0.61.2, Ninja 1.10.1, Python 3.10 and MongoDB 8.0.38. Logs and packet captures remain private under `~/globex5gs-phase06/logs`. The production core, LAN, gateways and RAN were outside the test topology.
 
 ## Review map
 

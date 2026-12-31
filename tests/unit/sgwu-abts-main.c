@@ -3,7 +3,7 @@
  *
  * This file is part of Open5GS.
  *
- * Globex5GS: derived from tests/unit/abts-main.c for the SGW-U unit
+ * EasyCore-gOpen5GS: derived from tests/unit/abts-main.c for the SGW-U unit
  * tests.
  *
  * This program is free software: you can redistribute it and/or modify

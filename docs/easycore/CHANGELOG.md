@@ -1,4 +1,4 @@
-# Globex5GS changelog
+# EasyCore-gOpen5GS changelog
 
 ## Unreleased · S2b peers · 2026-12-28
 
@@ -39,7 +39,7 @@
 
 ## Unreleased · Phase 0.5 · 2026-11-28
 
-- Rebranded core daemons, the WebUI, packages, service names, templates, container files, and administrator commands. Namespaced installed libraries, freeDiameter files, database and logs for side-by-side installation.
+- Renamed the Open5GS core daemons, the WebUI, packages, service names, templates, container files, and administrator commands. Namespaced installed libraries, freeDiameter files, database and logs for side-by-side installation.
 - Changed the default UE IPv4 pool to `10.30.100.0/22`, with `10.30.100.1/22` on `glbxtun`, and UE DNS to `10.20.100.6` and `10.20.100.7` in that order.
 - Added persistent native Linux forwarding setup, isolated installation and network validation, and a migration reference. IPv6 addressing and the distinction between forwarding and administrator-controlled NAT are preserved.
 

@@ -1,10 +1,10 @@
 {
   "name": "globex5gs",
   "version": "2.8.0",
-  "description": "Globex5GS network administration",
+  "description": "EasyCore-gOpen5GS network administration",
   "main": "index.js",
-  "repository": "https://github.com/GLOBEXIndustries/Globex5GS",
-  "author": "Globex Industries",
+  "repository": "https://github.com/Easy5GCore/EasyCore-gOpen5GS",
+  "author": "Easy5GCore",
   "contributors": ["Open5GS Group"],
   "license": "AGPL-3.0",
   "dependencies": {

@@ -116,7 +116,7 @@ co(function* () {
 
   server.listen(port, _hostname, err => {
     if (err) throw err;
-    console.log('Globex5GS WebUI ready on http://' + _hostname + ':' + port);
+    console.log('EasyCore-gOpen5GS WebUI ready on http://' + _hostname + ':' + port);
   });
 })
 .catch(error => {

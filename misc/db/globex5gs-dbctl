@@ -3,7 +3,7 @@
 version=0.10.3
 
 display_help() {
-    echo "globex5gs-dbctl: Globex5GS Database Configuration Tool ($version)"
+    echo "globex5gs-dbctl: EasyCore-gOpen5GS Database Configuration Tool ($version)"
     echo "FLAGS: --db_uri=mongodb://localhost"
     echo "COMMANDS:" >&2
     echo "   add {imsi key opc}: adds a user to the database with default values"

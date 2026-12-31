@@ -1,4 +1,4 @@
-# Globex5GS roadmap
+# EasyCore-gOpen5GS roadmap
 
 ## Phase 0 · Initialization
 
@@ -6,7 +6,7 @@ Establish the Windows development worktree and Linux baseline checkout. Build an
 
 ## Phase 0.5 · Branding and system defaults
 
-Establish Globex5GS names and private installation paths. Set the default IP pool and UE DNS. Install persistent Linux IPv4 and IPv6 forwarding and verify supported installation paths and existing IP sessions in isolation. Review before publishing changes.
+Establish EasyCore-gOpen5GS names and private installation paths. Set the default IP pool and UE DNS. Install persistent Linux IPv4 and IPv6 forwarding and verify supported installation paths and existing IP sessions in isolation. Review before publishing changes.
 
 ## Phase 0.6 · Trusted LAN access for IP sessions
 

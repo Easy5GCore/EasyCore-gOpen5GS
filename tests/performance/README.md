@@ -60,7 +60,7 @@ GLOBEX5GS_PERF_SGWU_WORKER_CPUS=12,13,14,15 \
     "$MONGOD" "$LOG_DIR" tests/performance/worker-scaling.csv "$CANDIDATE_UPF"
 ```
 
-`GLOBEX5GS_PERF_SGWU` selects a candidate SGW-U in the disposable mount namespace. `GLOBEX5GS_PERF_SGWU_WORKER_CPUS` requests its native backend with one worker per listed CPU. `GLOBEX5GS_PERF_SGWU_CPU` pins the SGW-U control thread and defaults to CPU 3. Omit the SGW-U variables to measure the socket SGW-U, and omit the UPF worker CPUs and candidate to measure the socket UPF. Each measurement then adds the SGW-U's CPU time and per-thread use. `sgwu-loaded.sha256` verifies the running SGW-U. [Design and results](../../docs/globex5gs/EPC-NATIVE-USERPLANE.md)
+`GLOBEX5GS_PERF_SGWU` selects a candidate SGW-U in the disposable mount namespace. `GLOBEX5GS_PERF_SGWU_WORKER_CPUS` requests its native backend with one worker per listed CPU. `GLOBEX5GS_PERF_SGWU_CPU` pins the SGW-U control thread and defaults to CPU 3. Omit the SGW-U variables to measure the socket SGW-U, and omit the UPF worker CPUs and candidate to measure the socket UPF. Each measurement then adds the SGW-U's CPU time and per-thread use. `sgwu-loaded.sha256` verifies the running SGW-U. [Design and results](../../docs/easycore/EPC-NATIVE-USERPLANE.md)
 
 ## Check the 32-worker limit
 

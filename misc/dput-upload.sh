@@ -4,7 +4,7 @@ for arg in "$@"; do
   if [ "$arg" = "-h" ]; then
     echo "Usage: ./misc/dput-upload.sh DPUT_TARGET"
     echo ""
-    echo "  Provide an authorized Globex5GS package destination."
+    echo "  Provide an authorized EasyCore-gOpen5GS package destination."
     echo ""
     echo "  This script uploads a source package using dput."
     echo ""
@@ -39,7 +39,7 @@ PACKAGE=$(dpkg-parsechangelog | sed -n 's/^Source: //p')
 DT="$(date +%Y%m%d)+git$(git rev-parse --short HEAD)"
 TOP=$(pwd)
 
-PROJECT=${1:?Provide the authorized Globex5GS dput target}
+PROJECT=${1:?Provide the authorized EasyCore-gOpen5GS dput target}
 
 DEB_SRC=$TOP/build/deb-src
 DEB_DIR=$DEB_SRC/$PACKAGE

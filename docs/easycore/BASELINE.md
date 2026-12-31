@@ -1,6 +1,6 @@
 # Phase 0 baseline
 
-Validated on 2026-11-26 against `78f1b0af7d79049796158e0fe1ad8147b59f8a7a`, with a clean, detached Linux checkout of `GLOBEXIndustries/Globex5GS`. The commit equals `open5gs/open5gs` `main` at the same observation. Upstream source and test code were used as shipped. [Development setup and reproduction](DEVELOPMENT.md)
+Validated on 2026-11-26 against `78f1b0af7d79049796158e0fe1ad8147b59f8a7a`, with a clean, detached Linux checkout of the upstream fork repository `GLOBEXIndustries/Globex5GS`. The commit equals `open5gs/open5gs` `main` at the same observation. Upstream source and test code were used as shipped. [Development setup and reproduction](DEVELOPMENT.md)
 
 ## Toolchain and dependencies
 
