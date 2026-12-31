@@ -37,6 +37,7 @@
 #include "fd-path.h"
 #include "local-path.h"
 #include "s2b-peer.h"
+#include "s2a.h"
 
 static uint8_t gtp_cause_from_diameter(uint8_t gtp_version,
         const uint32_t dia_err, const uint32_t *dia_exp_err)
@@ -985,7 +986,9 @@ void smf_gsm_state_wait_pfcp_establishment(ogs_fsm_t *s, smf_event_t *e)
                     return;
                 }
 
-                if (sess->gtp_rat_type == OGS_GTP2_RAT_TYPE_WLAN) {
+                if (sess->gtp_rat_type == OGS_GTP2_RAT_TYPE_WLAN &&
+                    (sess->gtp_access != SMF_GTP_ACCESS_S2A ||
+                     smf_s2a_is_handover(sess))) {
                     /*
                      * TS23.214
                      * 6.3.1.7 Procedures with modification of bearer
@@ -994,6 +997,10 @@ void smf_gsm_state_wait_pfcp_establishment(ogs_fsm_t *s, smf_event_t *e)
                      * For "PGW/MME initiated bearer deactivation procedure",
                      * PGW-C shall indicate PGW-U to stop counting and stop
                      * forwarding downlink packets for the affected bearer(s).
+                     *
+                     * S2a: only on a handover from 3GPP access (s2a.c); in
+                     * transparent single-connection mode the UE keeps its
+                     * E-UTRAN PDN connection.
                      */
                     ogs_assert(OGS_OK ==
                         smf_epc_pfcp_send_deactivation(sess,

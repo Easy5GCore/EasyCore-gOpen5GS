@@ -14,7 +14,8 @@ a pinned commit of `main`.
 
 | Area | Entries | What it covers |
 | --- | ---: | --- |
-| [SMF](#smf) | 10 | Wi-Fi (S2b) and LTE handovers, several ePDG nodes, QoS flow rollback, RAT type reporting |
+| [SMF](#smf) | 11 | Wi-Fi (S2b) and trusted WLAN (S2a) access, LTE handovers, several ePDG nodes, QoS flow rollback, RAT type reporting |
+| [HSS](#hss) | 1 | SWx EAP-AKA' for trusted WLAN access |
 | [PCRF](#pcrf) | 2 | Keeping the IMS Rx sessions and the Framed-IP binding across an access change |
 | [MME and AMF](#mme-and-amf) | 6 | Paging and TAI lists with several PLMNs, GUTI PLMN, combined attach without SGs, Handover Indication |
 | [GTP-C](#gtp-c) | 2 | Node Restart Counter (TS 23.007) |
@@ -22,11 +23,10 @@ a pinned commit of `main`.
 | [SGW-U](#sgw-u) | 5 | Native relay workers for LTE user data and their ordering and shutdown rules |
 | [Shared native data plane library](#shared-native-data-plane-library) | 8 | Code shared by the UPF and SGW-U native backends, End Marker ordering, send backpressure |
 | [Metrics](#metrics) | 8 | An optional Prometheus metrics server in eight more network functions |
-| [Tests](#tests) | 2 | LTE mode and named settings for the performance fixture |
-| [Documentation](#documentation) | 5 | Guides for the above, stack placement, this list |
-| [Coming (feature branch)](#coming-feature-branch) | 7 | S2a trusted WLAN in the SMF, SWx EAP-AKA' in the HSS |
+| [Tests](#tests) | 5 | LTE mode and named settings for the performance fixture |
+| [Documentation](#documentation) | 7 | Guides for the above, stack placement, this list |
 
-50 entries on `main`, 7 on the feature branch.
+50 entries are on `main`. The 7 Hotspot 2.0 entries (S2a in the SMF, SWx EAP-AKA' in the HSS, their tests and docs) are on the `feat/hotspot20-easycore` branch until it is merged.
 
 ## SMF
 
@@ -42,6 +42,15 @@ a pinned commit of `main`.
 | `0b9a607e4` | Keeps the QoS flows when the NG-RAN triggers IMS voice EPS fallback (TS 23.502 4.13.6.1), so the voice bearer follows the UE to LTE. Refusals for any other cause still roll back. |
 | `d04424c89` | Adds opt-in handling of several ePDG nodes under `smf.s2b`: replace a session across nodes only after the new session's Gx CCR-I succeeded, release a peer's sessions when its Restart Counter changes, and send Echo Requests to ePDGs and release the sessions of a node that stays unreachable. Without it the old session was dropped with no PFCP deletion, Gx CCR-T or S6b STR, which leaked sessions at the UPF, PCRF and AAA. [Guide](_docs/guide/05-s2b-peer-handling.md) |
 | `02968cfec` | `ogs_gtp2_check_peer_restart()` now tells its caller that a peer restarted. The library still releases nothing itself. The SMF uses it for the S2b peer handling above. |
+| `f7ecbb6f0` | GTP-based S2a (trusted WLAN, TWAN) next to S2b, so a trusted WLAN gateway can set up sessions in the SMF. Branch `feat/hotspot20-easycore` only, until merged. [Guide](_docs/guide/06-s2a-trusted-wlan.md) |
+
+## HSS
+
+On the `feat/hotspot20-easycore` branch until merged.
+
+| Commit | Change and reason |
+| --- | --- |
+| `fe762a065` | SWx Multimedia-Auth-Request with EAP-AKA', for authentication of trusted WLAN access. |
 
 ## PCRF
 
@@ -125,6 +134,9 @@ The SGW-U also gained an optional metrics server with per-worker relay counters 
 | --- | --- |
 | `3f927202a` | Adds an EPC mode to the N3 performance fixture, so a 4G measurement includes the SGW-U hop (eNB to SGW-U to UPF as PGW-U). |
 | `798925cc3` | The benchmark scripts take settings by name instead of 23 positional arguments, and TCP cases also sample the SGW-U's CPU and threads. The command line users run is unchanged. |
+| `abec1663f` | S2a unit tests and a `non3gpp-s2a` functional test driven with a trusted WLAN gateway's frames. Branch `feat/hotspot20-easycore` only, until merged. |
+| `9126dc11f` | S2a bearer requests the gateway never answers. Branch `feat/hotspot20-easycore` only, until merged. |
+| `278e943f5` | EAP-AKA' key derivation vectors and an SWx request for each authentication scheme. Branch `feat/hotspot20-easycore` only, until merged. |
 
 Most functional commits above carry their own unit tests (paging, GUTI, combined attach, Restart Counter, S2b peer
 handling, SGW-U state, steering and End Marker order, native bearer compilation).
@@ -138,21 +150,8 @@ handling, SGW-U state, steering and End Marker order, native bearer compilation)
 | `ee64bd60b` | Notes the empty-datagram drop and the `/pdu-info` RAT type. |
 | `3766cdc4f` | Documents transmit backpressure, `transmit_wait_us` and the worker transmit counters. |
 | `24894b4a9` | Places the fork in the Easy5GCore stack in the README. |
-
-## Coming (feature branch)
-
-These are on the `feat/hotspot20` branch and are not on `main` yet. They are the core's side of Hotspot 2.0 and trusted
-WLAN access.
-
-| Commit | Change and reason |
-| --- | --- |
-| `f7ecbb6f0` | SMF: GTP-based S2a (trusted WLAN, TWAN) next to S2b, so a trusted WLAN gateway can set up sessions in the SMF. |
-| `abec1663f` | Tests: S2a unit tests and a `non3gpp-s2a` functional test driven with a trusted WLAN gateway's frames. |
-| `d9285841a` | Docs: the S2a trusted WLAN guide and changelog. |
-| `9126dc11f` | Tests: S2a bearer requests the gateway never answers, and an S2a release guide. |
-| `fe762a065` | HSS: SWx Multimedia-Auth-Request with EAP-AKA', for authentication of trusted WLAN access. |
-| `278e943f5` | Tests: EAP-AKA' key derivation vectors and an SWx request for each authentication scheme. |
-| `ef0f8e62d` | Docs: EAP-AKA' on SWx in the S2a guide and the changelog. |
+| `d9285841a` | The S2a trusted WLAN guide and changelog. Branch `feat/hotspot20-easycore` only, until merged. |
+| `ef0f8e62d` | EAP-AKA' on SWx in the S2a guide and the changelog. Branch `feat/hotspot20-easycore` only, until merged. |
 
 ## Inherited from Globex5GS
 

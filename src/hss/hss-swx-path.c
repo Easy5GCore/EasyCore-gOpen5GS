@@ -22,6 +22,9 @@
 #include "hss-context.h"
 #include "hss-fd-path.h"
 
+/* TS 24.302 access network identities are short names ("WLAN") */
+#define HSS_SWX_MAX_ANID_LEN 253
+
 /* handler for fallback cb */
 static struct disp_hdl *hdl_swx_fb = NULL;
 /* handler for Multimedia-Auth-Request cb */
@@ -51,6 +54,70 @@ static bool hss_swx_user_name_to_imsi_bcd(
     imsi_bcd[j] = '\0';
 
     return ogs_imsi_bcd_is_valid(imsi_bcd);
+}
+
+static char *hss_swx_avp_strndup(struct avp *avp)
+{
+    struct avp_hdr *hdr = NULL;
+
+    if (!avp || fd_msg_avp_hdr(avp, &hdr) != 0 || !hdr ||
+            !hdr->avp_value || !hdr->avp_value->os.data ||
+            !hdr->avp_value->os.len)
+        return NULL;
+
+    return ogs_strndup(
+            (char *)hdr->avp_value->os.data, hdr->avp_value->os.len);
+}
+
+/*
+ * EAP-AKA' access network identity (TS 33.402 6.2, TS 24.302): the ANID
+ * AVP of the MAR (TS 29.273 8.2.2.1), else SIP-Authentication-Context in
+ * the SIP-Auth-Data-Item or at the top level of the MAR.
+ */
+static char *hss_swx_anid(struct msg *qry, struct avp *sip_auth_data_item)
+{
+    struct avp *avp = NULL;
+    char *anid = NULL;
+
+    ogs_assert(qry);
+
+    if (fd_msg_search_avp(qry, ogs_diam_swx_anid, &avp) == 0)
+        anid = hss_swx_avp_strndup(avp);
+
+    if (!anid && sip_auth_data_item) {
+        avp = NULL;
+        if (fd_avp_search_avp(sip_auth_data_item,
+                    ogs_diam_swx_sip_authentication_context, &avp) == 0)
+            anid = hss_swx_avp_strndup(avp);
+    }
+
+    if (!anid) {
+        avp = NULL;
+        if (fd_msg_search_avp(qry,
+                    ogs_diam_swx_sip_authentication_context, &avp) == 0)
+            anid = hss_swx_avp_strndup(avp);
+    }
+
+    return anid;
+}
+
+void hss_swx_eap_aka_prime_keys(const char *anid, const uint8_t *autn,
+        uint8_t *ck, uint8_t *ik)
+{
+    uint8_t ck_prime[OGS_KEY_LEN];
+    uint8_t ik_prime[OGS_KEY_LEN];
+
+    ogs_assert(anid);
+    ogs_assert(autn);
+    ogs_assert(ck);
+    ogs_assert(ik);
+
+    /* AUTN = SQN xor AK || AMF || MAC */
+    ogs_kdf_ck_prime_ik_prime((const uint8_t *)anid, strlen(anid), autn,
+            ck, ik, ck_prime, ik_prime);
+
+    memcpy(ck, ck_prime, OGS_KEY_LEN);
+    memcpy(ik, ik_prime, OGS_KEY_LEN);
 }
 
 /* Default callback for the application. */
@@ -84,10 +151,16 @@ static int hss_ogs_diam_swx_mar_cb(struct msg **msg, struct avp *avp,
     char *authentication_scheme = NULL;
     char imsi_bcd[OGS_MAX_IMSI_BCD_LEN+1];
 
+    bool eap_aka_prime = false;
+    char *anid = NULL;
+    const char *rescode = NULL;
+    const char *error_message = NULL;
+
     ogs_dbi_auth_info_t auth_info;
     uint8_t zero[OGS_RAND_LEN];
     uint8_t authenticate[OGS_KEY_LEN*2];
     uint8_t opc[OGS_KEY_LEN];
+    uint8_t amf[OGS_AMF_LEN];
     uint8_t sqn[OGS_SQN_LEN];
     uint8_t autn[OGS_AUTN_LEN];
     uint8_t ik[OGS_KEY_LEN];
@@ -204,8 +277,13 @@ static int hss_ogs_diam_swx_mar_cb(struct msg **msg, struct avp *avp,
         }
     }
 
-    /* EAP-AKA is only supported */
     if (authentication_scheme &&
+        ogs_strcasecmp(authentication_scheme,
+            OGS_DIAM_SWX_AUTH_SCHEME_EAP_AKA_QUOT) == 0)
+        eap_aka_prime = true;
+
+    /* EAP-AKA and EAP-AKA' are supported */
+    if (authentication_scheme && eap_aka_prime == false &&
         ogs_strcasecmp(authentication_scheme,
             OGS_DIAM_SWX_AUTH_SCHEME_EAP_AKA) != 0) {
         ogs_error("Authentication-Scheme[%s] is not supported",
@@ -213,6 +291,29 @@ static int hss_ogs_diam_swx_mar_cb(struct msg **msg, struct avp *avp,
         result_code = OGS_DIAM_CX_ERROR_AUTH_SCHEME_NOT_SUPPORTED;
         error_occurred = 1;
         goto out;
+    }
+
+    /* EAP-AKA' keys are bound to the access network identity */
+    if (eap_aka_prime == true) {
+        anid = hss_swx_anid(qry, sip_auth_data_item_avp);
+        if (!anid) {
+            ogs_error("[%s] EAP-AKA' without an access network identity "
+                    "(no ANID or SIP-Authentication-Context AVP)", imsi_bcd);
+            rescode = "DIAMETER_MISSING_AVP";
+            error_message = "EAP-AKA' needs the access network identity "
+                    "in ANID or SIP-Authentication-Context";
+            error_occurred = 1;
+            goto out;
+        }
+        if (strlen(anid) > HSS_SWX_MAX_ANID_LEN) {
+            ogs_error("[%s] EAP-AKA' ANID too long [%d]",
+                    imsi_bcd, (int)strlen(anid));
+            rescode = "DIAMETER_INVALID_AVP_VALUE";
+            error_message = "ANID too long";
+            error_occurred = 1;
+            goto out;
+        }
+        ogs_debug("[%s] EAP-AKA' ANID[%s]", imsi_bcd, anid);
     }
 
     /* DB : HSS Auth-Info */
@@ -295,7 +396,12 @@ static int hss_ogs_diam_swx_mar_cb(struct msg **msg, struct avp *avp,
         goto out;
     }
 
-    milenage_generate(opc, auth_info.amf, auth_info.k,
+    /* TS 33.402 6.2: EAP-AKA' vectors have the AMF separation bit set */
+    memcpy(amf, auth_info.amf, OGS_AMF_LEN);
+    if (eap_aka_prime == true)
+        amf[0] |= 0x80;
+
+    milenage_generate(opc, amf, auth_info.k,
         ogs_uint64_to_buffer(auth_info.sqn, OGS_SQN_LEN, sqn), auth_info.rand,
         autn, ik, ck, ak, xres, &xres_len);
 
@@ -323,6 +429,16 @@ static int hss_ogs_diam_swx_mar_cb(struct msg **msg, struct avp *avp,
     ogs_log_hexdump(OGS_LOG_DEBUG, ak, OGS_AK_LEN);
     ogs_log_print(OGS_LOG_DEBUG, "xles - ");
     ogs_log_hexdump(OGS_LOG_DEBUG, xres, xres_len);
+
+    /* TS 33.402 Annex A.2: CK' and IK' go in place of CK and IK */
+    if (eap_aka_prime == true) {
+        hss_swx_eap_aka_prime_keys(anid, autn, ck, ik);
+
+        ogs_log_print(OGS_LOG_DEBUG, "ck' - ");
+        ogs_log_hexdump(OGS_LOG_DEBUG, ck, OGS_KEY_LEN);
+        ogs_log_print(OGS_LOG_DEBUG, "ik' - ");
+        ogs_log_hexdump(OGS_LOG_DEBUG, ik, OGS_KEY_LEN);
+    }
 
     if (!error_occurred) {
         /* Set Vendor-Specific-Application-Id AVP */
@@ -442,8 +558,13 @@ static int hss_ogs_diam_swx_mar_cb(struct msg **msg, struct avp *avp,
             error_occurred = 1;
             goto out;
         }
-        val.os.data = (uint8_t *)OGS_DIAM_SWX_AUTH_SCHEME_EAP_AKA;
-        val.os.len = strlen(OGS_DIAM_SWX_AUTH_SCHEME_EAP_AKA);
+        if (eap_aka_prime == true) {
+            val.os.data = (uint8_t *)OGS_DIAM_SWX_AUTH_SCHEME_EAP_AKA_QUOT;
+            val.os.len = strlen(OGS_DIAM_SWX_AUTH_SCHEME_EAP_AKA_QUOT);
+        } else {
+            val.os.data = (uint8_t *)OGS_DIAM_SWX_AUTH_SCHEME_EAP_AKA;
+            val.os.len = strlen(OGS_DIAM_SWX_AUTH_SCHEME_EAP_AKA);
+        }
         ret = fd_msg_avp_setvalue(avpch, &val);
         if (ret != 0) {
             ogs_error("Failed to set SIP-Authentication-Scheme value");
@@ -570,6 +691,7 @@ static int hss_ogs_diam_swx_mar_cb(struct msg **msg, struct avp *avp,
         )
 
         /* Cleanup resources */
+        if (anid) ogs_free(anid);
         if (authentication_scheme) ogs_free(authentication_scheme);
         if (user_name) ogs_free(user_name);
 
@@ -583,8 +705,12 @@ out:
         ret = ogs_diam_message_vendor_specific_appid_set(
                 ans, OGS_DIAM_SWX_APPLICATION_ID);
 
-        /* Set the Experimental-Result, Origin-Host and Origin-Realm AVPs */
-        if (result_code != 0) {
+        /* Set the Result-Code (and Error-Message) or the
+         * Experimental-Result, Origin-Host and Origin-Realm AVPs */
+        if (rescode) {
+            ret = fd_msg_rescode_set(ans, (char *)rescode,
+                    (char *)error_message, NULL, 1);
+        } else if (result_code != 0) {
             ret = ogs_diam_message_experimental_rescode_set(ans, result_code);
         }
 
@@ -624,6 +750,7 @@ out:
     )
 
     /* Cleanup resources */
+    if (anid) ogs_free(anid);
     if (authentication_scheme) ogs_free(authentication_scheme);
     if (user_name) ogs_free(user_name);
 

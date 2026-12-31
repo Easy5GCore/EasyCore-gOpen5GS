@@ -5,6 +5,18 @@
 - Renamed the fork's technical names from `globex5gs` to `easycore`: the Meson project, the daemons (`easycore-<nf>d`), systemd units, packages, `/etc/easycore`, `/var/log/easycore`, the `easycore` database and account names, the `EASYCORE_*` environment variables, the `easycore_*` Prometheus metric names, the `easycore-dbctl` and `easycore-perfcheck` tools and the `ecgtun` interface. Worker threads are now named `ecg-fwd-N` and `ecg-relay-N`, and the shared library symbols use the `ecg_dp_` and `ECG_DP_` prefixes. Records below this entry keep the names that were current when they were written.
 - Rename table, old to new: `globex5gs-<nf>d` to `easycore-<nf>d`, `configs/globex5gs/` to `configs/easycore/`, `globex5gs_*` metrics to `easycore_*`, `glbxtun` to `ecgtun`, `glbx-fwd-N` and `glbx-relay-N` to `ecg-fwd-N` and `ecg-relay-N`, `GLOBEX5GS_*` to `EASYCORE_*`. A host that ran the old names must stop and disable the old `globex5gs-*` units before it starts the new ones; EasyOpen5GS does this itself.
 
+## Unreleased · SWx EAP-AKA' · 2026-12-31
+
+- The HSS answers an SWx Multimedia-Auth-Request with the scheme `EAP-AKA'` (TS 29.273, TS 33.402 6.2 and Annex A.2), for STa authentication on a trusted WLAN. The access network identity comes from the ANID AVP, else from SIP-Authentication-Context; without either the HSS answers DIAMETER_MISSING_AVP (5005) with an Error-Message. The vector has the AMF separation bit set, and its Confidentiality-Key and Integrity-Key carry CK' and IK'. Resynchronisation works as for EAP-AKA. EAP-AKA answers are unchanged. [Guide](../_docs/guide/06-s2a-trusted-wlan.md#5-s6b-and-gx)
+- Added `ogs_kdf_ck_prime_ik_prime()` to `lib/crypt`, tested against the RFC 5448 Appendix C vectors in `hss-unit`.
+
+## Unreleased · S2a trusted WLAN · 2026-12-31
+
+- The SMF accepts GTP-based S2a from a TWAN (Hotspot 2.0 TWAG) next to S2b. A Create Session Request with RAT type WLAN and the S2a-U TWAN F-TEID (bearer context instance 6) is an S2a session. Its response carries the S2a interface types at the TS 29.274 instances: PGW S2a GTP-C (36) at instance 1, S2a-U PGW (37) at bearer instance 5. In transparent single-connection mode it also carries the Trusted WLAN IPv4 Parameters. S6b and Gx are those of S2b, with AN-Trusted `TRUSTED`. The S2b path is unchanged, byte for byte. [Guide](../_docs/guide/06-s2a-trusted-wlan.md)
+- One UE can hold an S2b and an S2a session for the same APN. A Create Session Request replaces only a session of its own access. An S2a session without the Handover Indication leaves the UE's E-UTRAN session in place.
+- Added `smf.s2a`, the `smf.s2b` peer options for TWAN nodes, off by default. A TWAN's restart or path failure releases only its S2a sessions.
+- The SMF's `/pdu-info` reports `access` (`S2b` or `S2a`) for WLAN sessions.
+
 ## Unreleased · S2b peers · 2026-12-28
 
 - Added opt-in handling of several ePDG nodes in the SMF, under `smf.s2b`, off by default. With `replace_cross_peer`, a WLAN attach through another ePDG node, or through a restarted one, releases the old session only after the new session's Gx CCR-I. The old session gets its PFCP deletion, Gx CCR-T and S6b STR, with nothing sent on S2b. The PCRF keeps the P-CSCF's Rx sessions when the UE address stays the same. With `peer_restart_cleanup`, a new Restart Counter from an ePDG releases its earlier sessions. With `path_failure_hold`, the SMF sends Echo Requests to ePDG nodes and releases the sessions of a node that stays unreachable. [Guide](../_docs/guide/05-s2b-peer-handling.md)

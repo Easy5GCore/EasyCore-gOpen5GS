@@ -27,6 +27,10 @@
 bool test_epdg_echo_answer = true;
 int test_epdg_echo_requests = 0;
 
+ogs_socknode_t *test_echo_peer_node = NULL;
+bool test_echo_peer_answer = true;
+uint8_t test_echo_peer_recovery = 0;
+
 ogs_socknode_t *test_epdg_server(uint16_t port)
 {
 #define TEST_EPDG_IPV4          "127.0.0.5"
@@ -75,7 +79,8 @@ static bool epdg_echo_request(ogs_socknode_t *node,
         return false;
 
     test_epdg_echo_requests++;
-    if (!test_epdg_echo_answer)
+    if (node == test_echo_peer_node ?
+            !test_echo_peer_answer : !test_epdg_echo_answer)
         return true;
 
     /* No TEID: version 2, length 9, same Sequence Number,
@@ -90,7 +95,8 @@ static bool epdg_echo_request(ogs_socknode_t *node,
     rsp[9] = 0;
     rsp[10] = 1;
     rsp[11] = 0;
-    rsp[12] = test_epdg_recovery;
+    rsp[12] = node == test_echo_peer_node ?
+        test_echo_peer_recovery : test_epdg_recovery;
 
     sent = ogs_sendto(node->sock->fd, rsp, sizeof(rsp), 0, from);
     if (sent != sizeof(rsp))

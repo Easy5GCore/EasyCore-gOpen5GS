@@ -408,6 +408,216 @@ static void test_swx_maa_cb(void *data, struct msg **msg)
     return;
 }
 
+static test_swx_maa_t test_swx_mar_answer;
+static bool test_swx_mar_answered;
+static ogs_thread_mutex_t test_swx_mar_mutex;
+
+static void test_swx_mar_copy(struct avp *item, struct dict_object *dict,
+        uint8_t *buf, size_t size, int *len)
+{
+    struct avp *avp = NULL;
+    struct avp_hdr *hdr = NULL;
+
+    if (fd_avp_search_avp(item, dict, &avp) != 0 || !avp)
+        return;
+    if (fd_msg_avp_hdr(avp, &hdr) != 0 || !hdr || !hdr->avp_value)
+        return;
+
+    memcpy(buf, hdr->avp_value->os.data,
+            ogs_min(size, hdr->avp_value->os.len));
+    if (len)
+        *len = hdr->avp_value->os.len;
+}
+
+static void test_swx_mar_cb(void *data, struct msg **msg)
+{
+    test_swx_maa_t maa;
+    struct avp *avp = NULL, *avpch = NULL;
+    struct avp_hdr *hdr = NULL;
+    uint8_t authenticate[OGS_RAND_LEN + OGS_AUTN_LEN];
+    int ret;
+
+    memset(&maa, 0, sizeof(maa));
+
+    ret = fd_msg_search_avp(*msg, ogs_diam_result_code, &avp);
+    ogs_assert(ret == 0);
+    if (avp) {
+        ret = fd_msg_avp_hdr(avp, &hdr);
+        ogs_assert(ret == 0);
+        maa.result_code = hdr->avp_value->u32;
+    } else {
+        ret = fd_msg_search_avp(*msg, ogs_diam_experimental_result, &avp);
+        ogs_assert(ret == 0);
+        if (avp) {
+            ret = fd_avp_search_avp(avp,
+                    ogs_diam_experimental_result_code, &avpch);
+            ogs_assert(ret == 0);
+            if (avpch) {
+                ret = fd_msg_avp_hdr(avpch, &hdr);
+                ogs_assert(ret == 0);
+                maa.result_code = hdr->avp_value->u32;
+            }
+        }
+    }
+
+    avp = NULL;
+    ret = fd_msg_search_avp(*msg, ogs_diam_cx_sip_auth_data_item, &avp);
+    ogs_assert(ret == 0);
+    if (avp) {
+        maa.vector = true;
+        test_swx_mar_copy(avp, ogs_diam_cx_sip_authentication_scheme,
+                (uint8_t *)maa.scheme, sizeof(maa.scheme) - 1, NULL);
+        memset(authenticate, 0, sizeof(authenticate));
+        test_swx_mar_copy(avp, ogs_diam_cx_sip_authenticate,
+                authenticate, sizeof(authenticate), NULL);
+        memcpy(maa.rand, authenticate, OGS_RAND_LEN);
+        memcpy(maa.autn, authenticate + OGS_RAND_LEN, OGS_AUTN_LEN);
+        test_swx_mar_copy(avp, ogs_diam_cx_sip_authorization,
+                maa.xres, sizeof(maa.xres), &maa.xres_len);
+        test_swx_mar_copy(avp, ogs_diam_cx_confidentiality_key,
+                maa.ck, sizeof(maa.ck), NULL);
+        test_swx_mar_copy(avp, ogs_diam_cx_integrity_key,
+                maa.ik, sizeof(maa.ik), NULL);
+    }
+
+    ret = fd_msg_free(*msg);
+    ogs_assert(ret == 0);
+    *msg = NULL;
+
+    ogs_thread_mutex_lock(&test_swx_mar_mutex);
+    memcpy(&test_swx_mar_answer, &maa, sizeof(maa));
+    test_swx_mar_answered = true;
+    ogs_thread_mutex_unlock(&test_swx_mar_mutex);
+}
+
+static void test_swx_mar_add(struct msg *msg, struct avp *parent,
+        struct dict_object *dict, const uint8_t *data, size_t len)
+{
+    struct avp *avp = NULL;
+    union avp_value val;
+    int ret;
+
+    ret = fd_msg_avp_new(dict, 0, &avp);
+    ogs_assert(ret == 0);
+    val.os.data = (uint8_t *)data;
+    val.os.len = len;
+    ret = fd_msg_avp_setvalue(avp, &val);
+    ogs_assert(ret == 0);
+    if (parent)
+        ret = fd_msg_avp_add(parent, MSG_BRW_LAST_CHILD, avp);
+    else
+        ret = fd_msg_avp_add(msg, MSG_BRW_LAST_CHILD, avp);
+    ogs_assert(ret == 0);
+}
+
+int test_swx_mar(test_ue_t *test_ue, const char *scheme, const char *anid,
+        const char *context, const uint8_t *resync, test_swx_maa_t *maa)
+{
+    int ret, i;
+    struct msg *req = NULL;
+    struct msg_hdr *msg_header = NULL;
+    struct avp *avp = NULL, *item = NULL;
+    union avp_value val;
+    char *user_name = NULL;
+
+    ogs_assert(test_ue);
+    ogs_assert(maa);
+
+    ogs_thread_mutex_lock(&test_swx_mar_mutex);
+    test_swx_mar_answered = false;
+    ogs_thread_mutex_unlock(&test_swx_mar_mutex);
+
+    ret = fd_msg_new(ogs_diam_cx_cmd_mar, MSGFL_ALLOC_ETEID, &req);
+    ogs_assert(ret == 0);
+    ret = fd_msg_hdr(req, &msg_header);
+    ogs_assert(ret == 0);
+    msg_header->msg_appl = OGS_DIAM_SWX_APPLICATION_ID;
+
+    ret = fd_msg_new_session(req, (os0_t)"app_swx", CONSTSTRLEN("app_swx"));
+    ogs_assert(ret == 0);
+
+    ret = ogs_diam_message_vendor_specific_appid_set(
+            req, OGS_DIAM_SWX_APPLICATION_ID);
+    ogs_assert(ret == 0);
+
+    ret = fd_msg_avp_new(ogs_diam_auth_session_state, 0, &avp);
+    ogs_assert(ret == 0);
+    val.i32 = OGS_DIAM_AUTH_SESSION_NO_STATE_MAINTAINED;
+    ret = fd_msg_avp_setvalue(avp, &val);
+    ogs_assert(ret == 0);
+    ret = fd_msg_avp_add(req, MSG_BRW_LAST_CHILD, avp);
+    ogs_assert(ret == 0);
+
+    ret = fd_msg_add_origin(req, 0);
+    ogs_assert(ret == 0);
+
+    test_swx_mar_add(req, NULL, ogs_diam_destination_host,
+            (uint8_t *)TEST_HSS_IDENTITY, strlen(TEST_HSS_IDENTITY));
+    test_swx_mar_add(req, NULL, ogs_diam_destination_realm,
+            (uint8_t *)fd_g_config->cnf_diamrlm,
+            strlen(fd_g_config->cnf_diamrlm));
+
+    user_name = ogs_msprintf("%s@%s",
+            test_ue->imsi, fd_g_config->cnf_diamrlm);
+    ogs_assert(user_name);
+    test_swx_mar_add(req, NULL, ogs_diam_user_name,
+            (uint8_t *)user_name, strlen(user_name));
+    ogs_free(user_name);
+
+    ret = fd_msg_avp_new(ogs_diam_rat_type, 0, &avp);
+    ogs_assert(ret == 0);
+    val.i32 = OGS_DIAM_RAT_TYPE_WLAN;
+    ret = fd_msg_avp_setvalue(avp, &val);
+    ogs_assert(ret == 0);
+    ret = fd_msg_avp_add(req, MSG_BRW_LAST_CHILD, avp);
+    ogs_assert(ret == 0);
+
+    if (anid)
+        test_swx_mar_add(req, NULL, ogs_diam_swx_anid,
+                (uint8_t *)anid, strlen(anid));
+
+    ret = fd_msg_avp_new(ogs_diam_cx_sip_auth_data_item, 0, &item);
+    ogs_assert(ret == 0);
+    if (scheme)
+        test_swx_mar_add(req, item, ogs_diam_cx_sip_authentication_scheme,
+                (uint8_t *)scheme, strlen(scheme));
+    if (resync)
+        test_swx_mar_add(req, item, ogs_diam_cx_sip_authorization,
+                resync, OGS_RAND_LEN + OGS_AUTS_LEN);
+    if (context)
+        test_swx_mar_add(req, item, ogs_diam_swx_sip_authentication_context,
+                (uint8_t *)context, strlen(context));
+    ret = fd_msg_avp_add(req, MSG_BRW_LAST_CHILD, item);
+    ogs_assert(ret == 0);
+
+    ret = fd_msg_avp_new(ogs_diam_cx_sip_number_auth_items, 0, &avp);
+    ogs_assert(ret == 0);
+    val.u32 = 1;
+    ret = fd_msg_avp_setvalue(avp, &val);
+    ogs_assert(ret == 0);
+    ret = fd_msg_avp_add(req, MSG_BRW_LAST_CHILD, avp);
+    ogs_assert(ret == 0);
+
+    ret = fd_msg_send(&req, test_swx_mar_cb, NULL);
+    ogs_assert(ret == 0);
+
+    for (i = 0; i < 500; i++) {
+        bool answered;
+
+        ogs_thread_mutex_lock(&test_swx_mar_mutex);
+        answered = test_swx_mar_answered;
+        if (answered)
+            memcpy(maa, &test_swx_mar_answer, sizeof(*maa));
+        ogs_thread_mutex_unlock(&test_swx_mar_mutex);
+
+        if (answered)
+            return OGS_OK;
+        ogs_msleep(10);
+    }
+
+    return OGS_ERROR;
+}
+
 static void test_swx_send_sar(struct sess_state *sess_data)
 {
     int ret;
@@ -672,6 +882,8 @@ int test_swx_init(void)
     ret = ogs_diam_swx_init();
     ogs_assert(ret == 0);
 
+    ogs_thread_mutex_init(&test_swx_mar_mutex);
+
     /* Create handler for sessions */
     ret = fd_sess_handler_create(&test_swx_reg, &state_cleanup, NULL, NULL);
     ogs_assert(ret == 0);
@@ -700,4 +912,6 @@ void test_swx_final(void)
 
     if (hdl_swx_fb)
         (void) fd_disp_unregister(&hdl_swx_fb, NULL);
+
+    ogs_thread_mutex_destroy(&test_swx_mar_mutex);
 }

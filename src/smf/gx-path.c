@@ -738,9 +738,11 @@ void smf_gx_send_ccr(smf_sess_t *sess, ogs_pool_id_t xact_id,
             ahdr->avp_flags = ahdr->avp_flags & AVP_FLAG_VENDOR;
 
             /*
-             * Currently, only Untrusted non-3GPP access via ePDG is supported.
+             * Untrusted non-3GPP access via an ePDG (S2b), trusted WLAN
+             * access via a TWAN (S2a, s2a.c).
              */
-            val.u32 = OGS_DIAM_GX_AN_UNTRUSTED;
+            val.u32 = sess->gtp_access == SMF_GTP_ACCESS_S2A ?
+                OGS_DIAM_GX_AN_TRUSTED : OGS_DIAM_GX_AN_UNTRUSTED;
             ret = fd_msg_avp_setvalue (avp, &val);
             ogs_assert(ret == 0);
             ret = fd_msg_avp_add(req, MSG_BRW_LAST_CHILD, avp);

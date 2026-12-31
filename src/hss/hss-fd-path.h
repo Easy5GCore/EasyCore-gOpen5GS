@@ -88,6 +88,14 @@ void hss_cx_final(void);
 int hss_swx_init(void);
 void hss_swx_final(void);
 
+/*
+ * EAP-AKA' (TS 33.402 Annex A.2): CK, IK of the vector become CK', IK'
+ * for the access network identity anid. The SQN xor AK input is the first
+ * six octets of autn.
+ */
+void hss_swx_eap_aka_prime_keys(const char *anid, const uint8_t *autn,
+        uint8_t *ck, uint8_t *ik);
+
 #ifdef __cplusplus
 }
 #endif

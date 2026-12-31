@@ -23,7 +23,8 @@
  * - LTE PDUs: ebi(+psi if non-zero)+apn, qos_flows [{ebi,qci}], pdu_state ("unknown" at SMF scope)
  * - Both:     rat_type, the access the session came in on: "NR" for a gNB,
  *             "EUTRAN" for S5/S8 from an eNB's SGW, "WLAN" for S2b from an
- *             ePDG. Absent when the SMF holds none.
+ *             ePDG or S2a from a TWAN. Absent when the SMF holds none.
+ * - WLAN:     access, "S2b" (ePDG, untrusted) or "S2a" (TWAN, trusted).
  * - UE-level: ue_activity ("active"/"unknown"/"idle")
  * - pager: /pdu-info?page=0&page_size=100 (0-based, page=SIZE_MAX -> no paging)
  *
@@ -587,6 +588,14 @@ static cJSON *build_single_pdu_object(const smf_sess_t *sess, int *any_active, i
             if (!r) { cJSON_Delete(pdu); return NULL; }
             cJSON_AddItemToObjectCS(pdu, "rat_type", r);
         }
+    }
+
+    /* WLAN access: S2b (ePDG) or S2a (TWAN) */
+    if (sess->epc && sess->gtp_rat_type == OGS_GTP2_RAT_TYPE_WLAN) {
+        cJSON *a = cJSON_CreateString(
+                smf_gtp_access_name(sess->gtp_access));
+        if (!a) { cJSON_Delete(pdu); return NULL; }
+        cJSON_AddItemToObjectCS(pdu, "access", a);
     }
 
     /* IPs */

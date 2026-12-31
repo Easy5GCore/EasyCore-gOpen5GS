@@ -19,6 +19,7 @@
 
 #include "context.h"
 #include "s5c-build.h"
+#include "s2a.h"
 
 #include "ipfw/ipfw2.h"
 
@@ -51,6 +52,8 @@ ogs_pkbuf_t *smf_s5c_build_create_session_response(
     int16_t apco_len;
     uint8_t *epco_buf = NULL;
     int16_t epco_len;
+    uint8_t ip4cp_buf[OGS_GTP2_S2A_IP4CP_LEN];
+    int ip4cp_len;
 
     ogs_debug("[SMF] Create Session Response");
 
@@ -83,7 +86,10 @@ ogs_pkbuf_t *smf_s5c_build_create_session_response(
         smf_s5c_teid.interface_type = OGS_GTP2_F_TEID_S5_S8_PGW_GTP_C;
         break;
     case OGS_GTP2_RAT_TYPE_WLAN:
-        smf_s5c_teid.interface_type = OGS_GTP2_F_TEID_S2B_PGW_GTP_C;
+        if (sess->gtp_access == SMF_GTP_ACCESS_S2A)
+            smf_s5c_teid.interface_type = OGS_GTP2_F_TEID_S2A_PGW_GTP_C;
+        else
+            smf_s5c_teid.interface_type = OGS_GTP2_F_TEID_S2B_PGW_GTP_C;
         break;
     default:
         ogs_error("Unknown RAT Type [%d]", sess->gtp_rat_type);
@@ -115,6 +121,15 @@ ogs_pkbuf_t *smf_s5c_build_create_session_response(
     else
         ogs_assert_if_reached();
     rsp->pdn_address_allocation.presence = 1;
+
+    /* Trusted WLAN IPv4 Parameters: S2a, transparent single-connection
+     * mode (s2a.c) */
+    ip4cp_len = smf_s2a_build_ip4cp(sess, ip4cp_buf);
+    if (ip4cp_len > 0) {
+        rsp->trusted_wlan_ipv4_parameters.presence = 1;
+        rsp->trusted_wlan_ipv4_parameters.data = ip4cp_buf;
+        rsp->trusted_wlan_ipv4_parameters.len = ip4cp_len;
+    }
 
     /* APN Restriction */
     switch (sess->gtp_rat_type) {
@@ -252,6 +267,20 @@ ogs_pkbuf_t *smf_s5c_build_create_session_response(
                 pgw_s5u_len[i];
             break;
         case OGS_GTP2_RAT_TYPE_WLAN:
+            if (sess->gtp_access == SMF_GTP_ACCESS_S2A) {
+                /* S2a-U PGW F-TEID: instance 5 of the Bearer Context
+                 * Created, TS 29.274 Table 7.2.2-2 */
+                pgw_s5u_teid[i].interface_type =
+                    OGS_GTP2_F_TEID_S2A_PGW_GTP_U;
+                rsp->bearer_contexts_created[i].
+                    s2b_u_epdg_f_teid_5.presence = 1;
+                rsp->bearer_contexts_created[i].
+                    s2b_u_epdg_f_teid_5.data = &pgw_s5u_teid[i];
+                rsp->bearer_contexts_created[i].
+                    s2b_u_epdg_f_teid_5.len = pgw_s5u_len[i];
+                break;
+            }
+            /* S2b-U PGW F-TEID: instance 4 */
             pgw_s5u_teid[i].interface_type = OGS_GTP2_F_TEID_S2B_U_PGW_GTP_U;
             rsp->bearer_contexts_created[i].s12_rnc_f_teid.presence = 1;
             rsp->bearer_contexts_created[i].s12_rnc_f_teid.data =
@@ -468,7 +497,10 @@ ogs_pkbuf_t *smf_s5c_build_create_bearer_request(
         pgw_s5u_teid.interface_type = OGS_GTP2_F_TEID_S5_S8_PGW_GTP_U;
         break;
     case OGS_GTP2_RAT_TYPE_WLAN:
-        pgw_s5u_teid.interface_type = OGS_GTP2_F_TEID_S2B_U_PGW_GTP_U;
+        if (sess->gtp_access == SMF_GTP_ACCESS_S2A)
+            pgw_s5u_teid.interface_type = OGS_GTP2_F_TEID_S2A_PGW_GTP_U;
+        else
+            pgw_s5u_teid.interface_type = OGS_GTP2_F_TEID_S2B_U_PGW_GTP_U;
         break;
     default:
         ogs_error("Unknown RAT Type [%d]", sess->gtp_rat_type);
@@ -482,9 +514,16 @@ ogs_pkbuf_t *smf_s5c_build_create_bearer_request(
         ogs_error("ogs_gtp2_sockaddr_to_f_teid() failed");
         return NULL;
     }
-    req->bearer_contexts.s4_u_sgsn_f_teid.presence = 1;
-    req->bearer_contexts.s4_u_sgsn_f_teid.data = &pgw_s5u_teid;
-    req->bearer_contexts.s4_u_sgsn_f_teid.len = len;
+    if (sess->gtp_access == SMF_GTP_ACCESS_S2A) {
+        /* S2a-U PGW F-TEID: instance 5, TS 29.274 Table 7.2.3-2 */
+        req->bearer_contexts.s2b_u_epdg_f_teid_5.presence = 1;
+        req->bearer_contexts.s2b_u_epdg_f_teid_5.data = &pgw_s5u_teid;
+        req->bearer_contexts.s2b_u_epdg_f_teid_5.len = len;
+    } else {
+        req->bearer_contexts.s4_u_sgsn_f_teid.presence = 1;
+        req->bearer_contexts.s4_u_sgsn_f_teid.data = &pgw_s5u_teid;
+        req->bearer_contexts.s4_u_sgsn_f_teid.len = len;
+    }
 
     /* Bearer QoS */
     memset(&bearer_qos, 0, sizeof(bearer_qos));

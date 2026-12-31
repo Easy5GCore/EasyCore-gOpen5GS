@@ -72,6 +72,7 @@ libsmf_sources = files('''
     metrics.h
     pdu-info.h
     s2b-peer.h
+    s2a.h
 
     init.c
     event.c
@@ -90,6 +91,7 @@ libsmf_sources = files('''
     gy-path.c
     s6b-path.c
     s2b-peer.c
+    s2a.c
     gx-handler.c
     gy-handler.c
     pfcp-path.c

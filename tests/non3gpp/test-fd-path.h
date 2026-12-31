@@ -40,6 +40,28 @@ void test_swx_final(void);
 void test_swx_send(test_sess_t *sess, bool handover_ind,
         int (*gtp_send)(test_sess_t *sess, bool handover_ind));
 
+/* Multimedia-Auth-Answer seen by test_swx_mar() */
+typedef struct test_swx_maa_s {
+    uint32_t result_code;       /* Result-Code or Experimental-Result-Code */
+    bool vector;                /* SIP-Auth-Data-Item present */
+    char scheme[32];            /* SIP-Authentication-Scheme */
+    uint8_t rand[OGS_RAND_LEN];
+    uint8_t autn[OGS_AUTN_LEN];
+    uint8_t xres[OGS_MAX_RES_LEN];
+    int xres_len;
+    uint8_t ck[OGS_KEY_LEN];    /* Confidentiality-Key */
+    uint8_t ik[OGS_KEY_LEN];    /* Integrity-Key */
+} test_swx_maa_t;
+
+/*
+ * One Multimedia-Auth-Request, waiting up to 5 s for its answer. Each of
+ * scheme (SIP-Authentication-Scheme), anid (ANID), context
+ * (SIP-Authentication-Context in the SIP-Auth-Data-Item) and resync
+ * (RAND || AUTS in SIP-Authorization) is left out when NULL.
+ */
+int test_swx_mar(test_ue_t *test_ue, const char *scheme, const char *anid,
+        const char *context, const uint8_t *resync, test_swx_maa_t *maa);
+
 int test_s6b_init(void);
 void test_s6b_final(void);
 

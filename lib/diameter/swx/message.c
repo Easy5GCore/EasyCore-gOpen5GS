@@ -27,6 +27,8 @@ struct dict_object *ogs_diam_swx_application = NULL;
 struct dict_object *ogs_diam_swx_non_3gpp_user_data = NULL;
 struct dict_object *ogs_diam_swx_non_3gpp_ip_access = NULL;
 struct dict_object *ogs_diam_swx_non_3gpp_ip_access_apn = NULL;
+struct dict_object *ogs_diam_swx_anid = NULL;
+struct dict_object *ogs_diam_swx_sip_authentication_context = NULL;
 
 int ogs_diam_swx_init(void)
 {
@@ -41,6 +43,11 @@ int ogs_diam_swx_init(void)
             "Non-3GPP-IP-Access", &ogs_diam_swx_non_3gpp_ip_access);
     CHECK_dict_search(DICT_AVP, AVP_BY_NAME_ALL_VENDORS,
             "Non-3GPP-IP-Access-APN", &ogs_diam_swx_non_3gpp_ip_access_apn);
+    CHECK_dict_search(DICT_AVP, AVP_BY_NAME_ALL_VENDORS,
+            "ANID", &ogs_diam_swx_anid);
+    CHECK_dict_search(DICT_AVP, AVP_BY_NAME_ALL_VENDORS,
+            "SIP-Authentication-Context",
+            &ogs_diam_swx_sip_authentication_context);
 
     return 0;
 }

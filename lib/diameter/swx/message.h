@@ -40,6 +40,13 @@ extern struct dict_object *ogs_diam_swx_non_3gpp_ip_access;
 #define OGS_DIAM_SWX_NON_3GPP_APNS_DISABLE              1
 extern struct dict_object *ogs_diam_swx_non_3gpp_ip_access_apn;
 
+/*
+ * EAP-AKA' (TS 29.273 8.2.2.1): the access network identity (TS 24.302)
+ * comes in ANID, or in SIP-Authentication-Context from older AAA servers.
+ */
+extern struct dict_object *ogs_diam_swx_anid;
+extern struct dict_object *ogs_diam_swx_sip_authentication_context;
+
 #define OGS_DIAM_SWX_AUTH_SCHEME_EAP_AKA             "EAP-AKA"
 #define OGS_DIAM_SWX_AUTH_SCHEME_EAP_AKA_QUOT        "EAP-AKA'"
 
