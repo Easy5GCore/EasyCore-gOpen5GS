@@ -101,6 +101,15 @@ void ogs_kdf_nh_enb(const uint8_t *kasme, const uint8_t *sync_input, uint8_t *ke
 void ogs_kdf_nas_eps(uint8_t algorithm_type_distinguishers,
     uint8_t algorithm_identity, const uint8_t *kasme, uint8_t *knas);
 
+/*
+ * TS33.402 Annex A.2: CK', IK' derivation for EAP-AKA'
+ * anid: access network identity (TS24.302), sqn_xor_ak: AUTN[0..5]
+ */
+void ogs_kdf_ck_prime_ik_prime(
+    const uint8_t *anid, uint16_t anid_len, const uint8_t *sqn_xor_ak,
+    const uint8_t *ck, const uint8_t *ik,
+    uint8_t *ck_prime, uint8_t *ik_prime);
+
 /* TS33.401 Annex A.8: KASME to CK', IK' derivation at handover */
 void ogs_kdf_ck_ik_handover(
     uint32_t dl_count, const uint8_t *kasme, uint8_t *ck, uint8_t *ik);

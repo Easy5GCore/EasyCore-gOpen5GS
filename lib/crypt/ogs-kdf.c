@@ -383,6 +383,39 @@ void ogs_kdf_nas_eps(uint8_t algorithm_type_distinguishers,
     memcpy(knas, output+16, 16);
 }
 
+/* TS33.402 Annex A.2: CK', IK' derivation for EAP-AKA' */
+void ogs_kdf_ck_prime_ik_prime(
+    const uint8_t *anid, uint16_t anid_len, const uint8_t *sqn_xor_ak,
+    const uint8_t *ck, const uint8_t *ik,
+    uint8_t *ck_prime, uint8_t *ik_prime)
+{
+    kdf_param_t param;
+    uint8_t key[OGS_KEY_LEN*2];
+    uint8_t output[OGS_SHA256_DIGEST_SIZE];
+
+    ogs_assert(anid);
+    ogs_assert(anid_len);
+    ogs_assert(sqn_xor_ak);
+    ogs_assert(ck);
+    ogs_assert(ik);
+    ogs_assert(ck_prime);
+    ogs_assert(ik_prime);
+
+    memcpy(key, ck, OGS_KEY_LEN);
+    memcpy(key+OGS_KEY_LEN, ik, OGS_KEY_LEN);
+
+    memset(param, 0, sizeof(param));
+    param[0].buf = anid;
+    param[0].len = anid_len;
+    param[1].buf = sqn_xor_ak;
+    param[1].len = OGS_SQN_LEN;
+
+    ogs_kdf_common(key, OGS_KEY_LEN*2,
+            FC_FOR_CK_PRIME_IK_PRIME_DERIVATION, param, output);
+    memcpy(ck_prime, output, OGS_KEY_LEN);
+    memcpy(ik_prime, output+OGS_KEY_LEN, OGS_KEY_LEN);
+}
+
 /* TS33.401 Annex A.8: KASME to CK', IK' derivation at handover */
 void ogs_kdf_ck_ik_handover(
     uint32_t dl_count, const uint8_t *kasme, uint8_t *ck, uint8_t *ik)
