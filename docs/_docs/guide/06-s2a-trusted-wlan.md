@@ -86,6 +86,14 @@ of `UNTRUSTED` (1).
 The SMF's `/pdu-info` reports `"access": "S2a"` or `"access": "S2b"` for
 WLAN sessions.
 
+Before the TWAG's session, the UE authenticates on STa with EAP-AKA'. The
+AAA asks the HSS for the vector with an SWx Multimedia-Auth-Request with
+the scheme `EAP-AKA'` and the access network identity (TS 24.302, `WLAN`
+for a trusted WLAN) in the ANID AVP, or in SIP-Authentication-Context. The
+HSS sets the AMF separation bit and answers CK' and IK' (TS 33.402 Annex
+A.2) in Confidentiality-Key and Integrity-Key. Without an access network
+identity it answers DIAMETER_MISSING_AVP (5005) with an Error-Message.
+
 ## 6. Releases and bearers towards the TWAN
 ---
 

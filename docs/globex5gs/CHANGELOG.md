@@ -1,5 +1,10 @@
 # Globex5GS changelog
 
+## Unreleased · SWx EAP-AKA' · 2026-12-31
+
+- The HSS answers an SWx Multimedia-Auth-Request with the scheme `EAP-AKA'` (TS 29.273, TS 33.402 6.2 and Annex A.2), for STa authentication on a trusted WLAN. The access network identity comes from the ANID AVP, else from SIP-Authentication-Context; without either the HSS answers DIAMETER_MISSING_AVP (5005) with an Error-Message. The vector has the AMF separation bit set, and its Confidentiality-Key and Integrity-Key carry CK' and IK'. Resynchronisation works as for EAP-AKA. EAP-AKA answers are unchanged. [Guide](../_docs/guide/06-s2a-trusted-wlan.md#5-s6b-and-gx)
+- Added `ogs_kdf_ck_prime_ik_prime()` to `lib/crypt`, tested against the RFC 5448 Appendix C vectors in `hss-unit`.
+
 ## Unreleased · S2a trusted WLAN · 2026-12-31
 
 - The SMF accepts GTP-based S2a from a TWAN (Hotspot 2.0 TWAG) next to S2b. A Create Session Request with RAT type WLAN and the S2a-U TWAN F-TEID (bearer context instance 6) is an S2a session. Its response carries the S2a interface types at the TS 29.274 instances: PGW S2a GTP-C (36) at instance 1, S2a-U PGW (37) at bearer instance 5. In transparent single-connection mode it also carries the Trusted WLAN IPv4 Parameters. S6b and Gx are those of S2b, with AN-Trusted `TRUSTED`. The S2b path is unchanged, byte for byte. [Guide](../_docs/guide/06-s2a-trusted-wlan.md)
