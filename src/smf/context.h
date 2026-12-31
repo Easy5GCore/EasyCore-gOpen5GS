@@ -64,6 +64,32 @@ typedef struct smf_ctf_config_s {
 
 int smf_ctf_config_init(smf_ctf_config_t *ctf_config);
 
+/*
+ * The access of an EPC session over GTPv2. RAT type WLAN comes from an
+ * ePDG over S2b (untrusted WLAN) or from a TWAN over S2a (trusted WLAN):
+ * the Create Session Request carries the S2b-U ePDG F-TEID (instance 5) or
+ * the S2a-U TWAN F-TEID (instance 6) in its bearer context, TS 29.274
+ * Table 7.2.1-2. TS 29.274 7.2.1 identifies a PDN connection context by
+ * [IMSI, EPS Bearer ID, Interface type], so the S2b and the S2a session of
+ * one UE and APN are two PDN connections.
+ */
+typedef enum {
+    SMF_GTP_ACCESS_3GPP = 0,    /* S5/S8 from an SGW, Gn/Gp */
+    SMF_GTP_ACCESS_S2B,         /* untrusted WLAN, ePDG */
+    SMF_GTP_ACCESS_S2A,         /* trusted WLAN, TWAN */
+} smf_gtp_access_e;
+
+const char *smf_gtp_access_name(uint8_t gtp_access);
+
+/* smf.s2b (ePDG peers) and smf.s2a (TWAN peers) in smf.yaml, s2b-peer.c */
+typedef struct smf_wlan_peer_config_s {
+    bool replace_cross_peer;    /* release a replaced session only after
+                                   the new session's Gx CCR-I */
+    bool peer_restart_cleanup;  /* local release on a new Restart Counter */
+    ogs_time_t path_failure_hold; /* 0: no Echo Requests, no cleanup */
+    ogs_time_t echo_interval;   /* between Echo Requests to a peer */
+} smf_wlan_peer_config_t;
+
 typedef struct smf_nsmf_pdusession_param_s {
     OpenAPI_request_indication_e request_indication;
 
@@ -159,13 +185,9 @@ typedef struct smf_context_s {
      * smf.s2b in smf.yaml: handling of sessions whose GTP-C peer is an ePDG
      * (S2b), see src/smf/s2b-peer.c. Everything is off by default.
      */
-    struct {
-        bool replace_cross_peer;    /* release a replaced session only after
-                                       the new session's Gx CCR-I */
-        bool peer_restart_cleanup;  /* local release on a new Restart Counter */
-        ogs_time_t path_failure_hold; /* 0: no Echo Requests, no cleanup */
-        ogs_time_t echo_interval;   /* between Echo Requests to a peer */
-    } s2b;
+    smf_wlan_peer_config_t s2b;
+    /* smf.s2a: the same for sessions whose GTP-C peer is a TWAN (S2a) */
+    smf_wlan_peer_config_t s2a;
 
 #define SMF_UE_IS_LAST_SESSION(__sMF) \
      ((__sMF) && (ogs_list_count(&(__sMF)->sess_list)) == 1)
@@ -176,8 +198,10 @@ typedef struct smf_gtp_node_s {
     ogs_gtp_node_t *gnode;
     ogs_metrics_inst_t *metrics[_SMF_METR_GTP_NODE_MAX];
 
-    /* S2b path management (smf.s2b.path_failure_hold), see s2b-peer.c */
+    /* S2b/S2a path management (smf.s2b/s2a.path_failure_hold), see
+     * s2b-peer.c */
     struct {
+        uint8_t     access;         /* SMF_GTP_ACCESS_S2B or _S2A */
         bool        tracked;        /* Echo Requests are being sent */
         bool        echo_in_flight; /* an Echo Request awaits its response */
         bool        path_down;      /* N3 Echo Requests went unanswered */
@@ -381,7 +405,7 @@ typedef struct smf_sess_s {
 
     ogs_event_t     *replacement_create; /* Create waiting for N4 deletion */
 
-    /* S2b sessions, see s2b-peer.c */
+    /* S2b and S2a sessions, see s2b-peer.c */
     struct {
         /* Cross-peer replace: the new session holds the old one's id until
          * its Gx CCR-I succeeds, then releases it locally. */
@@ -616,6 +640,19 @@ typedef struct smf_sess_s {
     uint8_t gtp_rat_type;
     OpenAPI_rat_type_e sbi_rat_type;
 
+    /* GTPv2 access, smf_gtp_access_e: S2b or S2a for RAT type WLAN */
+    uint8_t gtp_access;
+
+    /* S2a (trusted WLAN), see s2a.c */
+    struct {
+        /* Handover Indication in the Create Session Request: a handover
+         * from 3GPP access to the TWAN (TS 29.274 8.12) */
+        bool handover;
+        /* No Trusted WLAN Mode Indication: transparent single-connection
+         * mode (TS 29.274 Table 7.2.1-1) */
+        bool transparent;
+    } s2a;
+
     struct {
         uint8_t version; /* GTPC version */
         ogs_tlv_octet_t ue_pco;
@@ -790,7 +827,8 @@ smf_ue_t *smf_ue_find_by_imsi(uint8_t *imsi, int imsi_len);
 smf_sess_t *smf_sess_add_by_gtp1_message(ogs_gtp1_message_t *message);
 smf_sess_t *smf_sess_add_by_gtp2_message(
         ogs_gtp2_message_t *message, ogs_gtp_node_t *gnode);
-smf_sess_t *smf_sess_add_by_apn(smf_ue_t *smf_ue, char *apn, uint8_t rat_type);
+smf_sess_t *smf_sess_add_by_apn(smf_ue_t *smf_ue, char *apn,
+        uint8_t rat_type, uint8_t gtp_access);
 
 smf_sess_t *smf_sess_add_by_sm_context(ogs_sbi_message_t *message);
 smf_sess_t *smf_sess_add_by_pdu_session(ogs_sbi_message_t *message);
@@ -808,7 +846,9 @@ void smf_sess_remove_all(smf_ue_t *smf_ue);
 smf_sess_t *smf_sess_find(uint32_t index);
 smf_sess_t *smf_sess_find_by_teid(uint32_t teid);
 smf_sess_t *smf_sess_find_by_seid(uint64_t seid);
-smf_sess_t *smf_sess_find_by_apn(smf_ue_t *smf_ue, char *apn, uint8_t rat_type);
+smf_sess_t *smf_sess_find_by_apn(smf_ue_t *smf_ue, char *apn,
+        uint8_t rat_type, uint8_t gtp_access);
+smf_sess_t *smf_sess_find_wlan_by_apn(smf_ue_t *smf_ue, char *apn);
 smf_sess_t *smf_sess_find_by_psi(smf_ue_t *smf_ue, uint8_t psi);
 smf_sess_t *smf_sess_find_by_charging_id(uint32_t charging_id);
 smf_sess_t *smf_sess_find_by_sm_context_ref(char *sm_context_ref);

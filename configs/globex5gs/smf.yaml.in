@@ -404,6 +404,18 @@ smf:
 #    echo_interval: 60
 #
 ################################################################################
+# S2a peers (TWAN, trusted WLAN), docs/_docs/guide/06-s2a-trusted-wlan.md
+################################################################################
+#  o S2a sessions (a Create Session Request with RAT type WLAN and the S2a-U
+#    TWAN F-TEID) are always accepted. These options, all off by default,
+#    are those of smf.s2b for the TWAN nodes, applied to S2a sessions only.
+#  s2a:
+#    replace_cross_peer: true
+#    peer_restart_cleanup: true
+#    path_failure_hold: 60
+#    echo_interval: 60
+#
+################################################################################
 # GTP-U Server
 ################################################################################
 #  o Listen on IPv4 and IPv6

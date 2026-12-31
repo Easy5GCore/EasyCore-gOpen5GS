@@ -25,6 +25,7 @@
 #include "s5c-handler.h"
 #include "pfcp-path.h"
 #include "s2b-peer.h"
+#include "s2a.h"
 
 #include "ipfw/ipfw2.h"
 
@@ -187,7 +188,13 @@ uint8_t smf_s5c_handle_create_session_request(
             ogs_error("No S6b Diameter Peer");
             cause_value = OGS_GTP2_CAUSE_REMOTE_PEER_NOT_RESPONDING;
         }
-        if (req->bearer_contexts_to_be_created[0].
+        if (sess->gtp_access == SMF_GTP_ACCESS_S2A) {
+            /* S2a: the S2a-U TWAN F-TEID, instance 6 (s2a.c) */
+            if (ogs_gtp2_f_teid_check(
+                        &req->bearer_contexts_to_be_created[0].
+                        s2a_u_twan_f_teid_6) != OGS_OK)
+                cause_value = OGS_GTP2_CAUSE_MANDATORY_IE_INCORRECT;
+        } else if (req->bearer_contexts_to_be_created[0].
                 s2b_u_epdg_f_teid_5.presence == 0) {
             ogs_error("No S2b ePDG GTP-U TEID");
             cause_value = OGS_GTP2_CAUSE_MANDATORY_IE_MISSING;
@@ -233,6 +240,9 @@ uint8_t smf_s5c_handle_create_session_request(
             sess->gtp.selection_mode = 2;
     }
 
+    if (sess->gtp_access == SMF_GTP_ACCESS_S2A)
+        smf_s2a_handle_create_session_request(sess, req);
+
     if (sess->gtp_rat_type == OGS_GTP2_RAT_TYPE_EUTRAN) {
         /* User Location Inforation is mandatory only for E-UTRAN */
         if (req->user_location_information.presence == 0) {
@@ -247,11 +257,16 @@ uint8_t smf_s5c_handle_create_session_request(
         memcpy(&sess->e_tai, &uli.tai, sizeof(sess->e_tai));
         memcpy(&sess->e_cgi, &uli.e_cgi, sizeof(sess->e_cgi));
 
-    } else if (sess->gtp_rat_type == OGS_GTP2_RAT_TYPE_WLAN) {
+    } else if (sess->gtp_rat_type == OGS_GTP2_RAT_TYPE_WLAN &&
+            (sess->gtp_access != SMF_GTP_ACCESS_S2A ||
+             smf_s2a_is_handover(sess))) {
         /* Even after handover to WLAN,
-         * there must be at least one EUTRAN session */
+         * there must be at least one EUTRAN session.
+         * An S2a session without the Handover Indication is a PDN
+         * connection of its own (s2a.c). */
         smf_sess_t *eutran_sess = smf_sess_find_by_apn(
-                smf_ue, sess->session.name, OGS_GTP2_RAT_TYPE_EUTRAN);
+                smf_ue, sess->session.name, OGS_GTP2_RAT_TYPE_EUTRAN,
+                SMF_GTP_ACCESS_3GPP);
         if (eutran_sess) {
             /* Need to check handover is possible */
             int eutran_session_count = 0;
@@ -323,8 +338,7 @@ uint8_t smf_s5c_handle_create_session_request(
         req->indication_flags.data && req->indication_flags.len &&
         ((ogs_gtp2_indication_t *)req->indication_flags.data)->
             handover_indication) {
-        wlan_sess = smf_sess_find_by_apn(
-                smf_ue, sess->session.name, OGS_GTP2_RAT_TYPE_WLAN);
+        wlan_sess = smf_sess_find_wlan_by_apn(smf_ue, sess->session.name);
         if (wlan_sess && wlan_sess->ipv4 && sess->session.ue_ip.ipv4) {
             ogs_warn("[%s:%s] WLAN to E-UTRAN handover keeps IPv4[%s]",
                     smf_ue->imsi_bcd, sess->session.name,
@@ -464,8 +478,22 @@ uint8_t smf_s5c_handle_create_session_request(
             }
             break;
         case OGS_GTP2_RAT_TYPE_WLAN:
-            sgw_s5u_teid = req->bearer_contexts_to_be_created[i].
-                s2b_u_epdg_f_teid_5.data;
+            /* The TWAN's user plane F-TEID takes the ePDG's place: the
+             * remote F-TEID of the downlink FAR (gx-handler.c) */
+            if (sess->gtp_access == SMF_GTP_ACCESS_S2A) {
+                if (ogs_gtp2_f_teid_check(
+                            &req->bearer_contexts_to_be_created[i].
+                            s2a_u_twan_f_teid_6) != OGS_OK) {
+                    ogs_error("No S2a TWAN GTP-U TEID in "
+                            "Bearer Context [%d]", i);
+                    smf_bearer_remove_all(sess);
+                    return OGS_GTP2_CAUSE_MANDATORY_IE_INCORRECT;
+                }
+                sgw_s5u_teid = req->bearer_contexts_to_be_created[i].
+                    s2a_u_twan_f_teid_6.data;
+            } else
+                sgw_s5u_teid = req->bearer_contexts_to_be_created[i].
+                    s2b_u_epdg_f_teid_5.data;
             ogs_assert(sgw_s5u_teid);
             bearer->sgw_s5u_teid = be32toh(sgw_s5u_teid->teid);
             rv = ogs_gtp2_f_teid_to_ip(sgw_s5u_teid, &bearer->sgw_s5u_ip);
@@ -955,6 +983,19 @@ void smf_s5c_handle_create_bearer_response(
             pgw_s5u_teid = rsp->bearer_contexts.s2b_u_pgw_f_teid.data;
         if (rsp->bearer_contexts.s2b_u_epdg_f_teid_8.presence)
             sgw_s5u_teid = rsp->bearer_contexts.s2b_u_epdg_f_teid_8.data;
+    }
+
+    /* S2a: S2a-U TWAN F-TEID (instance 10) and S2a-U PGW F-TEID
+     * (instance 11), TS 29.274 Table 7.2.4-2 */
+    if (rsp->bearer_contexts.s2a_u_pgw_f_teid.presence &&
+        rsp->bearer_contexts.s2a_u_twan_f_teid_10.presence) {
+        if (ogs_gtp2_f_teid_check(
+                &rsp->bearer_contexts.s2a_u_pgw_f_teid) != OGS_OK ||
+            ogs_gtp2_f_teid_check(
+                &rsp->bearer_contexts.s2a_u_twan_f_teid_10) != OGS_OK)
+            cause_value = OGS_GTP2_CAUSE_MANDATORY_IE_INCORRECT;
+        pgw_s5u_teid = rsp->bearer_contexts.s2a_u_pgw_f_teid.data;
+        sgw_s5u_teid = rsp->bearer_contexts.s2a_u_twan_f_teid_10.data;
     }
 
     if (!pgw_s5u_teid) {

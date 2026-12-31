@@ -21,6 +21,7 @@
 #include "gtp-path.h"
 #include "pfcp-path.h"
 #include "s2b-peer.h"
+#include "s2a.h"
 
 static smf_context_t self;
 static ogs_diam_config_t g_diam_conf;
@@ -78,8 +79,10 @@ void smf_context_init(void)
     smf_ctf_config_init(&self.ctf_config);
     self.diam_config = &g_diam_conf;
 
-    /* smf.s2b: everything off, Echo Requests every 60 s once enabled */
+    /* smf.s2b, smf.s2a: everything off, Echo Requests every 60 s once
+     * enabled */
     self.s2b.echo_interval = ogs_time_from_sec(60);
+    self.s2a.echo_interval = ogs_time_from_sec(60);
 
     ogs_log_install_domain(&__ogs_ngap_domain, "ngap", ogs_core()->log.level);
     ogs_log_install_domain(&__ogs_nas_domain, "nas", ogs_core()->log.level);
@@ -990,20 +993,24 @@ int smf_context_parse_config(void)
                                             &security_indication_iter);
                         }
                     }
-                } else if (!strcmp(smf_key, "s2b")) {
+                } else if (!strcmp(smf_key, "s2b") ||
+                        !strcmp(smf_key, "s2a")) {
+                    /* smf.s2b: ePDG peers, smf.s2a: TWAN peers */
                     ogs_yaml_iter_t s2b_iter;
+                    uint8_t access = !strcmp(smf_key, "s2a") ?
+                        SMF_GTP_ACCESS_S2A : SMF_GTP_ACCESS_S2B;
                     yaml_node_t *node =
                         yaml_document_get_node(document, smf_iter.pair->value);
                     ogs_assert(node);
                     if (node->type == YAML_MAPPING_NODE) {
                         ogs_yaml_iter_recurse(&smf_iter, &s2b_iter);
-                        rv = smf_s2b_parse_config(&s2b_iter);
+                        rv = smf_s2b_parse_config(&s2b_iter, access);
                         if (rv != OGS_OK) return rv;
                     } else if (node->type != YAML_SCALAR_NODE ||
                             (ogs_yaml_iter_value(&smf_iter) &&
                              *ogs_yaml_iter_value(&smf_iter))) {
                         /* An empty "s2b:" keeps the defaults */
-                        ogs_error("smf.s2b must be a mapping");
+                        ogs_error("smf.%s must be a mapping", smf_key);
                         return OGS_ERROR;
                     }
                 } else if (!strcmp(smf_key, "pfcp")) {
@@ -1502,7 +1509,8 @@ void smf_sess_select_upf(smf_sess_t *sess)
     }
 }
 
-smf_sess_t *smf_sess_add_by_apn(smf_ue_t *smf_ue, char *apn, uint8_t rat_type)
+smf_sess_t *smf_sess_add_by_apn(smf_ue_t *smf_ue, char *apn,
+        uint8_t rat_type, uint8_t gtp_access)
 {
     smf_event_t e;
 
@@ -1548,6 +1556,7 @@ smf_sess_t *smf_sess_add_by_apn(smf_ue_t *smf_ue, char *apn, uint8_t rat_type)
     /* Set RAT-Type */
     sess->gtp_rat_type = rat_type;
     ogs_assert(sess->gtp_rat_type);
+    sess->gtp_access = gtp_access;
 
     /* Set EPC */
     sess->epc = true;
@@ -1649,14 +1658,16 @@ smf_sess_t *smf_sess_add_by_gtp1_message(ogs_gtp1_message_t *message)
             return NULL;
     }
 
-    sess = smf_sess_find_by_apn(smf_ue, apn, req->rat_type.u8);
+    sess = smf_sess_find_by_apn(
+            smf_ue, apn, req->rat_type.u8, SMF_GTP_ACCESS_3GPP);
     if (sess) {
         ogs_warn("OLD Session Will Release [IMSI:%s,APN:%s]",
                 smf_ue->imsi_bcd, sess->session.name);
         smf_sess_remove(sess);
     }
 
-    sess = smf_sess_add_by_apn(smf_ue, apn, req->rat_type.u8);
+    sess = smf_sess_add_by_apn(
+            smf_ue, apn, req->rat_type.u8, SMF_GTP_ACCESS_3GPP);
     sess->gtp.version = 1;
     smf_metrics_inst_global_inc(SMF_METR_GLOB_GAUGE_GTP1_PDPCTXS_ACTIVE);
     return sess;
@@ -1668,6 +1679,7 @@ smf_sess_t *smf_sess_add_by_gtp2_message(
     smf_ue_t *smf_ue = NULL;
     smf_sess_t *sess = NULL, *replaced = NULL;
     char apn[OGS_MAX_APN_LEN+1];
+    uint8_t gtp_access;
 
     ogs_gtp2_create_session_request_t *req = &message->create_session_request;
 
@@ -1734,13 +1746,20 @@ smf_sess_t *smf_sess_add_by_gtp2_message(
             return NULL;
     }
 
-    if (req->rat_type.u8 == OGS_GTP2_RAT_TYPE_WLAN && gnode &&
-        smf_s2b_enabled()) {
-        /* S2b: an old session of another ePDG is replaced only after the
-         * new session's Gx CCR-I, one being released finishes first */
-        replaced = smf_s2b_resolve_collision(smf_ue, apn, gnode);
+    /* The interface type of the triplet: S2b and S2a sessions of the same
+     * UE and APN never collide with each other (s2a.c) */
+    gtp_access = smf_gtp2_access_of_create_session_request(req);
+
+    if (gtp_access != SMF_GTP_ACCESS_3GPP && gnode &&
+        smf_s2b_access_enabled(gtp_access)) {
+        /* S2b (S2a): an old session of another ePDG (TWAN) is replaced
+         * only after the new session's Gx CCR-I, one being released
+         * finishes first */
+        replaced = smf_s2b_resolve_collision(
+                smf_ue, apn, gtp_access, gnode);
     } else {
-        sess = smf_sess_find_by_apn(smf_ue, apn, req->rat_type.u8);
+        sess = smf_sess_find_by_apn(
+                smf_ue, apn, req->rat_type.u8, gtp_access);
         if (sess) {
             ogs_info("OLD Session Will Release [IMSI:%s,APN:%s]",
                     smf_ue->imsi_bcd, sess->session.name);
@@ -1748,13 +1767,13 @@ smf_sess_t *smf_sess_add_by_gtp2_message(
         }
     }
 
-    sess = smf_sess_add_by_apn(smf_ue, apn, req->rat_type.u8);
+    sess = smf_sess_add_by_apn(smf_ue, apn, req->rat_type.u8, gtp_access);
     if (!sess)
         return NULL;
     sess->gtp.version = 2;
     smf_metrics_inst_global_inc(SMF_METR_GLOB_GAUGE_GTP2_SESSIONS_ACTIVE);
 
-    if (req->rat_type.u8 == OGS_GTP2_RAT_TYPE_WLAN && gnode)
+    if (gtp_access != SMF_GTP_ACCESS_3GPP && gnode)
         smf_s2b_sess_created(sess, gnode, replaced);
 
     return sess;
@@ -2343,7 +2362,8 @@ smf_sess_t *smf_sess_find_by_seid(uint64_t seid)
     return ogs_hash_get(self.smf_n4_seid_hash, &seid, sizeof(seid));
 }
 
-smf_sess_t *smf_sess_find_by_apn(smf_ue_t *smf_ue, char *apn, uint8_t rat_type)
+smf_sess_t *smf_sess_find_by_apn(smf_ue_t *smf_ue, char *apn,
+        uint8_t rat_type, uint8_t gtp_access)
 {
     smf_sess_t *sess = NULL;
 
@@ -2352,11 +2372,38 @@ smf_sess_t *smf_sess_find_by_apn(smf_ue_t *smf_ue, char *apn, uint8_t rat_type)
 
     ogs_list_reverse_for_each(&smf_ue->sess_list, sess) {
         if (ogs_strcasecmp(sess->session.name, apn) == 0 &&
-            sess->gtp_rat_type == rat_type)
+            sess->gtp_rat_type == rat_type &&
+            sess->gtp_access == gtp_access)
             return sess;
     }
 
     return NULL;
+}
+
+/*
+ * The WLAN session of a handover between WLAN and E-UTRAN: the S2b one,
+ * else the S2a one (a TWAN in single- or multiple-connection mode).
+ */
+smf_sess_t *smf_sess_find_wlan_by_apn(smf_ue_t *smf_ue, char *apn)
+{
+    smf_sess_t *sess = NULL;
+
+    sess = smf_sess_find_by_apn(
+            smf_ue, apn, OGS_GTP2_RAT_TYPE_WLAN, SMF_GTP_ACCESS_S2B);
+    if (!sess)
+        sess = smf_sess_find_by_apn(
+                smf_ue, apn, OGS_GTP2_RAT_TYPE_WLAN, SMF_GTP_ACCESS_S2A);
+
+    return sess;
+}
+
+const char *smf_gtp_access_name(uint8_t gtp_access)
+{
+    switch (gtp_access) {
+    case SMF_GTP_ACCESS_S2B: return "S2b";
+    case SMF_GTP_ACCESS_S2A: return "S2a";
+    default: return "3GPP";
+    }
 }
 
 smf_sess_t *smf_sess_find_by_psi(smf_ue_t *smf_ue, uint8_t psi)
